@@ -1,171 +1,70 @@
+<div align="center">
+
+<img src="public/app-icon.png" alt="QookiX Launcher Android" width="112" />
+
 # QookiX Launcher Android
 
-**一款免费、纯净、无广告的 Minecraft Java 版安卓启动器**
+在手机上运行 Minecraft: Java Edition，[QookiX Launcher](https://github.com/weimosheng/QookiX-Launcher) 的安卓端。
 
 [![Build](https://github.com/QookiX/QookiX-Launcher-Android/actions/workflows/release.yml/badge.svg)](https://github.com/QookiX/QookiX-Launcher-Android/actions/workflows/release.yml)
 [![Downloads](https://img.shields.io/github/downloads/QookiX/QookiX-Launcher-Android/total)](https://github.com/QookiX/QookiX-Launcher-Android/releases)
 [![Stars](https://img.shields.io/github/stars/QookiX/QookiX-Launcher-Android)](https://github.com/QookiX/QookiX-Launcher-Android)
 [![License](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-Android%207.0%2B%20arm64-3ddc84.svg)](#下载与安装)
+[![Platform](https://img.shields.io/badge/Platform-Android%207.0%2B%20arm64%20%7C%20x86__64-3ddc84.svg)](#下载与安装)
 
-在手机上直接运行 **Minecraft: Java Edition**：自带 Java 运行时下载、多实例管理、内容下载与完整的触控操作层。
-与 [QookiX Launcher（桌面端）](https://github.com/weimosheng/QookiX-Launcher) 保持一致的界面与使用体验。
+[Releases](https://github.com/QookiX/QookiX-Launcher-Android/releases) · [已知问题](KNOWN_ISSUES.md) · [桌面端](https://github.com/weimosheng/QookiX-Launcher) · [官网](https://www.qookix.cn/)
 
-> **成熟度：Beta。** 主路径（建实例 / 装加载器 / 进游戏 / 开服）已在多台真机跑通，
-> 但机型与 ROM 差异仍然会造出「只在某台机器上复现」的问题。
-> 装机前请先看 [KNOWN_ISSUES.md](KNOWN_ISSUES.md)，遇到问题请按
-> [issue 模板](.github/ISSUE_TEMPLATE/bug_report.yml) 附上机型 / Android 版本 / 渲染器 / 日志。
+</div>
 
----
+目前还是 **Beta** 阶段。建实例、装加载器、进游戏、联机和本地开服这些主流程在真机上已经跑通，但安卓机型和 ROM 差异比较大，装之前建议先看 [KNOWN_ISSUES.md](KNOWN_ISSUES.md)。遇到问题请在 [Issues](https://github.com/QookiX/QookiX-Launcher-Android/issues) 按[模板](.github/ISSUE_TEMPLATE/bug_report.yml)附上机型、系统版本、渲染器和日志。
 
 ## 下载与安装
 
-前往 **[Releases](https://github.com/QookiX/QookiX-Launcher-Android/releases)** 页面下载最新的 `arm64` APK 并安装。
+去 [Releases](https://github.com/QookiX/QookiX-Launcher-Android/releases) 下对应架构的 APK（手机一般选 `arm64`，模拟器可选 `x86_64`），页面附带 `SHA256SUMS.txt` 用来核对文件完整性。
 
-| 项目 | 要求 |
-|---|---|
-| 系统 | Android 7.0（API 24）及以上 |
-| 架构 | arm64-v8a（绝大多数现代手机） |
-| 网络 | 首次启动需联网下载 Java 运行时与游戏文件（可使用 BMCLAPI 等镜像） |
+- **系统要求**：Android 7.0（API 24）及以上，支持 `arm64-v8a` 与 `x86_64`
+- **运行时与下载**：安装包内置 Java 21 运行时，不用首次进游戏现下 JRE；游戏文件支持 BMCLAPI、MCIM 等镜像，后续可以在应用内直接检查更新
 
-> 首次进入游戏前，请先在启动器内创建实例、登录账号（微软正版或离线），然后点「启动游戏」。
+## 能做什么
 
-## 为什么选择它？
+- **多实例与加载器**：支持原版、Forge、Fabric、Quilt、NeoForge；每个实例可独立覆盖内存、JVM 参数和画面设置，带日志查看与崩溃诊断导出。
+- **账号与跨端联动**：支持微软正版（设备码登录，令牌只存本机）、离线账号、外置皮肤站（内置 LittleSkin 预设，也支持自定义 HTTPS 皮肤站），以及 QookiX 账号（两步验证、好友联机房间、桌面端收藏同步）；支持扫码与桌面端局域网同步实例，也可以导入桌面端的 `home.json` 自定义首页。
+- **内容与存档管理**：内置 Modrinth 和 CurseForge 搜索安装模组、整合包、光影和资源包（CurseForge 需要在「设置 → 内容服务」里填自己的 API Key）；支持收藏、简介翻译、实例文件管理和世界备份恢复。
+- **触控与按键布局**：自带可视化按键编辑器，支持控件组、对齐辅助线、逐角圆角和共享样式表；支持导入 FCL 与 Zalith Launcher 2（ZL2）的布局；游玩与菜单界面自动切层，外接键鼠或手柄时可按设备隐藏触控键，功能键跟随游戏内改键；另外有可拖动抽屉悬浮球和陀螺仪视角。
+- **联机与本地开服**：集成陶瓦联机（Terracotta）与 FRP 穿透，支持创建和加入联机房间；可以直接在手机本地开服，带控制台、玩家管理、插件启停、备份和文件编辑。
+- **多渲染器切换**：默认 GL4ES，另外提供 MobileGlues 和 Mesa（OSMesa + Zink + Turnip），按机型和游戏版本在设置里切换。
 
-- **纯净无广告** —— 没有弹窗、没有充值入口、没有遥测，数据只保存在本机。
-- **在手机上玩 Java 版** —— 内置 JVM 启动底座与多套图形翻译后端，把桌面版 Minecraft 跑在 Android 上。
-- **多实例管理** —— 每一套「游戏版本 + 模组组合」独立成实例，互不干扰，可分组、可备份。
-- **内容一站获取** —— 内置 Modrinth 与 CurseForge 源，直接搜索并安装模组、整合包、光影与资源包。
-- **完整的触控操作层** —— 可编辑的虚拟按键布局、摇杆、快捷键、鼠标手势与手势映射，横竖屏都适配。
-- **多渲染后端可选** —— GL4ES、MobileGlues、Mesa（Zink + Turnip）三种后端按机型切换，兼顾兼容与性能。
+## 从源码构建与发版
 
-## 功能特性
+界面用 Jetpack Compose + Material 3（Kotlin 2.0.21，Compose BOM 2025.04.01），核心逻辑是 Rust + JNI（`libqookix_lib.so`），游戏内执行层基于 PojavLauncher 改造为独立动态库 `libpojavexec.so`，皮肤页 3D 预览由独立的离屏 WebView 渲染。
 
-**启动与实例**
-- 多实例（版本 + 加载器 + 模组），支持分组、复制、重命名、删除
-- 原版 / Forge / Fabric / Quilt / NeoForge 等加载器安装与版本管理
-- 游戏参数、内存分配、JVM 参数、界面缩放等可按实例覆盖
-
-**账号**
-- 微软正版登录（设备码流程，令牌仅存本机）
-- 离线账号（自定义用户名）
-- 皮肤查看与更换
-
-**内容**
-- 内置 Modrinth / CurseForge：模组、整合包、光影、资源包搜索安装
-- 实例目录文件管理器、日志查看器、崩溃报告与诊断
-- 世界备份与恢复
-
-**游戏内**
-- 完整触控层：可编辑布局、摇杆、下拉抽屉、快捷设置、快速进入服务器/存档
-- 渲染分辨率缩放、陀螺仪视角、鼠标速度等控制项
-
-## 技术栈
-
-| 层 | 说明 |
-|---|---|
-| 界面 | **Jetpack Compose + Material 3**（Kotlin 2.0.21，Compose BOM 2025.04.01，原生渲染） |
-| 外壳与后端 | **Rust 静态库 + 纯 JNI**（`libqookix_lib.so`；命令走 `nativeInvoke`，事件走 `onCoreEvent`）。**命令通道不经过 WebView**；「皮肤」页的 3D 预览由一个**独立的离屏 WebView** 承载 three.js 渲染（画面不经 Kotlin） |
-| 游戏内原生层 | Kotlin/Java + C（`libpojavexec.so`：JVM 引导、EGL/Surface 桥、输入桥） |
-| 图形后端 | GL4ES（默认）、MobileGlues、Mesa（OSMesa + Zink + Turnip） |
-
-## 构建
-
-环境：Rust（含 `aarch64-linux-android` target）、Android SDK（compileSdk 36）、Android NDK。
-Node.js 20+ 只在跑发布说明脚本 / 版本号脚本时需要。
+本地构建需要 Rust（含 `aarch64-linux-android` / `x86_64-linux-android` target）、Android SDK（compileSdk 36）、Android NDK、JDK 17 和 Node.js 20+。仓库自带 [`scripts/build-android.mjs`](scripts/build-android.mjs)，会自动找 NDK、配 16KB 页对齐参数、编译 Rust、同步 `.so` 到 `jniLibs` 再走 Gradle 打包：
 
 ```bash
-# 1) Rust（注意：只设目标级 CC/CXX/AR，不要设全局，否则宿主 crate 构建失败）
-cd src-tauri
-export CC_aarch64_linux_android=$NDK/toolchains/llvm/prebuilt/<host>/bin/aarch64-linux-android24-clang
-export CXX_aarch64_linux_android=$NDK/toolchains/llvm/prebuilt/<host>/bin/aarch64-linux-android24-clang++
-export AR_aarch64_linux_android=$NDK/toolchains/llvm/prebuilt/<host>/bin/llvm-ar
+# 编译 arm64 debug APK
+node scripts/build-android.mjs
 
-# 16KB 页对齐：Android 15+ 的 16KB 设备要求 .so 的 PT_LOAD 对齐是 0x4000。
-# 本机可以写进 src-tauri/.cargo/config.toml（该文件被 gitignore，含本机 NDK 路径），
-# CI 里由 release.yml 的 CARGO_TARGET_*_RUSTFLAGS 提供。
-export RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384"
+# 编译并装到设备
+node scripts/build-android.mjs arm64 --install
 
-cargo build --target aarch64-linux-android          # 发布用 --release
-
-# 2) 打包（Android 工程在仓库根的 android/，不再是 Tauri 生成目录）
-cp target/aarch64-linux-android/debug/libqookix_lib.so \
-   ../android/app/src/main/jniLibs/arm64-v8a/
-cd ../android
-./gradlew :app:assembleArm64Debug                   # 发布用 assembleArm64Release
+# 编译 release 包或 x86_64 包
+node scripts/build-android.mjs arm64 --release
+node scripts/build-android.mjs x86_64
 ```
 
-### 本地跑闸门
+跑本地测试：
 
 ```bash
-# Rust 单测（宿主目标，CI 里也跑）
 cd src-tauri && cargo test --lib
-
-# 文件体量棘轮：巨文件只许变小
-node scripts/check-file-size.mjs
+cd android && ./gradlew :app:testArm64DebugUnitTest
 ```
 
-**自动发布**：推送 `v*` 标签即触发 [GitHub Actions](.github/workflows/release.yml) —— 构建 arm64 release APK 并以仓库 Secrets 中的密钥签名，随后发布到 Releases。
-签名密钥（`QOOKIX_KEYSTORE_BASE64` / `QOOKIX_KEYSTORE_PASSWORD` / `QOOKIX_KEY_ALIAS` / `QOOKIX_KEY_PASSWORD`）仅存于 GitHub Secrets，**不随仓库分发**；未配置时退回 debug 签名。
+发版时更新 [`CHANGELOG.md`](CHANGELOG.md)，用 `npm run version -- X.Y.Z` 同步版本号，打 `v*` 标签推送即可触发 [GitHub Actions](.github/workflows/release.yml) 构建并发布 `arm64` / `x86_64` APK 与 `SHA256SUMS.txt`。标签发布必须在仓库 Secrets 配好正式签名密钥，缺密钥会直接失败；只有手动触发 `workflow_dispatch` 做构建验证时才会退回 debug 签名。
 
-## 声明
+## 致谢与开源声明
 
-### 非官方项目
-本项目是独立的第三方开源项目，与 Mojang Studios、Microsoft、Modrinth、CurseForge 均无隶属、合作或背书关系；不使用官方启动器的专有代码。请遵守 [Minecraft 使用准则](https://www.minecraft.net/zh-hans/usage-guidelines)。
+感谢这些同类项目和上游组件提供的参考与基础能力：
 
-### 商标与版权
-Minecraft 是 Microsoft 的商标；Mojang、Modrinth、CurseForge 等名称与图标为各自所有者的商标，在本项目中仅用于描述兼容性。
-
-### 内容与下载
-启动器本身只是下载与安装工具，**不托管任何游戏文件**：游戏客户端来自官方渠道，模组/整合包/光影/资源包来自 Modrinth、CurseForge 等第三方平台。请确保你拥有 Minecraft 正版授权，并遵守相应平台的使用条款。
-
-### 账号与数据
-微软账号登录通过官方设备码流程完成，访问令牌仅保存在本机，不会上传；本启动器不采集、不上传任何个人数据与使用统计。
-
-### 第三方开源软件
-本项目包含以下第三方组件，完整清单与逐文件来源见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)：
-
-| 组件 | 许可 |
-|---|---|
-| [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher)（JVM 引导、EGL/Surface 桥、输入桥、游戏内控制层） | LGPL-3.0（见 [`LICENSE-LGPL-3.0.txt`](LICENSE-LGPL-3.0.txt)） |
-| [GL4ES](https://github.com/ptitSeb/gl4es)（`libgl4es_114.so`，Copyright © ptitSeb） | MIT |
-| [LWJGL 3](https://www.lwjgl.org/)（`liblwjgl*.so` 与 Java 类） | BSD-3-Clause |
-| [Mesa](https://gitlab.freedesktop.org/mesa/mesa)（OSMesa、Zink、Turnip） | MIT |
-| [Vulkan-ExtensionLayer](https://github.com/KhronosGroup/Vulkan-ExtensionLayer) | Apache-2.0 |
-| [Caciocavallo](https://github.com/OpenJDK/caciocavallo)（AWT on Android） | GPL-2.0 with Classpath Exception |
-| OpenAL Soft / FreeType / JNA / OpenJDK 组件 | LGPL / FTL 或 GPL-2.0 / LGPL-2.1+ 或 Apache-2.0 / GPL-2.0 with CPE |
-
-PojavLauncher 部分（含修改：包名与 R 引用调整、shim 接线、剥离手柄重映射）仍以 **LGPL-3.0** 提供；该项目与我们的 GPL-3.0 主程序通过**独立动态库** `libpojavexec.so` 交互，用户可自行替换该 `.so` 后重新打包，符合 LGPL-3.0 关于「允许替换库」的要求。
-
-### 免责条款
-本软件按「原样」提供，不附带任何明示或暗示的担保。作者与贡献者不对使用本软件造成的任何损失承担责任；使用即视为同意本条款。
-
-## 参考致谢
-
-- [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher) —— 安卓端的开山之作，我们参考了其架构与部分代码
-- [Zalith Launcher 2](https://github.com/ZalithLauncher/ZalithLauncher2) 
-- [Fold Craft Launcher](https://github.com/FCL-Team/FoldCraftLauncher) 
-
-- [Plain Craft Launcher 2](https://github.com/Hex-Dragon/PCL2)
-- [HMCL](https://github.com/HMCL-dev/HMCL) 
-- [Axolotl Launcher](https://github.com/Mystic-Stars/Axolotl) 
-
-### 组件与项目
-- [GL4ES](https://github.com/ptitSeb/gl4es) / [MobileGlues](https://github.com/MobileGLues/MobileGlues) / [Mesa](https://gitlab.freedesktop.org/mesa/mesa) —— 图形翻译与驱动后端
-- [LWJGL](https://www.lwjgl.org/) 与 [Caciocavallo](https://github.com/OpenJDK/caciocavallo) —— Java 侧窗口与输入适配
-- [Jetpack Compose](https://developer.android.com/jetpack/compose)、[Material 3](https://m3.material.io/)、[Kotlin](https://kotlinlang.org/) —— 界面与外壳
-- [Modrinth](https://modrinth.com/) 与 [CurseForge](https://www.curseforge.com/) —— 内容平台
-- [Terracotta](https://github.com/burningtnt/Terracotta)（陶瓦联机）—— 局域网联机隧道，Android 版直接分发上游产物
-- [Feather Icons](https://feathericons.com/)（MIT）、[Lucide](https://lucide.dev/)（ISC）—— 图标
-
-## 许可证
-
-本项目以 **GNU General Public License v3.0** 发布，见 [`LICENSE`](LICENSE)；其中来自 PojavLauncher 的部分为 **LGPL-3.0**，见 [`LICENSE-LGPL-3.0.txt`](LICENSE-LGPL-3.0.txt)。
-
-## 开发者 / 贡献
-
-- 官网：<https://www.qookix.cn/>
-- 问题反馈：[Issues](https://github.com/QookiX/QookiX-Launcher-Android/issues)
-- 桌面端：[weimosheng/QookiX-Launcher](https://github.com/weimosheng/QookiX-Launcher)
-
-欢迎提交 Issue 与 Pull Request；反馈问题时请附上机型、Android 版本、渲染后端与日志（实例页 → 日志）。
+- **同类启动器**：[PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher)、[Zalith Launcher 2](https://github.com/ZalithLauncher/ZalithLauncher2)、[Fold Craft Launcher](https://github.com/FCL-Team/FoldCraftLauncher)、[PCL2](https://github.com/Hex-Dragon/PCL2)、[HMCL](https://github.com/HMCL-dev/HMCL)、[Axolotl Launcher](https://github.com/Mystic-Stars/Axolotl)、[Minexa](https://github.com/lovehutaocute/Minexa)
+- **许可与组件**：本项目主体以 **GPL-3.0** 发布（见 [`LICENSE`](LICENSE)）。来自 PojavLauncher 的部分与 `libpojavexec.so` 遵循 **LGPL-3.0**（见 [`LICENSE-LGPL-3.0.txt`](LICENSE-LGPL-3.0.txt)），以独立动态库形式分发，支持自行替换后重打包；MobileGlues 修改版遵循 **LGPL-2.1**；陶瓦联机（[Terracotta](https://github.com/burningtnt/Terracotta)）与 frpc 均作为独立程序调用。完整组件与逐文件来源见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
+- **合规说明**：本项目为独立第三方开源软件，与 Mojang、Microsoft、Modrinth、CurseForge 等无隶属关系。启动器不托管任何游戏文件，也不提供绕过正版验证的功能（离线与外置皮肤站登录仅适用于单机、局域网或允许非正版登录的服务器）；账号令牌仅保存在本机，无广告、无遥测，软件按「原样」提供。
