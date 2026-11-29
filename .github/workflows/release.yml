@@ -66,6 +66,27 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # Gradle 依赖缓存：每次都是全新 runner，不缓存的话三个 gradle 调用里第一个
+      # 要把 AGP / Compose / Material3 全套（几百 MB）重新拉一遍，实测占 1~2 分钟。
+      # key 只跟构建脚本走：改代码不该让依赖缓存失效。
+      - name: Gradle 依赖缓存
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      # Gradle 发行包（130MB）也缓存：这一步原本是为了绕开 wrapper 下载超时，
+      # 但没必要每次重下。
+      - name: 缓存 Gradle 发行包
+        uses: actions/cache@v4
+        with:
+          path: ~/gradle-dist
+          key: gradle-dist-8.14.3
+
       # Node 用于 APK 版本校验和生成发布说明。
       # 前端资源构建已随 WebView 一起移除，不再需要 npm install。
       - name: 安装 Node 20
@@ -148,10 +169,14 @@ jobs:
         run: |
           set -euo pipefail
           VER=8.14.3
-          curl -fL --retry 8 --retry-delay 5 --connect-timeout 20 --max-time 900 \
-            -o /tmp/gradle.zip \
-            "https://github.com/gradle/gradle-distributions/releases/download/v$VER/gradle-$VER-bin.zip"
-          unzip -q /tmp/gradle.zip -d "$HOME/gradle-dist"
+          if [ ! -x "$HOME/gradle-dist/gradle-$VER/bin/gradle" ]; then
+            curl -fL --retry 8 --retry-delay 5 --connect-timeout 20 --max-time 900 \
+              -o /tmp/gradle.zip \
+              "https://github.com/gradle/gradle-distributions/releases/download/v$VER/gradle-$VER-bin.zip"
+            unzip -q /tmp/gradle.zip -d "$HOME/gradle-dist"
+          else
+            echo "命中缓存，跳过下载"
+          fi
           echo "$HOME/gradle-dist/gradle-$VER/bin" >> "$GITHUB_PATH"
 
       # ①c Kotlin 侧闸门：JVM 单测真跑；仪器化冒烟测试只编译（runner 没设备）
