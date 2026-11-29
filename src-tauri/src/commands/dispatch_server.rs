@@ -37,6 +37,17 @@ pub(crate) const HANDLED: &[&str] = &[
     "list_server_plugins",
     "delete_server_plugin",
     "hangar_search_plugins",
+    // ── 玩家 / 备份 / 崩溃报告（2026-11-29 补，原来只有控制台手敲命令）──
+    "list_server_players",
+    "server_player_action",
+    "set_server_whitelist",
+    "list_server_backups",
+    "create_server_backup",
+    "restore_server_backup",
+    "delete_server_backup",
+    "list_server_crash_reports",
+    "read_server_crash_report",
+    "toggle_server_plugin",
 ];
 
 pub(crate) async fn dispatch(cmd: &str, p: &Value) -> Option<String> {
@@ -297,6 +308,123 @@ async fn run(cmd: &str, p: &Value) -> String {
             ok(serde_json::Value::String(
                 crate::server_process::inspect_server_core_manifest(id),
             ))
+        }
+        // ── 玩家管理 ────────────────────────────────────────────────────
+        "list_server_players" => {
+            let Some(id) = sarg(p, &["id", "serverId", "server_id"]) else {
+                return err("缺少 id");
+            };
+            match crate::server_players::list_players(&id) {
+                Ok(v) => ok(v),
+                Err(e) => err(e),
+            }
+        }
+        "server_player_action" => {
+            let (Some(id), Some(kind), Some(name)) = (
+                sarg(p, &["id", "serverId", "server_id"]),
+                sarg(p, &["kind"]),
+                sarg(p, &["name"]),
+            ) else {
+                return err("缺少 id / kind / name");
+            };
+            let level = iarg(p, &["level"]).map(|v| v as u32);
+            let reason = sarg(p, &["reason"]);
+            match crate::server_players::player_action(&id, &kind, &name, level, reason.as_deref()) {
+                Ok(v) => ok(v),
+                Err(e) => err(e),
+            }
+        }
+        "set_server_whitelist" => {
+            let Some(id) = sarg(p, &["id", "serverId", "server_id"]) else {
+                return err("缺少 id");
+            };
+            let Some(on) = p.get("on").and_then(|v| v.as_bool()) else {
+                return err("缺少布尔参数 on");
+            };
+            match crate::server_players::set_whitelist(&id, on) {
+                Ok(v) => ok(v),
+                Err(e) => err(e),
+            }
+        }
+        // ── 整服备份 ────────────────────────────────────────────────────
+        "list_server_backups" => {
+            let Some(id) = sarg(p, &["id", "serverId", "server_id"]) else {
+                return err("缺少 id");
+            };
+            match crate::server_backup::list_backups(&id) {
+                Ok(v) => ok(v),
+                Err(e) => err(e),
+            }
+        }
+        "create_server_backup" => {
+            let Some(id) = sarg(p, &["id", "serverId", "server_id"]) else {
+                return err("缺少 id");
+            };
+            let label = sarg(p, &["label"]);
+            let keep = iarg(p, &["keep"]).map(|v| v.clamp(0, 99) as u32);
+            match crate::server_backup::create_backup(id, label, keep).await {
+                Ok(v) => ok(v),
+                Err(e) => err(e),
+            }
+        }
+        "restore_server_backup" => {
+            let (Some(id), Some(fname)) = (
+                sarg(p, &["id", "serverId", "server_id"]),
+                sarg(p, &["fileName", "file_name", "filename"]),
+            ) else {
+                return err("缺少 id / fileName");
+            };
+            match crate::server_backup::restore_backup(id, fname).await {
+                Ok(v) => ok(v),
+                Err(e) => err(e),
+            }
+        }
+        "delete_server_backup" => {
+            let (Some(id), Some(fname)) = (
+                sarg(p, &["id", "serverId", "server_id"]),
+                sarg(p, &["fileName", "file_name", "filename"]),
+            ) else {
+                return err("缺少 id / fileName");
+            };
+            match crate::server_backup::delete_backup(&id, &fname) {
+                Ok(()) => ok(()),
+                Err(e) => err(e),
+            }
+        }
+        // ── 崩溃报告 ────────────────────────────────────────────────────
+        "list_server_crash_reports" => {
+            let Some(id) = sarg(p, &["id", "serverId", "server_id"]) else {
+                return err("缺少 id");
+            };
+            match crate::server_crash::list_reports(&id) {
+                Ok(v) => ok(v),
+                Err(e) => err(e),
+            }
+        }
+        "read_server_crash_report" => {
+            let (Some(id), Some(fname)) = (
+                sarg(p, &["id", "serverId", "server_id"]),
+                sarg(p, &["fileName", "file_name", "filename"]),
+            ) else {
+                return err("缺少 id / fileName");
+            };
+            match crate::server_crash::read_report(&id, &fname) {
+                Ok(v) => ok(v),
+                Err(e) => err(e),
+            }
+        }
+        // ── 插件启停 ────────────────────────────────────────────────────
+        "toggle_server_plugin" => {
+            let (Some(sid), Some(fname)) = (
+                sarg(p, &["serverId", "server_id", "id"]),
+                sarg(p, &["fileName", "file_name", "filename"]),
+            ) else {
+                return err("缺少 serverId / fileName");
+            };
+            match crate::hangar::toggle_plugin(&sid, &fname) {
+                Ok(new_name) => ok(serde_json::Value::String(new_name)),
+                Err(e) => err(e),
+            }
         }
         _ => unreachable!("HANDLED 与 match 不一致：{cmd}"),
     }

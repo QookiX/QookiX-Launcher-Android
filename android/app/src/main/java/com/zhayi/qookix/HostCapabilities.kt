@@ -143,12 +143,9 @@ class HostCapabilities(private val activity: Activity) {
      * 且时好时坏极难排查。VPN 在跑就直接返回 null，让请求走 TUN。
      */
     fun systemProxy(): String? {
-        // VPN 已接管流量 → 不要再叠加 HTTP 代理
-        if (isVpnActive()) {
-            Log.i(TAG, "检测到 VPN 生效，忽略系统 HTTP 代理（避免双重代理）")
-            return null
-        }
         return try {
+            var foundHost: String? = null
+            var foundUrl: String? = null
             java.net.ProxySelector.getDefault()?.let { selector ->
                 val proxies = selector.select(java.net.URI("https://piston-meta.mojang.com/"))
                 for (p in proxies) {
@@ -156,18 +153,38 @@ class HostCapabilities(private val activity: Activity) {
                     val host = addr.hostString
                     if (host.isNullOrEmpty()) continue
                     when (p.type()) {
-                        java.net.Proxy.Type.HTTP -> return "http://$host:${addr.port}"
-                        java.net.Proxy.Type.SOCKS -> return "socks5://$host:${addr.port}"
+                        java.net.Proxy.Type.HTTP -> {
+                            foundHost = host
+                            foundUrl = "http://$host:${addr.port}"
+                            break
+                        }
+                        java.net.Proxy.Type.SOCKS -> {
+                            foundHost = host
+                            foundUrl = "socks5://$host:${addr.port}"
+                            break
+                        }
                         else -> {}
                     }
                 }
             }
-            // 兜底：框架会依据默认网络为 java.net 设置这两个属性
-            val host = System.getProperty("http.proxyHost")
-            if (!host.isNullOrEmpty()) {
-                val port = System.getProperty("http.proxyPort")?.toIntOrNull() ?: 80
-                "http://$host:$port"
-            } else null
+            if (foundUrl == null) {
+                // 兜底：框架会依据默认网络为 java.net 设置这两个属性
+                val host = System.getProperty("http.proxyHost")
+                if (!host.isNullOrEmpty()) {
+                    val port = System.getProperty("http.proxyPort")?.toIntOrNull() ?: 80
+                    foundHost = host
+                    foundUrl = "http://$host:$port"
+                }
+            }
+            if (foundUrl != null && isVpnActive()) {
+                val isLoopback = foundHost == "127.0.0.1" || foundHost == "localhost" || foundHost == "::1"
+                if (!isLoopback) {
+                    Log.i(TAG, "检测到 VPN 生效且系统代理为外部地址($foundHost)，忽略系统代理以避免双重代理")
+                    return null
+                }
+                Log.i(TAG, "检测到 VPN 下发的本机代理($foundUrl)，保留使用")
+            }
+            foundUrl
         } catch (e: Throwable) {
             Log.w(TAG, "读系统代理失败", e)
             null

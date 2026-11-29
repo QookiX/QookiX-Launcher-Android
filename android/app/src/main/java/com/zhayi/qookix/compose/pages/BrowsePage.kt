@@ -25,6 +25,11 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -65,6 +70,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import com.zhayi.qookix.compose.motion.qkFadeThrough
+import com.zhayi.qookix.compose.motion.qkLayoutMorph
 import com.zhayi.qookix.compose.ui.QkCompactSearchField
 import com.zhayi.qookix.R
 import androidx.compose.ui.text.font.FontWeight
@@ -204,11 +211,12 @@ fun BrowsePage(
                         verticalArrangement = Arrangement.spacedBy(if (state.compact) 6.dp else 12.dp),
                     ) {
                         items(state.items, key = { it.contentKey }) { p ->
-                            if (state.compact) {
-                                ProjectRowCompact(p, onClick = { onOpenProject(p) }, onInstall = { onInstall(p) })
-                            } else {
-                                ProjectCard(p, onClick = { onOpenProject(p) }, onInstall = { onInstall(p) })
-                            }
+                            ProjectItem(
+                                p = p,
+                                compact = state.compact,
+                                onClick = { onOpenProject(p) },
+                                onInstall = { onInstall(p) },
+                            )
                         }
                         if (!showingFavorites) item(key = "__browse_tail__") {
                             Box(
@@ -250,8 +258,48 @@ internal fun ContentProjectIcon(iconUrl: String, modifier: Modifier) {
     )
 }
 
+/**
+ * 一个内容项：卡片 ↔ 紧凑行之间的过渡。
+ *
+ * 两套排版里图标、标题、简介、下载量是**同一批元素**，所以这里用 `SharedTransitionLayout`
+ * 按 key 把它们配对：换排版时补间的是**位置和尺寸**，不是各自淡出再淡入。
+ * 只靠 `AnimatedContent` 的透明度过渡时，看着像整页被换掉。
+ *
+ * 外层 `AnimatedContent` 仍保留：卡片底色/圆角/安装按钮这些确实没有对应物的部分走淡入淡出，
+ * 共享元素则叠在上层一路飞过去。
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-private fun ProjectCard(p: ProjectUi, onClick: () -> Unit, onInstall: () -> Unit) {
+private fun ProjectItem(
+    p: ProjectUi,
+    compact: Boolean,
+    onClick: () -> Unit,
+    onInstall: () -> Unit,
+) {
+    SharedTransitionLayout(modifier = Modifier.fillMaxWidth()) {
+        AnimatedContent(
+            targetState = compact,
+            transitionSpec = { qkLayoutMorph() },
+            label = "browseItemMorph",
+        ) { isCompact ->
+            if (isCompact) {
+                ProjectRowCompact(p, onClick, onInstall, this@SharedTransitionLayout, this)
+            } else {
+                ProjectCard(p, onClick, onInstall, this@SharedTransitionLayout, this)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun ProjectCard(
+    p: ProjectUi,
+    onClick: () -> Unit,
+    onInstall: () -> Unit,
+    shared: SharedTransitionScope,
+    anim: AnimatedVisibilityScope,
+) {
     val pressSource = remember { MutableInteractionSource() }
     Card(
         onClick = onClick,
@@ -267,7 +315,7 @@ private fun ProjectCard(p: ProjectUi, onClick: () -> Unit, onInstall: () -> Unit
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs),
             ) {
-                ContentProjectIcon(p.iconUrl, Modifier.size(48.dp))
+                ContentProjectIcon(p.iconUrl, with(shared) { Modifier.sharedElement(rememberSharedContentState("item-icon"), anim) }.size(48.dp))
                 Column {
                     Text(
                         text = p.title,
@@ -276,6 +324,7 @@ private fun ProjectCard(p: ProjectUi, onClick: () -> Unit, onInstall: () -> Unit
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = with(shared) { Modifier.sharedElement(rememberSharedContentState("item-title"), anim) },
                     )
                     Text(
                         text = p.author,
@@ -294,6 +343,7 @@ private fun ProjectCard(p: ProjectUi, onClick: () -> Unit, onInstall: () -> Unit
                 minLines = 2,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                modifier = with(shared) { Modifier.sharedElement(rememberSharedContentState("item-desc"), anim) },
             )
             Spacer(Modifier.height(QkSpacing.xs))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -301,7 +351,7 @@ private fun ProjectCard(p: ProjectUi, onClick: () -> Unit, onInstall: () -> Unit
                     text = fmtCount(p.downloads),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).then(with(shared) { Modifier.sharedElement(rememberSharedContentState("item-count"), anim) }),
                 )
                 Button(
                     onClick = onInstall,
@@ -384,13 +434,6 @@ data class BrowseUiState(
     val loading: Boolean = false,
     val error: String? = null,
 )
-
-
-
-
-
-
-
 
 /**
  * 内容中心的**顶栏工具栏**：搜索框 + 筛选 + 排序 + 紧凑切换。
@@ -520,16 +563,22 @@ fun BrowseToolbar(
             }
         }
 
-        // 紧凑模式切换
+        // 紧凑模式切换（图标本身也淡入淡出，否则点了之后只有列表在动）
         IconButton(onClick = { onCompactChange(!compact) }, modifier = Modifier.size(40.dp)) {
-            Icon(
-                imageVector = if (compact) Icons.Filled.ViewAgenda else Icons.Filled.GridView,
-                contentDescription = if (compact) stringResource(R.string.browse_switch_to_cards)
-                else stringResource(R.string.browse_switch_to_compact),
-                modifier = Modifier.size(20.dp),
-                tint = if (compact) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            AnimatedContent(
+                targetState = compact,
+                transitionSpec = { qkFadeThrough() },
+                label = "browseCompactIcon",
+            ) { isCompact ->
+                Icon(
+                    imageVector = if (isCompact) Icons.Filled.ViewAgenda else Icons.Filled.GridView,
+                    contentDescription = if (isCompact) stringResource(R.string.browse_switch_to_cards)
+                    else stringResource(R.string.browse_switch_to_compact),
+                    modifier = Modifier.size(20.dp),
+                    tint = if (isCompact) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -539,8 +588,15 @@ fun BrowseToolbar(
  *
  * 每项高 72dp，显示 40dp 图标、单行简介和右侧安装按钮。
  */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-private fun ProjectRowCompact(p: ProjectUi, onClick: () -> Unit, onInstall: () -> Unit) {
+private fun ProjectRowCompact(
+    p: ProjectUi,
+    onClick: () -> Unit,
+    onInstall: () -> Unit,
+    shared: SharedTransitionScope,
+    anim: AnimatedVisibilityScope,
+) {
     val pressSource = remember { MutableInteractionSource() }
     Card(
         onClick = onClick,
@@ -560,7 +616,11 @@ private fun ProjectRowCompact(p: ProjectUi, onClick: () -> Unit, onInstall: () -
                 .padding(horizontal = QkSpacing.sm, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ContentProjectIcon(p.iconUrl, Modifier.size(40.dp))
+            ContentProjectIcon(
+                p.iconUrl,
+                with(shared) { Modifier.sharedElement(rememberSharedContentState("item-icon"), anim) }
+                    .size(40.dp),
+            )
 
             Spacer(Modifier.width(10.dp))
 
@@ -572,6 +632,7 @@ private fun ProjectRowCompact(p: ProjectUi, onClick: () -> Unit, onInstall: () -
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = with(shared) { Modifier.sharedElement(rememberSharedContentState("item-title"), anim) },
                 )
                 Text(
                     text = p.description,
@@ -579,14 +640,29 @@ private fun ProjectRowCompact(p: ProjectUi, onClick: () -> Unit, onInstall: () -
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = with(shared) { Modifier.sharedElement(rememberSharedContentState("item-desc"), anim) },
                 )
-                Text(
-                    text = "${p.author} · ${fmtCount(p.downloads)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                // 作者与下载量拆成两个元素：作者没有对应物，跟卡片一起淡入淡出；
+                // 下载量是共享元素，从卡片左下角飞到这里。
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "${p.author} · ",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Text(
+                        text = fmtCount(p.downloads),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline,
+                        maxLines = 1,
+                        modifier = with(shared) {
+                            Modifier.sharedElement(rememberSharedContentState("item-count"), anim)
+                        },
+                    )
+                }
             }
 
             Spacer(Modifier.width(8.dp))

@@ -290,3 +290,113 @@ fun QookixApi.hangarSearchPlugins(
     onResult,
 )
 
+/** 启用 / 禁用插件（`.jar` ↔ `.jar.disabled`）。返回改名后的文件名。 */
+fun QookixApi.toggleServerPlugin(
+    serverId: String,
+    fileName: String,
+    onResult: (Result<String>) -> Unit = {},
+) = call(
+    "toggle_server_plugin",
+    JSONObject().put("serverId", serverId).put("fileName", fileName),
+    onResult,
+)
+
+// ── 服务端管理：玩家 / 整服备份 / 崩溃报告 ───────────────────────────────
+
+/**
+ * 玩家域快照：`{ running, whitelistOn, ops[], whitelist[], banned[] }`。
+ *
+ * 后端把「服务器是否在运行」一起返回，界面据此决定按钮能不能点 ——
+ * 否则用户点了「加 OP」才被 RCON 告知「服务器未运行」。
+ */
+fun QookixApi.listServerPlayers(serverId: String, onResult: (Result<JSONObject>) -> Unit) =
+    callObj("list_server_players", JSONObject().put("id", serverId), onResult)
+
+/**
+ * 玩家操作。`kind` 取值：
+ * `op` / `deop` / `whitelist_add` / `whitelist_remove` / `ban` / `pardon` / `kick`。
+ *
+ * 返回操作后的完整玩家快照（不是空串），界面直接用它刷新。
+ */
+fun QookixApi.serverPlayerAction(
+    serverId: String,
+    kind: String,
+    name: String,
+    level: Int? = null,
+    reason: String? = null,
+    onResult: (Result<JSONObject>) -> Unit = {},
+) {
+    val payload = JSONObject().put("id", serverId).put("kind", kind).put("name", name)
+    if (level != null) payload.put("level", level)
+    if (!reason.isNullOrBlank()) payload.put("reason", reason)
+    callObj("server_player_action", payload, onResult)
+}
+
+/** 开关白名单（运行中走命令，停服时直接改 server.properties）。 */
+fun QookixApi.setServerWhitelist(
+    serverId: String,
+    on: Boolean,
+    onResult: (Result<JSONObject>) -> Unit = {},
+) = callObj(
+    "set_server_whitelist",
+    JSONObject().put("id", serverId).put("on", on),
+    onResult,
+)
+
+/** 整服备份列表（新的在前）。 */
+fun QookixApi.listServerBackups(serverId: String, onResult: (Result<JSONArray>) -> Unit) =
+    callArr("list_server_backups", JSONObject().put("id", serverId), onResult)
+
+/**
+ * 创建整服备份。
+ *
+ * @param keep 只保留最近 N 份（0 / null = 不清理）
+ */
+fun QookixApi.createServerBackup(
+    serverId: String,
+    label: String? = null,
+    keep: Int? = null,
+    onResult: (Result<JSONObject>) -> Unit = {},
+) {
+    val payload = JSONObject().put("id", serverId)
+    if (!label.isNullOrBlank()) payload.put("label", label)
+    if (keep != null) payload.put("keep", keep)
+    callObj("create_server_backup", payload, onResult)
+}
+
+/** 恢复备份（后端会先自动备份当前状态）。 */
+fun QookixApi.restoreServerBackup(
+    serverId: String,
+    fileName: String,
+    onResult: (Result<JSONObject>) -> Unit = {},
+) = callObj(
+    "restore_server_backup",
+    JSONObject().put("id", serverId).put("fileName", fileName),
+    onResult,
+)
+
+fun QookixApi.deleteServerBackup(
+    serverId: String,
+    fileName: String,
+    onResult: (Result<String>) -> Unit = {},
+) = call(
+    "delete_server_backup",
+    JSONObject().put("id", serverId).put("fileName", fileName),
+    onResult,
+)
+
+/** 崩溃报告列表：`{ reports: [{ fileName, size, modified, source }] }`。 */
+fun QookixApi.listServerCrashReports(serverId: String, onResult: (Result<JSONObject>) -> Unit) =
+    callObj("list_server_crash_reports", JSONObject().put("id", serverId), onResult)
+
+/** 读一份崩溃报告全文（超过 512KB 只返回尾部并标记 truncated）。 */
+fun QookixApi.readServerCrashReport(
+    serverId: String,
+    fileName: String,
+    onResult: (Result<JSONObject>) -> Unit,
+) = callObj(
+    "read_server_crash_report",
+    JSONObject().put("id", serverId).put("fileName", fileName),
+    onResult,
+)
+

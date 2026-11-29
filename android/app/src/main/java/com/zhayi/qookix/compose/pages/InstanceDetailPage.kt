@@ -38,6 +38,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
@@ -47,6 +48,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
@@ -54,6 +56,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -915,6 +918,8 @@ private fun ContentTab(
     onOpenProject: (ContentSelection) -> Unit,
 ) {
     var unidentified by remember(state.contentKind) { mutableStateOf(false) }
+    var searchOpen by remember(state.contentKind) { mutableStateOf(false) }
+    var searchQuery by remember(state.contentKind) { mutableStateOf("") }
     if (unidentified) {
         AlertDialog(
             onDismissRequest = { unidentified = false },
@@ -936,10 +941,57 @@ private fun ContentTab(
             onIdentify = onIdentify,
             identifying = identifying,
             onImport = onImport,
+            searchOpen = searchOpen,
+            onToggleSearch = {
+                if (searchOpen) {
+                    searchOpen = false
+                    searchQuery = ""
+                } else {
+                    searchOpen = true
+                }
+            },
         )
 
+        if (searchOpen) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.xxs),
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.instance_detail_search_placeholder)) },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                trailingIcon = {
+                    IconButton(onClick = {
+                        if (searchQuery.isNotEmpty()) {
+                            searchQuery = ""
+                        } else {
+                            searchOpen = false
+                        }
+                    }) {
+                        Icon(Icons.Filled.Close, contentDescription = null)
+                    }
+                },
+            )
+        }
+
         if (state.loading) {
-            Column(modifier = Modifier.padding(QkSpacing.lg)) {
+            Column(
+                modifier = Modifier.padding(QkSpacing.lg),
+                verticalArrangement = Arrangement.spacedBy(QkSpacing.md),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Text(
+                        text = stringResource(R.string.instance_detail_content_loading),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 SkeletonList(rows = 4, rowHeight = 64.dp)
             }
             return@Column
@@ -950,12 +1002,39 @@ private fun ContentTab(
             return@Column
         }
 
+        val q = searchQuery.trim()
+        val filteredContent = if (q.isEmpty()) {
+            state.content
+        } else {
+            state.content.filter { c ->
+                c.name.contains(q, ignoreCase = true) ||
+                    c.meta.contains(q, ignoreCase = true) ||
+                    c.rel.contains(q, ignoreCase = true)
+            }
+        }
+
+        if (filteredContent.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = QkSpacing.xl),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.instance_detail_search_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            return@Column
+        }
+
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(QkSpacing.xs),
         ) {
-            items(state.content, key = { it.rel }) { c ->
+            items(filteredContent, key = { it.rel }) { c ->
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.small,
@@ -1573,6 +1652,13 @@ data class InstanceDetailUiState(
     // 而不是「有哪些存档」。
     val tab: InstanceTab = InstanceTab.Content,
     val loading: Boolean = false,
+    /**
+     * 已经加载过（至少进过一次）的页签。
+     *
+     * 切页签时只有**第一次**要显示骨架屏；已经读过数据的页签再切回来时保留旧列表静默刷新，
+     * 否则每滑一次都会先闪一帧骨架（读目录是异步的，最少也要一帧）。
+     */
+    val loadedTabs: Set<InstanceTab> = emptySet(),
     val error: String? = null,
     // 各 tab 的数据
     val worlds: List<WorldUi> = emptyList(),

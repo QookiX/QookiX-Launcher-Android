@@ -440,16 +440,33 @@ async fn cf_post_json(
     body: &Value,
     api_key: Option<&str>,
 ) -> Option<Value> {
-    let mcim_resp = tokio::time::timeout(
-        std::time::Duration::from_secs(30),
-        client.post(mcim_url).json(body).send(),
-    )
-    .await;
-    if let Ok(Ok(resp)) = mcim_resp {
-        if resp.status().is_success() {
-            if let Ok(val) = resp.json::<Value>().await {
-                return Some(val);
+    for attempt in 0..2 {
+        let mcim_resp = tokio::time::timeout(
+            std::time::Duration::from_secs(30),
+            client.post(mcim_url).json(body).send(),
+        )
+        .await;
+        match mcim_resp {
+            Ok(Ok(resp)) => {
+                let status = resp.status();
+                if status.is_success() {
+                    if let Ok(val) = resp.json::<Value>().await {
+                        return Some(val);
+                    }
+                    crate::util::log_line(&format!("[modpack] MCIM 响应 JSON 解析失败: {mcim_url}"));
+                } else {
+                    crate::util::log_line(&format!("[modpack] MCIM 请求失败 ({status}): {mcim_url}"));
+                }
             }
+            Ok(Err(e)) => {
+                crate::util::log_line(&format!("[modpack] MCIM 网络错误 (attempt={attempt}): {e}"));
+            }
+            Err(_) => {
+                crate::util::log_line(&format!("[modpack] MCIM 请求超时 (attempt={attempt}): {mcim_url}"));
+            }
+        }
+        if attempt == 0 {
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
         }
     }
 
@@ -463,11 +480,22 @@ async fn cf_post_json(
             .send(),
     )
     .await;
-    if let Ok(Ok(resp)) = off_resp {
-        if resp.status().is_success() {
-            if let Ok(val) = resp.json::<Value>().await {
-                return Some(val);
+    match off_resp {
+        Ok(Ok(resp)) => {
+            let status = resp.status();
+            if status.is_success() {
+                if let Ok(val) = resp.json::<Value>().await {
+                    return Some(val);
+                }
+            } else {
+                crate::util::log_line(&format!("[modpack] CurseForge 官方 API 失败 ({status}): {official_url}"));
             }
+        }
+        Ok(Err(e)) => {
+            crate::util::log_line(&format!("[modpack] CurseForge 官方 API 网络错误: {e}"));
+        }
+        Err(_) => {
+            crate::util::log_line(&format!("[modpack] CurseForge 官方 API 超时: {official_url}"));
         }
     }
     None
@@ -524,6 +552,31 @@ async fn resolve_curseforge_files(
                 for item in arr {
                     if let Some(id) = item["id"].as_u64() {
                         file_map.insert(id, item.clone());
+                    }
+                }
+            }
+        } else {
+            // 整批 100 个失败时拆分成 25 个再试一次，避免单批超时或单个坏 ID 拖垮整批
+            for sub in chunk.chunks(25) {
+                if ctx.check_cancelled().is_err() {
+                    break;
+                }
+                let sub_body = serde_json::json!({ "fileIds": sub });
+                if let Some(val) = cf_post_json(
+                    &client,
+                    "https://mod.mcimirror.top/curseforge/v1/mods/files",
+                    "https://api.curseforge.com/v1/mods/files",
+                    &sub_body,
+                    api_key.as_deref(),
+                )
+                .await
+                {
+                    if let Some(arr) = val["data"].as_array() {
+                        for item in arr {
+                            if let Some(id) = item["id"].as_u64() {
+                                file_map.insert(id, item.clone());
+                            }
+                        }
                     }
                 }
             }
@@ -910,6 +963,12 @@ pub async fn import_modpack(file_path: &str) -> Result<ModpackImportResult> {
     if !cf_refs.is_empty() {
         let (cf_pack_files, unresolved) =
             resolve_curseforge_files(&ctx, &cf_refs, &instance_dir).await;
+        crate::util::log_line(&format!(
+            "[modpack] CurseForge 清单解析完成: 总计={}, 成功={}, 失败={}",
+            cf_refs.len(),
+            cf_pack_files.len(),
+            unresolved
+        ));
         pack_files.extend(cf_pack_files);
         no_url_files += unresolved;
     }

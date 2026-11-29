@@ -114,6 +114,12 @@ public final class ControlGroupDialog {
                 refreshRow.run();
             });
 
+            int gap = ControlEditorUi.dp(context, 6);
+            TextView up = ControlEditorUi.pillButton(context, "↑", false, v -> moveGroup(layout, controls, id, -1, column, row));
+            TextView down = ControlEditorUi.pillButton(context, "↓", false, v -> moveGroup(layout, controls, id, 1, column, row));
+            ((LinearLayout.LayoutParams) up.getLayoutParams()).rightMargin = gap;
+            ((LinearLayout.LayoutParams) down.getLayoutParams()).rightMargin = gap;
+
             TextView edit = ControlEditorUi.pillButton(
                     context, context.getString(R.string.qk_control_groups_edit), false, v -> {
                         dialog.dismiss();
@@ -122,6 +128,8 @@ public final class ControlGroupDialog {
 
             row.addView(toggle);
             row.addView(title);
+            row.addView(up);
+            row.addView(down);
             row.addView(edit);
             column.addView(row);
         }
@@ -138,6 +146,33 @@ public final class ControlGroupDialog {
             });
         });
         dialog.show();
+    }
+
+    private static void moveGroup(ControlLayout layout, CustomControls controls, String groupId,
+                                  int delta, LinearLayout column, View row) {
+        controls.ensureLayers();
+        List<ControlLayerData> layers = controls.mLayerDataList;
+        int idx = -1;
+        for (int i = 0; i < layers.size(); i++) {
+            ControlLayerData l = layers.get(i);
+            if (l != null && groupId.equals(l.id)) {
+                idx = i;
+                break;
+            }
+        }
+        int next = idx + delta;
+        if (idx < 0 || next < 0 || next >= layers.size()) return;
+        ControlLayerData moved = layers.remove(idx);
+        layers.add(next, moved);
+
+        int rowIdx = column.indexOfChild(row);
+        int targetRowIdx = rowIdx + delta;
+        if (rowIdx >= 0 && targetRowIdx >= 0 && targetRowIdx < column.getChildCount()) {
+            column.removeView(row);
+            column.addView(row, targetRowIdx);
+        }
+        layout.applyLayerZOrder();
+        commit(layout);
     }
 
     /** 选一个组进入详情。 */

@@ -128,6 +128,10 @@ fun ServerDetailPage(
     /** 关掉顶部的失败提示（2026-10-22 加：用户想立刻把位置让给日志区）。 */
     onDismissError: () -> Unit = {},
     onRename: (() -> Unit)? = null,
+    /** 「管理」页签的数据层（玩家 / 备份 / 崩溃）。null = 不显示该入口。 */
+    admin: ServerAdminController? = null,
+    /** 启用 / 禁用插件（`.jar` ↔ `.jar.disabled`）。 */
+    onTogglePlugin: (InstalledPlugin) -> Unit = {},
 ) {
     // 删除服务器的二次确认放在页面级：文件 tab 与设置 tab 两个入口共用同一个
     var confirmDeleteServer by remember { mutableStateOf(false) }
@@ -174,7 +178,9 @@ fun ServerDetailPage(
                             state = state,
                             onOpenPluginFolder = onOpenPluginFolder,
                             onAskDeletePlugin = onAskDeletePlugin,
+                            onTogglePlugin = onTogglePlugin,
                         )
+                        ServerTab.Admin -> admin?.let { ServerAdminTab(it) }
                         ServerTab.Config -> ConfigTab(state, onSetProperty, onToggleProperty)
                         ServerTab.Settings -> SettingsTab(
                             state = state,
@@ -857,6 +863,7 @@ private fun PluginsTab(
     state: ServerDetailUiState,
     onOpenPluginFolder: () -> Unit,
     onAskDeletePlugin: (InstalledPlugin?) -> Unit,
+    onTogglePlugin: (InstalledPlugin) -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -926,6 +933,17 @@ private fun PluginsTab(
                                 text = ServerDetailRepo.fmtSize(p.sizeBytes),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.outline,
+                            )
+                        }
+                        TextButton(
+                            onClick = { onTogglePlugin(p) },
+                            enabled = state.deletingPlugin == null,
+                        ) {
+                            Text(
+                                stringResource(
+                                    if (p.enabled) R.string.server_admin_plugin_disable
+                                    else R.string.server_admin_plugin_enable
+                                )
                             )
                         }
                         TextButton(
@@ -1117,6 +1135,8 @@ enum class ServerTab(@StringRes val labelRes: Int) {
     Files(R.string.server_detail_tab_files),
     Plugins(R.string.server_detail_tab_plugins),
     Config(R.string.server_detail_tab_config),
+    // 运维三件套（玩家 / 整服备份 / 崩溃报告）：不是游戏配置，单独一页。
+    Admin(R.string.server_admin_tab),
     // ⚠️ 2026-10-18 加（用户反馈「服务器设置又给塞哪儿了？」）：
     // Rust 启动前检查 EULA 并提示「请先在『服务器设置』里勾选」，
     // 但界面根本没有这个 tab —— 用户被指到一个不存在的地方。
@@ -1134,6 +1154,11 @@ enum class ServerTab(@StringRes val labelRes: Int) {
 data class InstalledPlugin(
     val fileName: String,
     val sizeBytes: Long = 0L,
+    /**
+     * 是否启用。禁用态的文件名带 `.jar.disabled` 后缀（Bukkit / Fabric 生态的通行约定），
+     * 服务端只加载 `*.jar`，所以改名即禁用。
+     */
+    val enabled: Boolean = true,
 )
 
 /** 一条 server.properties 配置。 */

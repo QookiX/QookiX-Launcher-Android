@@ -130,6 +130,7 @@ public class ControlLayout extends FrameLayout implements GrabListener {
 		setModified(sanitizedModified);
 		mButtons = null;
 		refreshControlVisibility();
+		applyLayerZOrder();
 	} // loadLayout
 
 	//CONTROL BUTTON
@@ -391,6 +392,7 @@ public class ControlLayout extends FrameLayout implements GrabListener {
 	}
 
 	public void applyGroupActions(String[] actions) {
+		java.util.List<String> shownGroups = new java.util.ArrayList<>();
 		for (String action : actions) {
 			if (action == null) continue;
 			int separator = action.indexOf(':');
@@ -400,11 +402,50 @@ public class ControlLayout extends FrameLayout implements GrabListener {
 				ControlData data = button.getProperties();
 				if (!id.equals(data.groupId)) continue;
 				boolean visible = groupVisibility.getOrDefault(id, ControlLayerVisibility.initialVisible(mLayout, id, !data.groupInitiallyHidden));
-				groupVisibility.put(id, operation.equals("show") || (!operation.equals("hide") && !visible));
+				boolean nextVisible = operation.equals("show") || (!operation.equals("hide") && !visible);
+				groupVisibility.put(id, nextVisible);
+				if (nextVisible) shownGroups.add(id);
 				break;
 			}
 		}
 		refreshControlVisibility();
+		for (String id : shownGroups) {
+			bringGroupToFront(id);
+		}
+	}
+
+	/** 按 mLayerDataList 顺序刷新图层层级：越靠前（index 越小）层级越高。 */
+	public void applyLayerZOrder() {
+		if (mLayout == null) return;
+		if (mLayout.mLayerDataList != null) {
+			for (int i = mLayout.mLayerDataList.size() - 1; i >= 0; i--) {
+				ControlLayerData layer = mLayout.mLayerDataList.get(i);
+				if (layer == null || layer.id == null || layer.id.isEmpty()) continue;
+				for (ControlInterface button : getButtonChildren()) {
+					if (layer.id.equals(button.getProperties().groupId)) {
+						button.getControlView().bringToFront();
+					}
+				}
+			}
+		}
+		bringOverlayToFront();
+	}
+
+	/** 将指定控件组置于最上层（同时保持悬浮设置球和辅助线在最顶层）。 */
+	public void bringGroupToFront(String groupId) {
+		if (groupId == null || groupId.isEmpty()) return;
+		for (ControlInterface button : getButtonChildren()) {
+			if (groupId.equals(button.getProperties().groupId)) {
+				button.getControlView().bringToFront();
+			}
+		}
+		bringOverlayToFront();
+	}
+
+	private void bringOverlayToFront() {
+		View drawerBtn = findViewById(com.zhayi.qookix.R.id.drawer_button);
+		if (drawerBtn != null) drawerBtn.bringToFront();
+		if (mGuideOverlay != null) mGuideOverlay.bringToFront();
 	}
 
 	private GuideOverlayView mGuideOverlay;

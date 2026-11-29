@@ -18,8 +18,10 @@ pub async fn list_instances() -> Result<Vec<MinecraftProfile>> {
 
     if !instances_dir.exists() {
         fs::create_dir_all(&instances_dir).await.ok();
+        crate::fsutil::ensure_nomedia(&instances_dir);
         return Ok(Vec::new());
     }
+    crate::fsutil::ensure_nomedia(&instances_dir);
 
     let mut instances = Vec::new();
     let mut broken = 0usize;
@@ -167,6 +169,9 @@ pub async fn create_instance(config: serde_json::Value) -> Result<MinecraftProfi
     let content = serde_json::to_string_pretty(&instance)?;
     crate::fsutil::write_text_atomic(&file_path, &content)
         .context("Failed to write instance file")?;
+    if let Some(parent) = instance_dir.parent() {
+        crate::fsutil::ensure_nomedia(parent);
+    }
 
     Ok(instance)
 }
@@ -176,7 +181,17 @@ pub async fn delete_instance(instance_id: &str, keep_dir: bool) -> Result<()> {
     let instance_dir = crate::settings::instance_dir(instance_id).await?;
 
     if !keep_dir && instance_dir.exists() {
-        fs::remove_dir_all(&instance_dir).await
+        // 先删掉 instance.json，避免目录内因外部只读/受限 .nomedia 导致删除失败时留下僵尸实例
+        let meta = instance_dir.join("instance.json");
+        if let Err(e) = fs::remove_file(&meta).await {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                crate::util::log_line(&format!("[instances] 预删 instance.json 失败: {e}"));
+            }
+        }
+        let dir = instance_dir.clone();
+        tokio::task::spawn_blocking(move || crate::fsutil::remove_dir_all_force(&dir))
+            .await
+            .map_err(|e| anyhow::anyhow!("删除实例任务失败: {e}"))?
             .context("Failed to remove instance directory")?;
     }
 

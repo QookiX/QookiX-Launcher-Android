@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
@@ -56,8 +57,11 @@ internal fun InstanceContentToolbar(
     onIdentify: () -> Unit,
     identifying: Boolean,
     onImport: (() -> Unit)?,
+    searchOpen: Boolean = false,
+    onToggleSearch: (() -> Unit)? = null,
 ) {
     val filterScroll = rememberScrollState()
+    val searchLabel = stringResource(R.string.instance_detail_search_content)
     val importLabel = stringResource(R.string.instance_detail_import_file)
     val updateLabel = stringResource(R.string.instance_detail_check_updates)
     val identifyLabel = stringResource(R.string.instance_detail_identify)
@@ -82,16 +86,24 @@ internal fun InstanceContentToolbar(
                     val selected = state.contentKind == kind.id
                     // The selected category's stored count can lag local content changes.
                     val count = if (selected) maxOf(kind.count, state.content.size) else kind.count
+                    val chipLoading = state.loading && selected && count == 0
                     FilterChip(
                         selected = selected,
                         onClick = { onKindChange(kind.id) },
+                        leadingIcon = if (chipLoading) {
+                            { CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp) }
+                        } else null,
                         label = {
                             Text(
-                                stringResource(
-                                    R.string.instance_detail_kind_label_count,
-                                    stringResource(kind.labelRes),
-                                    count,
-                                ),
+                                if (chipLoading) {
+                                    "${stringResource(kind.labelRes)} …"
+                                } else {
+                                    stringResource(
+                                        R.string.instance_detail_kind_label_count,
+                                        stringResource(kind.labelRes),
+                                        count,
+                                    )
+                                },
                                 maxLines = 1,
                             )
                         },
@@ -99,6 +111,9 @@ internal fun InstanceContentToolbar(
                 }
             }
 
+            if (onToggleSearch != null) {
+                ContentToolbarAction(searchLabel, Icons.Filled.Search, showLabels, onToggleSearch)
+            }
             if (onImport != null) {
                 // Local import stays directly accessible at every width.
                 ContentToolbarAction(importLabel, Icons.Filled.Upload, showLabels, onImport)
@@ -127,7 +142,7 @@ internal fun InstanceContentToolbar(
                         )
                         DropdownMenuItem(
                             text = { Text(identifyLabel) },
-                            leadingIcon = { ContentActionIcon(Icons.Filled.Search, busy = identifying) },
+                            leadingIcon = { ContentActionIcon(Icons.Filled.AutoFixHigh, busy = identifying) },
                             enabled = !identifying,
                             onClick = {
                                 overflowOpen = false
@@ -140,7 +155,7 @@ internal fun InstanceContentToolbar(
                 ContentToolbarAction(updateLabel, Icons.Filled.Refresh, showLabels, onCheckUpdates)
                 ContentToolbarAction(
                     identifyLabel,
-                    Icons.Filled.Search,
+                    Icons.Filled.AutoFixHigh,
                     showLabels,
                     onIdentify,
                     enabled = !identifying,

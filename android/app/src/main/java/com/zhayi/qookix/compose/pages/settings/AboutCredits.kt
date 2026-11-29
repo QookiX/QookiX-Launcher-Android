@@ -59,6 +59,12 @@ fun AboutCreditsSection(onOpenUrl: (String) -> Unit) {
             onOpenUrl = onOpenUrl,
         )
         CreditsRow(
+            name = "Minexa",
+            desc = stringResource(R.string.about_credits_minexa),
+            url = "https://github.com/lovehutaocute/Minexa",
+            onOpenUrl = onOpenUrl,
+        )
+        CreditsRow(
             name = "Terracotta",
             desc = stringResource(R.string.about_credits_terracotta),
             url = "https://github.com/burningtnt/Terracotta",

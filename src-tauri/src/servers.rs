@@ -1827,7 +1827,7 @@ pub fn hosted_server_log(id: String, lines: Option<usize>) -> Result<Vec<String>
         .collect())
 }
 
-fn read_tail_text(path: &Path, max_bytes: u64) -> Result<String, String> {
+pub(crate) fn read_tail_text(path: &Path, max_bytes: u64) -> Result<String, String> {
     use std::io::{Read, Seek, SeekFrom};
     let mut f = std::fs::File::open(path).map_err(|e| format!("打开日志失败: {e}"))?;
     let len = f.metadata().map(|m| m.len()).unwrap_or(0);

@@ -6,6 +6,8 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
@@ -42,6 +44,26 @@ fun qkFadeThrough(): ContentTransform {
         return EnterTransition.None togetherWith ExitTransition.None
     }
     return fadeIn(QookiX.effectsSpec()) togetherWith fadeOut(QookiX.fastEffectsSpec())
+}
+
+/**
+ * 同一批内容换排版的切换（卡片网格 ↔ 紧凑列表）。
+ *
+ * 两套密度差一倍（列宽 220dp ↔ 320dp），纯淡入淡出会看成「两页纸叠在一起」。
+ * 进场缩到 0.96、出场放到 1.02，读起来是「同一批卡片在收拢」，而不是换了一页。
+ * 高度变化交给 `AnimatedContent` 自带的 `SizeTransform`，这里只管透明度与缩放。
+ */
+fun qkLayoutMorph(): ContentTransform {
+    if (!QkMotionPolicy.animationsEnabled) {
+        return EnterTransition.None togetherWith ExitTransition.None
+    }
+    return (
+        fadeIn(animationSpec = QookiX.effectsSpec()) +
+            scaleIn(initialScale = 0.96f, animationSpec = QookiX.defaultSpatialSpec())
+        ) togetherWith (
+        fadeOut(animationSpec = QookiX.fastEffectsSpec()) +
+            scaleOut(targetScale = 1.02f, animationSpec = QookiX.fastSpatialSpec())
+        )
 }
 
 /** 提示条与折叠项单调展开（绝不过冲高度）。 */

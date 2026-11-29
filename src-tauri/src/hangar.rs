@@ -72,7 +72,11 @@ pub async fn search(query: &str, page: u32, page_size: u32) -> Result<Vec<Hangar
     Ok(out)
 }
 
-/// 已装插件列表（`<服务器>/plugins/*.jar`）。
+/// 已装插件列表（`<服务器>/plugins/*.jar`，含已禁用的 `.jar.disabled`）。
+///
+/// 禁用态的命名沿用 Bukkit / Fabric 生态的通行约定：`xxx.jar.disabled`。
+/// 服务端只加载 `*.jar`，所以「禁用」= 改名，不需要额外的状态文件，
+/// 用户用文件管理器也能看懂。
 pub fn list_plugins(server_id: &str) -> Result<Vec<Value>> {
     let dir = crate::servers::server_sub_dir(server_id, "plugins")
         .map_err(|e| anyhow::anyhow!(e))?;
@@ -85,12 +89,14 @@ pub fn list_plugins(server_id: &str) -> Result<Vec<Value>> {
             }
             let name = e.file_name().to_string_lossy().to_string();
             // 只认 jar：plugins 目录里还会有插件自己的配置目录（如 EssentialsX 的）
-            if !name.ends_with(".jar") {
+            let enabled = name.ends_with(".jar");
+            if !enabled && !name.ends_with(".jar.disabled") {
                 continue;
             }
             out.push(serde_json::json!({
                 "fileName": name,
                 "size": std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0),
+                "enabled": enabled,
             }));
         }
     }
@@ -99,9 +105,14 @@ pub fn list_plugins(server_id: &str) -> Result<Vec<Value>> {
 }
 
 /// 删除某个已装插件。只允许单层文件名（`fsutil::validate_name` 挡路径穿越）。
+///
+/// 禁用态（`.jar.disabled`）也要能删 —— 界面上那一条同样是「已安装」，
+/// 只让删启用的会让用户以为禁用过的插件删不掉。
 pub fn delete_plugin(server_id: &str, file_name: &str) -> Result<()> {
     crate::fsutil::validate_name(file_name).map_err(|e| anyhow::anyhow!(e))?;
-    if !crate::util::is_safe_filename(file_name) || !file_name.ends_with(".jar") {
+    if !crate::util::is_safe_filename(file_name)
+        || !(file_name.ends_with(".jar") || file_name.ends_with(".jar.disabled"))
+    {
         anyhow::bail!("非法的插件文件名");
     }
     let dir = crate::servers::server_sub_dir(server_id, "plugins")
@@ -109,6 +120,37 @@ pub fn delete_plugin(server_id: &str, file_name: &str) -> Result<()> {
     let path = dir.join(file_name);
     std::fs::remove_file(&path).with_context(|| format!("删除失败：{}", path.display()))?;
     Ok(())
+}
+
+/// 启用 / 禁用插件：在 `xxx.jar` 与 `xxx.jar.disabled` 之间改名。
+///
+/// 返回改名后的文件名，调用方拿它刷新列表。
+/// 目标已存在时直接报错，不覆盖 —— 同名的另一份多半是用户特意留的旧版本。
+pub fn toggle_plugin(server_id: &str, file_name: &str) -> Result<String> {
+    crate::fsutil::validate_name(file_name).map_err(|e| anyhow::anyhow!(e))?;
+    if !crate::util::is_safe_filename(file_name) {
+        anyhow::bail!("非法的插件文件名");
+    }
+    let target = if let Some(base) = file_name.strip_suffix(".disabled") {
+        base.to_string()
+    } else if file_name.ends_with(".jar") {
+        format!("{file_name}.disabled")
+    } else {
+        anyhow::bail!("只支持 .jar / .jar.disabled 两种形态");
+    };
+    let dir = crate::servers::server_sub_dir(server_id, "plugins")
+        .map_err(|e| anyhow::anyhow!(e))?;
+    let from = dir.join(file_name);
+    if !from.is_file() {
+        anyhow::bail!("插件不存在：{file_name}");
+    }
+    let to = dir.join(&target);
+    if to.exists() {
+        anyhow::bail!("目标文件已存在：{target}");
+    }
+    std::fs::rename(&from, &to)
+        .with_context(|| format!("重命名失败：{}", from.display()))?;
+    Ok(target)
 }
 
 /// 给某个服务器装一个 Hangar 插件。

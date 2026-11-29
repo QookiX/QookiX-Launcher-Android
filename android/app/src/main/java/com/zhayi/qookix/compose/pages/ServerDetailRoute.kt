@@ -612,6 +612,12 @@ fun ServerDetailRoute(
                 )
             }
         },
+        // 「管理」页签（玩家 / 备份 / 崩溃）的数据层，进页签时才加载
+        admin = remember(api, serverId) { ServerAdminController(api, serverId) },
+        // 插件启停：改名成功后重拉列表（禁用态文件名会多一个 .disabled）
+        onTogglePlugin = { p ->
+            api.toggleServerPlugin(serverId, p.fileName) { if (it.isSuccess) refreshPlugins() }
+        },
     )
 }
 

@@ -329,6 +329,48 @@ pub(crate) fn write_bytes_atomic(path: &Path, content: &[u8]) -> std::io::Result
     result
 }
 
+/// 在指定目录下创建 0 字节 `.nomedia` 文件，防止 Android 媒体库扫描 MC 贴图进入系统相册。
+pub fn ensure_nomedia(dir: &std::path::Path) {
+    if !dir.is_dir() {
+        return;
+    }
+    let marker = dir.join(".nomedia");
+    if !marker.exists() {
+        let _ = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&marker);
+    }
+}
+
+fn clear_readonly_recursive(path: &std::path::Path) {
+    if let Ok(meta) = std::fs::metadata(path) {
+        let mut perms = meta.permissions();
+        if perms.readonly() {
+            perms.set_readonly(false);
+            let _ = std::fs::set_permissions(path, perms);
+        }
+        if meta.is_dir() {
+            if let Ok(rd) = std::fs::read_dir(path) {
+                for entry in rd.flatten() {
+                    clear_readonly_recursive(&entry.path());
+                }
+            }
+        }
+    }
+}
+
+/// 递归删除目录；若遇只读权限失败，清除只读属性后重试一次。
+pub fn remove_dir_all_force(path: &std::path::Path) -> std::io::Result<()> {
+    match std::fs::remove_dir_all(path) {
+        Ok(()) => Ok(()),
+        Err(_) => {
+            clear_readonly_recursive(path);
+            std::fs::remove_dir_all(path)
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -421,5 +463,39 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::remove_dir_all(&outside);
+    }
+
+    #[test]
+    fn ensure_nomedia_creates_empty_file_without_overwriting() {
+        let dir = std::env::temp_dir().join("qookix_fsutil_nomedia_test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        ensure_nomedia(&dir);
+        let marker = dir.join(".nomedia");
+        assert!(marker.is_file());
+        assert_eq!(std::fs::metadata(&marker).unwrap().len(), 0);
+
+        // 已有内容时不覆盖
+        std::fs::write(&marker, b"keep").unwrap();
+        ensure_nomedia(&dir);
+        assert_eq!(std::fs::read(&marker).unwrap(), b"keep");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn remove_dir_all_force_deletes_readonly_and_nomedia() {
+        let dir = std::env::temp_dir().join("qookix_fsutil_remove_force_test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("mods")).unwrap();
+        let nomedia = dir.join(".nomedia");
+        std::fs::write(&nomedia, b"").unwrap();
+        let mut perms = std::fs::metadata(&nomedia).unwrap().permissions();
+        perms.set_readonly(true);
+        std::fs::set_permissions(&nomedia, perms).unwrap();
+
+        assert!(remove_dir_all_force(&dir).is_ok());
+        assert!(!dir.exists());
     }
 }

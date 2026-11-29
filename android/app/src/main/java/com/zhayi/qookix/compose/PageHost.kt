@@ -1410,7 +1410,14 @@ private fun InstanceDetailRoute(
     val keysEditorReturn = if (state.tab == InstanceTab.Keys) editorReturn else 0
     LaunchedEffect(bridgeReady, instanceId, state.tab, keysReload, savesReload, keysEditorReturn) {
         if (!bridgeReady) return@LaunchedEffect
-        state = state.copy(loading = true, error = null)
+        // 只有**第一次**进这个页签才显示骨架屏。已经读过数据的页签切回来时保留旧列表、
+        // 静默刷新 —— 否则每滑一次都先闪一帧骨架（读目录是异步的，最快也要一帧）。
+        val firstVisit = state.tab !in state.loadedTabs
+        state = state.copy(
+            loading = firstVisit,
+            error = null,
+            loadedTabs = state.loadedTabs + state.tab,
+        )
         when (state.tab) {
             InstanceTab.Saves -> repo.loadWorlds(instanceId) { r ->
                 state = r.fold(

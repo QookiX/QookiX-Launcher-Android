@@ -45,6 +45,8 @@ if (!abi) {
 }
 const isRelease = argv.includes("--release");
 const shouldInstall = argv.includes("--install");
+/** 只跑第 1 步（Rust 编译），跳过 .so 同步与 gradle —— 改 Rust 时迭代用。 */
+const rustOnly = argv.includes("--rust-only");
 const deviceIdx = argv.indexOf("--device");
 const device = deviceIdx >= 0 ? argv[deviceIdx + 1] : null;
 
@@ -104,6 +106,11 @@ const env = {
 };
 run("cargo", ["build", "--target", abi.rust, ...(isRelease ? ["--release"] : [])], { cwd: RUST_DIR, env });
 
+if (rustOnly) {
+  console.log("\n--rust-only：Rust 编译完成，跳过 .so 同步与 gradle。");
+  process.exit(0);
+}
+
 step("2/3 同步 .so 到 jniLibs");
 const profile = isRelease ? "release" : "debug";
 const so = join(RUST_DIR, "target", abi.rust, profile, "libqookix_lib.so");
@@ -158,8 +165,13 @@ if (shouldInstall) {
   const target = device ? ["-s", device] : [];
   run(adb, [...target, "install", "-r", join(apkDir, apk)]);
   // 装完再确认一次版本，避免「Success 但其实装到别的机器」
+  //
+  // ⚠️ 包名要跟着变体走：debug 变体的 applicationId 带 `.dev` 后缀
+  // （build.gradle.kts 的 applicationIdSuffix）。写死 `com.zhayi.qookix`
+  // 会去读**旧的 release 包**，于是「装好并显示版本」其实验证的是另一个应用。
+  const pkg = isRelease ? "com.zhayi.qookix" : "com.zhayi.qookix.dev";
   try {
-    const ver = execFileSync(adb, [...target, "shell", "dumpsys", "package", "com.zhayi.qookix"], {
+    const ver = execFileSync(adb, [...target, "shell", "dumpsys", "package", pkg], {
       encoding: "utf8",
     })
       .split("\n")

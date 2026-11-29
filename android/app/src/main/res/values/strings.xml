@@ -261,6 +261,10 @@
 <string name="instance_detail_launch">启动游戏</string>
     <string name="instance_detail_check_updates">检查更新</string>
     <string name="instance_detail_identify">识别</string>
+    <string name="instance_detail_search_content">搜索</string>
+    <string name="instance_detail_search_placeholder">搜索名称或文件名…</string>
+    <string name="instance_detail_search_empty">没有匹配的内容</string>
+    <string name="instance_detail_content_loading">正在加载内容…</string>
 
     <!-- ── FRP 隧道页（FrpPage.kt）── -->
     <string name="frp_panel_title">面板</string>
@@ -735,6 +739,7 @@
     <string name="about_credits_pcl2"></string>
     <string name="about_credits_hmcl"></string>
     <string name="about_credits_axolotl"></string>
+    <string name="about_credits_minexa"></string>
     <string name="about_credits_terracotta"></string>
     <string name="about_this_project">本项目</string>
     <string name="about_third_party_notices">第三方声明全文</string>
@@ -887,6 +892,7 @@
     <string name="settings_storage_stats_group">存储统计</string>
     <string name="settings_storage_category_group">分类</string>
     <string name="settings_storage_total_label">总计</string>
+    <string name="settings_storage_user_data_hint">注：系统「用户数据」包含共享的库文件、资源文件与 Java 运行时，清空游戏实例目录后这些共享文件仍会保留。</string>
     <string name="settings_storage_instances_group">实例（%1$d）</string>
     <string name="settings_storage_servers_group">服务器（%1$d）</string>
     <string name="settings_storage_usage">存储占用</string>
@@ -1627,7 +1633,49 @@
     <string name="server_detail_tab_settings">服务器设置</string>
     <string name="server_settings_eula_title">同意 Minecraft EULA</string>
     <string name="server_settings_eula_pending">未同意 —— 服务端启动前必须勾选</string>
-    <string name="server_settings_eula_agreed">已同意，服务端可以启动</string></resources>
+    <string name="server_settings_eula_agreed">已同意，服务端可以启动</string>
+
+    <!-- ── 服务端「管理」页签：玩家 / 备份 / 崩溃报告 ─────────────────── -->
+    <string name="server_admin_tab">管理</string>
+    <string name="server_admin_sec_players">玩家</string>
+    <string name="server_admin_sec_backups">备份</string>
+    <string name="server_admin_sec_crash">崩溃</string>
+
+    <string name="server_admin_empty_players">玩家数据读不到</string>
+    <string name="server_admin_whitelist">白名单</string>
+    <string name="server_admin_not_running">服务器未运行，改动需先启动</string>
+    <string name="server_admin_add_op">加 OP</string>
+    <string name="server_admin_add_whitelist">加白名单</string>
+    <string name="server_admin_add_ban">封禁</string>
+    <string name="server_admin_ops">OP</string>
+    <string name="server_admin_whitelist_list">白名单</string>
+    <string name="server_admin_banned">封禁名单</string>
+    <string name="server_admin_empty_ops">还没有 OP</string>
+    <string name="server_admin_empty_whitelist">白名单为空</string>
+    <string name="server_admin_empty_banned">没有封禁记录</string>
+    <string name="server_admin_player_name">玩家名</string>
+    <string name="server_admin_player_name_hint">1–16 位字母、数字或下划线</string>
+    <string name="server_admin_op_level">OP 等级</string>
+    <string name="server_admin_remove">移除</string>
+
+    <string name="server_admin_backups_intro">整服打包（世界 + 插件 + 配置 + 核心）；运行中不能备份</string>
+    <string name="server_admin_backup_now">立即备份</string>
+    <string name="server_admin_backup_keep">保留份数</string>
+    <string name="server_admin_busy">处理中…</string>
+    <string name="server_admin_backups_empty">还没有备份</string>
+    <string name="server_admin_backup_restore">恢复</string>
+    <string name="server_admin_restore_title">恢复备份</string>
+    <string name="server_admin_restore_message">将把「%1$s」覆盖解压到服务器目录。当前状态会先自动备份一份。</string>
+    <string name="server_admin_delete_title">删除备份</string>
+    <string name="server_admin_delete_message">确定删除「%1$s」？</string>
+
+    <string name="server_admin_crash_intro">汇总 crash-reports 与服务端 JVM 崩溃日志，点一条看全文</string>
+    <string name="server_admin_crash_empty">没有崩溃报告</string>
+    <string name="server_admin_close">关闭</string>
+
+    <string name="server_admin_plugin_disable">禁用</string>
+    <string name="server_admin_plugin_enable">启用</string>
+</resources>
 
 
 

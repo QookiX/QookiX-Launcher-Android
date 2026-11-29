@@ -49,6 +49,12 @@ mod server_process;
 mod server_state;
 mod server_exit_record;
 mod server_files;
+/// 服务端玩家管理（OP / 白名单 / 封禁，读 JSON + 走 RCON 改）。
+mod server_players;
+/// 服务端整目录备份（zip 打到 `backups/`，可恢复、可按份数清理）。
+mod server_backup;
+/// 服务端崩溃报告汇总（`crash-reports/` + `hs_err_pid*.log`）。
+mod server_crash;
 mod instance_files;
 mod rcon;
 mod crash;

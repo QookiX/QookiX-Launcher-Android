@@ -535,6 +535,7 @@ pub async fn get_data_dir() -> Result<String> {
         if !Path::new(&dir).exists() {
             fs::create_dir_all(&dir).await.ok();
         }
+        crate::fsutil::ensure_nomedia(Path::new(&dir));
         Ok(dir)
     }
     #[cfg(not(target_os = "android"))]
@@ -594,7 +595,11 @@ pub async fn game_root() -> Result<String> {
 /// `Path::new(&data_dir).join("instances")`）：用户把游戏目录改到外部后，
 /// 漏改一处就会出现「实例分成两处、界面上看不见」。
 pub async fn instances_root() -> Result<std::path::PathBuf> {
-    Ok(resolve_instances_root(Path::new(&game_root().await?)))
+    let dir = resolve_instances_root(Path::new(&game_root().await?));
+    if dir.is_dir() {
+        crate::fsutil::ensure_nomedia(&dir);
+    }
+    Ok(dir)
 }
 
 /// 单个实例目录 = `instances_root()/<id>`。

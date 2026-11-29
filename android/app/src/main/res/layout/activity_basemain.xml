@@ -56,8 +56,8 @@
 
 			<net.kdt.pojavlaunch.customcontrols.handleview.DrawerPullButton
 				android:id="@+id/drawer_button"
-				android:layout_width="58dp"
-				android:layout_height="22dp"
+				android:layout_width="36dp"
+				android:layout_height="36dp"
 				android:layout_marginTop="6dp"
 				android:padding="0dp"
 				android:elevation="10dp"

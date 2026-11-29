@@ -136,6 +136,11 @@ internal fun StorageStatsDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Text(
+                        text = stringResource(R.string.settings_storage_user_data_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
 
                     if (stats.categories.isNotEmpty()) {
                         Spacer(Modifier.height(QkSpacing.xs))

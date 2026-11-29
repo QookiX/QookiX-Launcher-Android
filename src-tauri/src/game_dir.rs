@@ -208,6 +208,10 @@ pub async fn set_game_dir(root: Option<String>, migrate: bool) -> Result<GameDir
             "这个目录无法读写（{e}）。请先授予「所有文件访问」权限，或换一个目录（例如 SD 卡根目录下新建一个文件夹）。"
         ));
     }
+    crate::fsutil::ensure_nomedia(&new_instances);
+    if let Some(ref r) = new_root {
+        crate::fsutil::ensure_nomedia(Path::new(r));
+    }
     crate::util::log_line(&format!(
         "[game_dir] 准备切换：old={} new={} migrate={migrate}",
         old_instances.display(),

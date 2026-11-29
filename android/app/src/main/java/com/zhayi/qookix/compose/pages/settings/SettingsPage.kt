@@ -275,7 +275,7 @@ fun SettingsRow(
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                if (subtitle != null) {
+                if (!subtitle.isNullOrBlank()) {
                     Spacer(Modifier.height(QkSpacing.xxs))
                     Text(
                         text = subtitle,
@@ -304,7 +304,7 @@ fun SettingsRow(
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    if (subtitle != null) {
+                    if (!subtitle.isNullOrBlank()) {
                         Spacer(Modifier.height(QkSpacing.xxs))
                         Text(
                             text = subtitle,
