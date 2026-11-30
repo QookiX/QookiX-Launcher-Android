@@ -331,7 +331,9 @@ internal fun RecentInstanceCard(inst: InstanceUi, onClick: () -> Unit) {
                         )
                     } else {
                         Text(
-                            text = inst.name.take(1).uppercase(),
+                            // 与主卡共用 iconGlyph：实例名常是版本号（「26.3」），
+                            // take(1) 只会得到 "2"，看起来像页码。
+                            text = iconGlyph(inst.name),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -366,7 +368,7 @@ internal fun RecentInstanceCard(inst: InstanceUi, onClick: () -> Unit) {
     }
 }
 
-private fun iconGlyph(name: String): String {
+internal fun iconGlyph(name: String): String {
     val trimmed = name.trim()
     if (trimmed.isEmpty()) return "?"
 

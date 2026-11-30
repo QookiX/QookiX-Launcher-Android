@@ -67,6 +67,25 @@ public class LayoutSanitizer {
         return changed;
     }
 
+    /** 主键码槽位数（编辑器固定 4 个 spinner，见 EditControlSideDialog）。 */
+    private static final int KEYCODE_SLOTS = 4;
+
+    /**
+     * 把主键码字段规整成固定的 4 槽。
+     *
+     * 布局 JSON 是用户可以导入/手改的，`keycodes` 长度不受 gson 约束：5 个以上会让
+     * `ControlData(ControlData)` 的深拷贝（克隆按键）与属性面板的 spinner 循环直接越界崩掉，
+     * 少于 4 个则让面板漏填。这里统一补齐/截断，值域校验交给 {@link #clampKeycodes}。
+     */
+    private static boolean normalizeKeycodes(ControlData controlData) {
+        int[] codes = controlData.keycodes;
+        if (codes != null && codes.length == KEYCODE_SLOTS) return false;
+        int[] normalized = new int[KEYCODE_SLOTS];
+        if (codes != null) System.arraycopy(codes, 0, normalized, 0, Math.min(codes.length, KEYCODE_SLOTS));
+        controlData.keycodes = normalized;
+        return true;
+    }
+
     private static boolean isSaneData(ControlData controlData) {
         if(controlData.getWidth() == 0 || controlData.getHeight() == 0) return false;
         if(isInvalidFormula(controlData.dynamicX) || isInvalidFormula(controlData.dynamicY)) return false;
@@ -78,19 +97,21 @@ public class LayoutSanitizer {
             return (ControlData) dataEntry;
         }else if(dataEntry instanceof ControlDrawerData) {
             return ((ControlDrawerData) dataEntry).properties;
-        }else throw new RuntimeException("Encountered wrong type during ControlData sanitization");
+        }else return null; // JSON 里可能是 null 或类型不对的条目，按「不可用」丢掉
     }
 
     private static boolean sanitizeList(List<?> controlDataList) {
+        if (controlDataList == null) return false;
         boolean madeChanges = false;
         Iterator<?> iterator = controlDataList.iterator();
         while(iterator.hasNext()) {
             ControlData controlData = getControlData(iterator.next());
-            if(!isSaneData(controlData)) {
+            if(controlData == null || !isSaneData(controlData)) {
                 madeChanges = true;
                 iterator.remove();
                 continue;
             }
+            if (normalizeKeycodes(controlData)) madeChanges = true;
             // 键码越界不是「删掉这个按键」，而是钉回 0（保住用户画好的按钮）
             if (clampKeycodes(controlData)) madeChanges = true;
         }
@@ -104,11 +125,18 @@ public class LayoutSanitizer {
      * @return whether the sanitization process made any changes to the layout
      */
     public static boolean sanitizeLayout(CustomControls controls) {
+        if (controls == null) return false;
         boolean madeChanges = sanitizeList(controls.mControlDataList);
         if(sanitizeList(controls.mDrawerDataList)) madeChanges = true;
-        for (ControlDrawerData drawer : controls.mDrawerDataList) {
-            for (ControlData button : drawer.buttonProperties) {
-                if (clampKeycodes(button)) madeChanges = true;
+        if (controls.mDrawerDataList != null) {
+            // 抽屉本体已经过 sanitizeList，但子按钮列表是独立的，可能为 null 或含 null 条目
+            for (ControlDrawerData drawer : controls.mDrawerDataList) {
+                if (drawer == null || drawer.buttonProperties == null) continue;
+                for (ControlData button : drawer.buttonProperties) {
+                    if (button == null) continue;
+                    if (normalizeKeycodes(button)) madeChanges = true;
+                    if (clampKeycodes(button)) madeChanges = true;
+                }
             }
         }
         if(sanitizeList(controls.mJoystickDataList)) madeChanges = true;

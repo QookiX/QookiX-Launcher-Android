@@ -64,7 +64,12 @@ class JvmInstallService : Service() {
         private val started = AtomicInteger(0)
 
         /**
-         * 启动服务。返回 false 表示已经有一个在跑（避免并发起两个 JVM）。
+         * 启动服务。
+         *
+         * ⚠️ 这里**挡不住**重复请求：`started` 是进程内静态字段，本方法跑在主进程，
+         * 而真正干活的是 `:jvm` 进程里的服务 —— 两边是两个 `started`。
+         * 真正的判重在 `onStartCommand` 里（CAS），见那里的说明。
+         * 这里的检查只用于同一进程内的调用方，保留是为了语义完整。
          */
         fun start(
             context: Context,
@@ -106,7 +111,11 @@ class JvmInstallService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        System.loadLibrary("qookix_lib")
+        // 加载失败不要在这里把进程崩掉：崩在 onCreate 就没有任何工作线程去写结果文件，
+        // Rust 侧只能一直轮询等一个永远不会出现的退出码（安装界面卡死）。
+        // 交给工作线程里的 try/catch（nativeRunJvm 抛 UnsatisfiedLinkError → 写 -1）。
+        runCatching { System.loadLibrary("qookix_lib") }
+            .onFailure { Log.e(TAG, "加载 qookix_lib 失败，安装 JVM 将无法启动", it) }
         createChannel()
     }
 
@@ -115,9 +124,11 @@ class JvmInstallService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        started.set(1)
-        // 先清掉上次的结果，避免 Rust 读到旧值就立刻判定"完成"
-        runCatching { java.io.File(filesDir, "logs/jvm-install-result.txt").delete() }
+        // 前台通知必须在**每一次** onStartCommand 里都补一次：
+        // 系统对每个 `startForegroundService()` 请求都挂了一个 5 秒的 ANR 计时器，
+        // 而该计时器是按 ServiceRecord 记的 —— 第二次请求会重新计时，
+        // 只有再调一次 startForeground() 才会清掉。下面「重复请求」那条分支
+        // 如果直接 return，5 秒后就会以「did not then call Service.startForeground()」崩溃。
         try {
             val notification = buildNotification("正在准备运行环境…")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -133,6 +144,24 @@ class JvmInstallService : Service() {
                 Log.e(TAG, "ForegroundServiceStartNotAllowedException in JvmInstallService", t)
             }
         }
+        // ⚠️ 判重必须发生在**本进程**里，而且要在删结果文件之前。
+        //
+        // 静态 `started` 在两个进程里是两份独立字段：`start()`（主进程）里那句
+        // `started.get() == 1` 永远不成立，所以重复的 `startForegroundService` 会照常
+        // 进到这里。以前这里无条件 `started.set(1)` 然后起线程 → 第二个线程的
+        // `JNI_CreateJavaVM` 必然失败（一个进程只能建一个 JVM），它还会把正在跑的
+        // 那次安装写下的结果文件删掉/覆盖成 -1，Rust 侧就把一次正常安装判成失败。
+        // 用 CAS 只放行第一个；重复的直接丢弃（同一个前台服务继续跑完第一个）。
+        if (!started.compareAndSet(0, 1)) {
+            Log.w(TAG, "已有 JVM 任务在跑（startId=$startId），丢弃重复启动请求")
+            // ⚠️ 这里**不能** stopSelf / stopSelf(startId)：
+            // 重复请求的 startId 是最新的，stopSelf(startId) 会把这个正在跑的服务一起停掉；
+            // 不带参数的 stopSelf() 同样会直接停服务。直接返回即可 ——
+            // 第一个请求跑完后自己会 stopForeground + stopSelf。
+            return START_NOT_STICKY
+        }
+        // 先清掉上次的结果，避免 Rust 读到旧值就立刻判定"完成"
+        runCatching { java.io.File(filesDir, "logs/jvm-install-result.txt").delete() }
 
         val jre = intent.getStringExtra(EXTRA_JRE) ?: ""
         val cp = intent.getStringExtra(EXTRA_CLASSPATH) ?: ""

@@ -7,8 +7,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -23,11 +21,9 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.core.content.ContextCompat
 import net.kdt.pojavlaunch.prefs.LauncherPreferences
 import org.lwjgl.glfw.CallbackBridge
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.net.Inet4Address
-import java.net.NetworkInterface
+
 
 /**
  * 宿主 Activity 需要向 Rust 提供的**原生能力集合**（19 个方法）。
@@ -176,7 +172,10 @@ class HostCapabilities(private val activity: Activity) {
                     foundUrl = "http://$host:$port"
                 }
             }
-            if (foundUrl != null && isVpnActive()) {
+            // VPN 在跑就别再叠系统代理（双重代理会让下载时好时坏）。
+            // 判定实现在 `TerracottaEnv.kt` 的 `isVpnActive()`：按网卡名、零权限，
+            // 全项目唯一一份 —— 游戏内联机面板用的是同一个函数，不要在这里再写一份。
+            if (foundUrl != null && isVpnActive(activity)) {
                 val isLoopback = foundHost == "127.0.0.1" || foundHost == "localhost" || foundHost == "::1"
                 if (!isLoopback) {
                     Log.i(TAG, "检测到 VPN 生效且系统代理为外部地址($foundHost)，忽略系统代理以避免双重代理")
@@ -188,28 +187,6 @@ class HostCapabilities(private val activity: Activity) {
         } catch (e: Throwable) {
             Log.w(TAG, "读系统代理失败", e)
             null
-        }
-    }
-
-    /**
-     * 是否有 VPN 在跑。
-     *
-     * 判断依据：存在已建立的 tun 网卡、或 VPN 服务已授权并启动。
-     * 保守起见——宁可漏判（返回 false，多走一次 HTTP 代理）
-     * 也不要误判（返回 true 会丢掉用户真正需要的代理）。
-     */
-    private fun isVpnActive(): Boolean {
-        return try {
-            for (nif in NetworkInterface.getNetworkInterfaces()) {
-                if (!nif.isUp) continue
-                val name = nif.name.lowercase()
-                if (name.startsWith("tun") || name.startsWith("ppp") || name.startsWith("utun")) {
-                    return true
-                }
-            }
-            false
-        } catch (e: Throwable) {
-            false
         }
     }
 
@@ -339,28 +316,14 @@ class HostCapabilities(private val activity: Activity) {
      * 「游戏目录」可选项：枚举各卷后回传 JSON 数组字符串。
      *
      * Rust 侧拿它渲染「设置 → 游戏目录」的下拉列表。
+     *
+     * ⚠️ 必须走 [StorageDirs.optionsJson]：Rust 的 `GameDirOption` 要求**对象数组**
+     *（`kind/label/path/free/total/removable`，且 `serde` 没有 `default`，缺字段即反序列化
+     * 失败 → `game_dir.rs` 里 `unwrap_or_default()` 变成空列表）。这里原先是自己用
+     * `JSONArray().put(路径字符串)` 又写了一份 —— 数组里全是**字符串**，Rust 一个都解不出来，
+     * 于是设置页「游戏目录」的可选项恒为空（同功能的正确实现一直躺在 StorageDirs 里没人调）。
      */
-    fun gameDirOptions(): String {
-        return try {
-            val arr = JSONArray()
-            // 应用私有外部目录（总是可用）
-            activity.getExternalFilesDir(null)?.let { arr.put(it.absolutePath) }
-            // 主共享存储
-            Environment.getExternalStorageDirectory()?.let { arr.put(it.absolutePath) }
-            // 可移除卷（SD 卡）
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-                for (f in activity.getExternalFilesDirs(null)) {
-                    val p = f?.absolutePath ?: continue
-                    if (arr.toString().contains(p)) continue
-                    arr.put(p)
-                }
-            }
-            arr.toString()
-        } catch (e: Throwable) {
-            Log.w(TAG, "枚举游戏目录失败", e)
-            "[]"
-        }
-    }
+    fun gameDirOptions(): String = StorageDirs.optionsJson(activity)
 
     /**
      * 弹目录选择器。

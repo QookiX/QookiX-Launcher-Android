@@ -1,36 +1,51 @@
 name: Release
 
-# 推送 v* 标签时：先跑闸门（单测 + 文件体量），再构建并校验 arm64 / x86_64
-# release APK，最后发布 GitHub Release。手动触发只做验证构建，不发布。
+# 推送 v* 标签时：先跑闸门（Rust 单测），再构建并校验 arm64 / x86_64
+# release APK，最后发布 GitHub Release。手动触发跑完整构建但不发布。
 # 签名密钥经仓库 Secrets 注入（不出现任何密钥明文）：
 #   QOOKIX_KEYSTORE_BASE64    keystore 文件的 Base64
 #   QOOKIX_KEYSTORE_PASSWORD  keystore 密码
 #   QOOKIX_KEY_ALIAS          key 别名
 #   QOOKIX_KEY_PASSWORD       key 密码
-# Secrets 缺失时退回 debug 签名（产物可安装，但与已发布包签名不同，需卸载重装）。
+# 标签发布缺密钥直接失败；只有手动触发（非标签）才允许退回 debug 签名。
 
 on:
   push:
     tags:
       - "v*"
-  # 允许手动跑一次闸门（只是想验证 main 没坏时用，不会发版）
+  # 手动触发会跑 gate + build 全流程（耗时与正式发版接近），只是不发布
   workflow_dispatch:
 
+# 最小权限：整条流程默认只读。发 Release 需要的 contents: write 只授予 build 作业
+# —— gate 和手动验证构建都在跑仓库里的构建脚本（cargo test / gradle / node），
+# 没必要给它们一个能改写仓库内容的 token。
 permissions:
-  contents: write # 发布 Release 需要
+  contents: read
+
+# 同一个 ref 连推两次 / 手动重跑时，两次运行会同时往同一个 Release 上传同名资产，
+# APK 与 SHA256SUMS.txt 就可能来自不同批次。串行排队，不取消已在跑的那次。
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   # ── 闸门：不通过就不打包 ────────────────────────────────────────────────
   #
   # 以前这个仓库是「CI 只打包、从不测试」，所以「依赖库显示已就绪、实际一个
-  # 都没装」这类 bug 能活到发版。这里只做两件低成本的：
-  #   1. `cargo test`：57 个单测（加载器解析、JVM 参数、路径拼装等纯函数）
-  #   2. 文件体量棘轮：巨文件只许变小（见 scripts/check-file-size.mjs）
+  # 都没装」这类 bug 能活到发版。这里只做一件低成本的：
+  #   `cargo test`：57 个单测（加载器解析、JVM 参数、路径拼装等纯函数）
+  # 注意：文件体量棘轮（scripts/check-file-size.mjs）已从发布流程移除
+  # （见 f90ccd9），现在只能本地手动跑，gate 不再拦体量 —— 别指望它。
   gate:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # persist-credentials: false —— 默认 checkout 会把 GITHUB_TOKEN 写进
+      # .git/config，后续任何构建脚本（cargo build script / gradle 插件 / node 脚本）
+      # 都能读到它。这里不发 Release，干脆别留。
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: 安装 Rust
         uses: dtolnay/rust-toolchain@stable
@@ -49,6 +64,12 @@ jobs:
   build:
     needs: gate
     runs-on: ubuntu-latest
+    # 作业级兜底上限：历史上有过「步骤既不报错也不推进」的情况（v1.7.4 的
+    # compileArm64ReleaseArtProfile OOM 干了 5 小时 49 分），单步 timeout 覆盖
+    # 不到的步骤只能等 GitHub 的 6 小时硬上限，日志里还看不出是超时还是崩溃。
+    timeout-minutes: 90
+    permissions:
+      contents: write # 只有这个作业要发 Release
     env:
       # 16KB 页对齐（Android 15+ 的 16KB 设备上 dlopen 会失败）。
       #
@@ -58,7 +79,11 @@ jobs:
       CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
       CARGO_TARGET_X86_64_LINUX_ANDROID_RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
     steps:
+      # 整个作业要用 contents: write 的 token 发 Release，绝不能让这个 token 留在
+      # .git/config 里被 cargo/gradle/node 这些第三方构建链路读到。
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: 安装 JDK 17
         uses: actions/setup-java@v4
@@ -151,6 +176,13 @@ jobs:
           fail=0
           for f in src-tauri/target/aarch64-linux-android/release/libqookix_lib.so \
                    src-tauri/target/x86_64-linux-android/release/libqookix_lib.so; do
+            # 文件不存在时 readelf 只会往 stderr 抱怨，`bad` 取到空串，这一步就
+            # 「静默通过」了 —— 而缺 .so 的 APK 后面照样能打包出来并发布。
+            if [ ! -f "$f" ]; then
+              echo "::error file=$f::找不到待校验的 .so（cargo build 未产出）"
+              fail=1
+              continue
+            fi
             echo "--- $f"
             $READELF -l "$f" | grep -E "^  LOAD" || true
             bad=$($READELF -l "$f" | awk '$1=="LOAD" && $NF!="0x4000" {print}')
@@ -201,19 +233,33 @@ jobs:
           cp target/x86_64-linux-android/release/libqookix_lib.so \
              ../android/app/src/main/jniLibs/x86_64/libqookix_lib.so
 
-      # ② 签名密钥：Secrets 有则解出临时文件，无则 gradle 退回 debug 签名
+      # ② 签名密钥：Secrets 有则解出临时文件；没有时只有**手动触发**才退回 debug 签名，
+      #    标签发布直接失败（见下面 A14 那段）。
       - name: 解出签名密钥
         env:
+          # ⚠️ 四个密钥一律走 env，不许写成 `echo "K=${{ secrets.X }}"`：
+          # `${{ }}` 是在**生成脚本之前**做字符串替换，密码里只要带 `"` / `$` /
+          # 反引号就会把脚本撕开（轻则签名失败、发布被打断，重则把密码后半段
+          # 当命令执行）。走 env + `$VAR` 后，值只作为数据参与展开。
           QOOKIX_KEYSTORE_BASE64: ${{ secrets.QOOKIX_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD_SECRET: ${{ secrets.QOOKIX_KEYSTORE_PASSWORD }}
+          KEY_ALIAS_SECRET: ${{ secrets.QOOKIX_KEY_ALIAS }}
+          KEY_PASSWORD_SECRET: ${{ secrets.QOOKIX_KEY_PASSWORD }}
         run: |
           if [ -n "$QOOKIX_KEYSTORE_BASE64" ]; then
+            # 只配了 keystore 却漏了密码/别名时，gradle 拿到的是空字符串，
+            # 报错会飘在 :app:packageArm64Release 里且看不出原因；这里直接说清楚。
+            if [ -z "$KEYSTORE_PASSWORD_SECRET" ] || [ -z "$KEY_ALIAS_SECRET" ] || [ -z "$KEY_PASSWORD_SECRET" ]; then
+              echo "::error::QOOKIX_KEYSTORE_BASE64 已配置，但 QOOKIX_KEYSTORE_PASSWORD / QOOKIX_KEY_ALIAS / QOOKIX_KEY_PASSWORD 有缺失"
+              exit 1
+            fi
             KEYSTORE=$RUNNER_TEMP/qookix.keystore
             echo "$QOOKIX_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE"
             {
               echo "QOOKIX_KEYSTORE=$KEYSTORE"
-              echo "QOOKIX_KEYSTORE_PASSWORD=${{ secrets.QOOKIX_KEYSTORE_PASSWORD }}"
-              echo "QOOKIX_KEY_ALIAS=${{ secrets.QOOKIX_KEY_ALIAS }}"
-              echo "QOOKIX_KEY_PASSWORD=${{ secrets.QOOKIX_KEY_PASSWORD }}"
+              echo "QOOKIX_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD_SECRET"
+              echo "QOOKIX_KEY_ALIAS=$KEY_ALIAS_SECRET"
+              echo "QOOKIX_KEY_PASSWORD=$KEY_PASSWORD_SECRET"
             } >> $GITHUB_ENV
             echo "使用 Secrets 提供的密钥签名"
           else
@@ -225,7 +271,7 @@ jobs:
             #
             # 手动触发（workflow_dispatch）只是验证 main 没坏，允许用 debug 签名；
             # 但只要是**打标签发布**，缺密钥就必须失败，而不是发一个装不上的包。
-            if [ "${{ github.ref_type }}" = "tag" ]; then
+            if [ "$GITHUB_REF_TYPE" = "tag" ]; then
               echo "::error::标签发布必须提供正式签名密钥（QOOKIX_KEYSTORE_BASE64 / PASSWORD / KEY_ALIAS / KEY_PASSWORD），拒绝退回 debug 签名"
               exit 1
             fi
@@ -259,8 +305,10 @@ jobs:
       # 这里只放覆盖面最大的 21。
       #
       # 为什么不入库：27MB 二进制只为本地构建方便就进 git 不划算，
-      # Actions 的出口带宽本来就快。大小必须与 java.rs 里 JRE_MIRRORS 登记的
-      # 28675516 一致，对不上直接让构建失败（否则发出去的包缺运行时，用户又要等）。
+      # Actions 的出口带宽本来就快。大小/哈希必须与 src-tauri/src/java.rs 里
+      # JRE_MIRRORS 登记的 jre21-android-arm64 一条一致（size 28675516、
+      # sha256 8d41ec40…），对不上直接让构建失败 —— 既是「缺运行时的包不许发」，
+      # 也是「下载源被换掉不许发」：只比大小挡不住等长替换。
       - name: 内置 Java 21 运行时
         run: |
           mkdir -p android/app/src/main/assets/jre/jre-21
@@ -268,8 +316,12 @@ jobs:
           curl -fL --retry 3 --retry-delay 5 -o "$OUT" \
             https://github.com/AngelAuraMC/angelauramc-openjdk-build/releases/download/download_jre21/jre21-android-arm64.tar.xz
           ACTUAL=$(stat -c%s "$OUT")
-          if [ "$ACTUAL" != "28675516" ]; then
-            echo "内置运行时大小不符：$ACTUAL != 28675516" >&2
+          # 哈希值取自 java.rs 的 JRE_MIRRORS（运行期也是按它校验的），
+          # 改这里之前先改那边，别让两处对不上。
+          EXPECTED_SHA256=8d41ec401ee59f7722df60ed991f81ad146e130452804bfdd8a05d3436f7bbfe
+          ACTUAL_SHA256=$(sha256sum "$OUT" | cut -d' ' -f1)
+          if [ "$ACTUAL" != "28675516" ] || [ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]; then
+            echo "内置运行时校验失败：size=$ACTUAL（期望 28675516）sha256=$ACTUAL_SHA256（期望 $EXPECTED_SHA256）" >&2
             exit 1
           fi
           ls -lh "$OUT"

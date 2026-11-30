@@ -211,7 +211,10 @@ pub async fn fetch_text(candidates: &[String]) -> Result<String> {
 }
 
 /// 响应是不是一个 HTML 页面（镜像挡登录 / 限流时的典型产物）。
-fn looks_like_html(resp: &reqwest::Response) -> bool {
+///
+/// `pub(crate)`：`download.rs` 的单流路径也要挡「200 + 网页」这种假成功，
+/// 判定规则只留这一份。
+pub(crate) fn looks_like_html(resp: &reqwest::Response) -> bool {
     resp.headers()
         .get(reqwest::header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())

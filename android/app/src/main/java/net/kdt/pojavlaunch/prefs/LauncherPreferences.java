@@ -90,6 +90,9 @@ public class LauncherPreferences {
         PREF_DISABLE_SWAP_HAND = DEFAULT_PREF.getBoolean("disableDoubleTap", false);
         PREF_CUSTOM_JAVA_ARGS = DEFAULT_PREF.getString("javaArgs", "");
         PREF_VIRTUAL_MOUSE_START = DEFAULT_PREF.getBoolean("mouse_start", false);
+        // 设置页（ComposeMainActivity.writePojavPrefs 的 boolKeys）会写 sustained_performance，
+        // GameActivity:344 用它调 setSustainedPerformanceMode —— 这里漏读等于开关永远无效。
+        PREF_SUSTAINED_PERFORMANCE = DEFAULT_PREF.getBoolean("sustained_performance", false);
         PREF_USE_ALTERNATE_SURFACE = DEFAULT_PREF.getBoolean("alternate_surface", true);
         PREF_SCALE_FACTOR = DEFAULT_PREF.getInt("resolutionRatio", 100) / 100f;
         PREF_ENABLE_GYRO = DEFAULT_PREF.getBoolean("enableGyro", false);
@@ -98,7 +101,8 @@ public class LauncherPreferences {
         PREF_GYRO_SMOOTHING = DEFAULT_PREF.getBoolean("gyroSmoothing", true);
         PREF_GYRO_INVERT_X = DEFAULT_PREF.getBoolean("gyroInvertX", false);
         PREF_GYRO_INVERT_Y = DEFAULT_PREF.getBoolean("gyroInvertY", false);
-        PREF_BUTTON_ALL_CAPS = DEFAULT_PREF.getBoolean("buttonAllCaps", false);
+        // 默认值必须与字段声明（true）和上游 Pojav 一致：读到 false 会让按键标签默认变全小写
+        PREF_BUTTON_ALL_CAPS = DEFAULT_PREF.getBoolean("buttonAllCaps", true);
         PREF_DEADZONE_SCALE = DEFAULT_PREF.getInt("gamepad_deadzone_scale", 100) / 100f;
     }
 
@@ -131,7 +135,10 @@ public class LauncherPreferences {
             }
         } catch (Exception e) {
             Log.i("NOTCH DETECTION", "No notch detected, or the device is in split screen mode");
-            PREF_NOTCH_SIZE = -1;
+            // 必须是 0 而不是上游的 -1：Tools.getDisplayMetrics() 在「不忽略刘海」时做的是
+            // `widthPixels -= PREF_NOTCH_SIZE`，-1 会让可用宽度反而 **+1 px**（还会变成奇数，
+            // 部分 GPU 上 EGL 配置选择失败）。无刘海 = 不扣，就是 0。
+            PREF_NOTCH_SIZE = 0;
         }
         Tools.updateWindowSize(activity);
     }

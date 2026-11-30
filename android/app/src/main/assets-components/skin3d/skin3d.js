@@ -801,8 +801,15 @@
     snapshotPush: function (outW, outH) {
       window.__QK_SKIN3D_RESULT = "";
       try {
-        var sync = QkSkin3D.snapshot(outW, outH);
-        if (!sync) {
+        // ⚠️ 这里只读像素（skipEncode=true），**不要**先走一遍完整 snapshot。
+        //
+        // 之前是 `var sync = QkSkin3D.snapshot(outW, outH)` —— 那条路会先做一遍
+        // stored（不压缩）PNG 编码 + base64（256×320 约 16ms、427KB），
+        // 随后这里拿到像素又压 deflate、用 encodePng 重编一遍，sync 整个丢掉。
+        // 拖动走的就是 snapshotPush（orbitSnap），白干的那 16ms 直接吃掉手感。
+        // 与 snapshotAsync 是同一个坑，那边已改，这里同步改掉。
+        var read = QkSkin3D.snapshot(outW, outH, true);
+        if (!read) {
           window.__QK_SKIN3D_RESULT = "nosnap";
           return false;
         }
@@ -811,9 +818,19 @@
         var h = window.__QK_SKIN3D_LAST_H;
         var native = window.QookiXNative;
         var canPush = native && typeof native.onSkinFrame === "function";
+
+        // 需要完整编码时的唯一出口：像素缺失、压缩不可用或编码异常。
+        // 这时才做一遍 stored PNG 编码；推送与写全局**都做**（见下方注释）。
+        function pushEncodedOnce() {
+          var png = QkSkin3D.snapshot(outW, outH) || "nosnap";
+          window.__QK_SKIN3D_RESULT = png;
+          if (canPush) {
+            try { native.onSkinFrame(png); } catch (e) { /* 全局已写，轮询会兜住 */ }
+          }
+        }
+
         if (!px) {
-          if (canPush) { try { native.onSkinFrame(sync); return true; } catch (e) {} }
-          window.__QK_SKIN3D_RESULT = sync;
+          pushEncodedOnce();
           return true;
         }
 
@@ -826,17 +843,17 @@
         }
 
         deflateRaw(raw).then(function (zlibBytes) {
-          var png;
+          var png = null;
           if (zlibBytes && zlibBytes.length > 0) {
             png = encodePng(px, w, h, zlibBytes);
-            var perf = window.__QK_SKIN3D_PERF || {};
-            perf.b64 = png ? png.length : 0;
-            perf.mode = "deflate";
-            window.__QK_SKIN3D_PERF = perf;
-          } else {
-            png = sync;
+            if (png) {
+              var perf = window.__QK_SKIN3D_PERF || {};
+              perf.b64 = png.length;
+              perf.mode = "deflate";
+              window.__QK_SKIN3D_PERF = perf;
+            }
           }
-          if (!png) png = "nosnap";
+          if (!png) { pushEncodedOnce(); return; }
           // ⚠️ 推送和写全局**都做** —— 不能推送完就 return。
           // 之前只推送，而 `loadSkin` 那条路是**轮询全局变量**的，
           // 于是帧推给了没人认领的 sink、轮询方永远等不到 → 卡死在
@@ -847,8 +864,7 @@
             try { native.onSkinFrame(png); } catch (e) { /* 全局已写，轮询会兜住 */ }
           }
         }).catch(function () {
-          window.__QK_SKIN3D_RESULT = sync;
-          if (canPush) { try { native.onSkinFrame(sync); } catch (e) {} }
+          pushEncodedOnce();
         });
         return true;
       } catch (e) {
@@ -1279,7 +1295,6 @@
               cam.position.y.toFixed(1) + "," +
               cam.position.z.toFixed(1);
           }
-          if (scene) sceneInfo = "children=" + scene.children.length;
           if (scene) sceneInfo = "children=" + scene.children.length;
           // 角色模型是 playerWrapper（不是 viewer.skin —— 那是纹理源）
           if (viewer.playerWrapper) {

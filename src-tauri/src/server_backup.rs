@@ -116,26 +116,18 @@ fn sanitize_label(raw: &str) -> String {
     cleaned.trim_matches(['-', '_']).to_string()
 }
 
-fn create_sync(id: &str, label: Option<&str>) -> Result<Value, String> {
-    let src = crate::servers::server_dir(id)?;
-    let dir = backup_dir(id)?;
+/// 真正打包的一步。抽出来是为了让「恢复前快照」复用同一份逻辑
+/// （`write_zip_atomic` 负责重名避让 + `.part` 落盘 + 失败清理）。
+fn create_archive(src: &Path, dir: &Path, label: Option<&str>) -> Result<Value, String> {
     let suffix = label
         .map(sanitize_label)
         .filter(|s| !s.is_empty())
         .map(|s| format!("-{s}"))
         .unwrap_or_default();
-    let file_name = format!("{}{}.zip", timestamp(), suffix);
-    let out = dir.join(&file_name);
-    // 先写 `.part` 再改名：中途被杀不会留下一个「看起来能恢复」的半截包。
-    let part = dir.join(format!("{file_name}.part"));
-    let file = std::fs::File::create(&part).map_err(|e| format!("创建备份文件失败：{e}"))?;
-    let mut zw = zip::ZipWriter::new(file);
-    zip_dir(&mut zw, &src, "", true)?;
-    zw.finish().map_err(|e| format!("完成 zip 失败：{e}"))?;
-    std::fs::rename(&part, &out).map_err(|e| {
-        let _ = std::fs::remove_file(&part);
-        format!("备份落盘失败：{e}")
-    })?;
+    let stem = format!("{}{}", timestamp(), suffix);
+    // 文件名只到秒：同一秒内连续备份（双击 / 恢复前的自动快照）会挑到同一个名字，
+    // 直接写就覆盖掉上一份备份 —— 一旦新包有问题就没退路了。
+    let out = crate::world_backup::write_zip_atomic(dir, &stem, |zw| zip_dir(zw, src, "", true))?;
     info_from_path(&out).ok_or_else(|| "读取备份信息失败".into())
 }
 
@@ -177,14 +169,12 @@ pub async fn create_backup(
         return Err("服务器正在运行：请先停止服务器再备份（运行中打包会得到撕裂的世界）".into());
     }
     let keep = keep.unwrap_or(0);
-    let id_for_task = id.clone();
-    let label_owned = label.clone();
-    let made = tokio::task::spawn_blocking(move || {
-        create_sync(&id_for_task, label_owned.as_deref())
-    })
-    .await
-    .map_err(|e| format!("备份任务失败：{e}"))??;
+    let src = crate::servers::server_dir(&id)?;
     let dir = backup_dir(&id)?;
+    let dir_for_task = dir.clone();
+    let made = tokio::task::spawn_blocking(move || create_archive(&src, &dir_for_task, label.as_deref()))
+        .await
+        .map_err(|e| format!("备份任务失败：{e}"))??;
     tokio::task::spawn_blocking(move || prune_sync(&dir, keep))
         .await
         .map_err(|e| format!("清理旧备份失败：{e}"))?;
@@ -205,7 +195,11 @@ pub async fn restore_backup(id: String, file_name: String) -> Result<Value, Stri
     let id_for_task = id.clone();
     tokio::task::spawn_blocking(move || -> Result<Value, String> {
         // 恢复前先留一份现场：恢复错了还能退回来。
-        let _ = create_sync(&id_for_task, Some("prerestore"));
+        // **写不出来必须中止** —— 原来这里是 `let _ = create_sync(...)`，磁盘满/权限
+        // 问题时用户以为有保底，实际马上就要覆盖服务器目录，出问题就彻底没退路。
+        let src = crate::servers::server_dir(&id_for_task)?;
+        create_archive(&src, &backup_dir(&id_for_task)?, Some("prerestore"))
+            .map_err(|e| format!("恢复前自动备份失败，已中止（服务器目录未改动）：{e}"))?;
         let dest = crate::servers::server_dir(&id_for_task)?;
         let count = crate::util::extract_zip(&zip_path, &dest, &[])?;
         Ok(json!({ "restoredFiles": count }))

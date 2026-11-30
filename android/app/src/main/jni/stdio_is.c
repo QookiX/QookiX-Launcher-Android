@@ -89,6 +89,17 @@ Java_net_kdt_pojavlaunch_Logger_begin(JNIEnv *env, __attribute((unused)) jclass 
 
 _Noreturn void nominal_exit(int code, bool is_signal) {
     JNIEnv *env;
+    /* 退出陷阱可能压根没装好：setupExitMethod() 还没被调用（进程刚起就崩）、
+     * 或它里面的 FindClass/GetStaticMethodID 失败。原来这里无条件解引用：
+     *   - exitTrap_jvm == NULL        → `(*NULL)->GetEnv` 直接 SIGSEGV
+     *   - exitTrap_staticMethod == NULL → 下面拿 NULL methodID 去 CallStaticVoidMethod
+     * 即「崩溃处理」本身再崩一次，用户什么提示都看不到。
+     * 退回文件里已有的兜底语义（killpg SIGTERM）。 */
+    if (exitTrap_jvm == NULL || exitTrap_staticMethod == NULL || exitTrap_exitClass == NULL) {
+        killpg(getpgrp(), SIGTERM);
+        // 别原地空转：万一 SIGTERM 被屏蔽/忽略，这里会 100% 占一颗核。
+        _exit(code);
+    }
     jint errorCode = (*exitTrap_jvm)->GetEnv(exitTrap_jvm, (void**)&env, JNI_VERSION_1_6);
     if(errorCode == JNI_EDETACHED) {
         errorCode = (*exitTrap_jvm)->AttachCurrentThread(exitTrap_jvm, &env, NULL);
@@ -116,8 +127,21 @@ _Noreturn void nominal_exit(int code, bool is_signal) {
     // and redirected back to the OS
     // 2. Zygote sends SIGTERM (no handling necessary, the process perishes)
     // 3. A different thread calls exit() and the hook will go through the exit_tripped path
+    /* 上面那次 Java 回调（ExitActivity.showExitMessage）若抛了异常，这里就处在
+     * 「有未决异常」的状态：FindClass 会直接失败、GetStaticMethodID 返回 NULL。
+     * 原来没清也没判空，于是拿 NULL methodID 去调 —— 在退出路径上再崩一次，
+     * System.exit 永远走不到，进程挂死。 */
+    if ((*env)->ExceptionCheck(env) == JNI_TRUE) {
+        (*env)->ExceptionClear(env);
+    }
     jclass systemClass = (*env)->FindClass(env,"java/lang/System");
-    jmethodID exitMethod = (*env)->GetStaticMethodID(env, systemClass, "exit", "(I)V");
+    jmethodID exitMethod = systemClass != NULL
+        ? (*env)->GetStaticMethodID(env, systemClass, "exit", "(I)V")
+        : NULL;
+    if (exitMethod == NULL) {
+        // 连 System.exit 都拿不到：别用死循环把进程挂住，直接结束。
+        _exit(0);
+    }
     (*env)->CallStaticVoidMethod(env, systemClass, exitMethod, 0);
     // System.exit() should not ever return, but the compiler doesn't know about that
     // so put a while loop here

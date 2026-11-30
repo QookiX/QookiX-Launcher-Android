@@ -112,12 +112,22 @@ pub fn run_installer(
     Ok(())
 }
 
+/// 按**字节**上限截断，但只在字符边界上切。
+///
+/// ⚠️ 2026-11-30：原来直接 `&s[..max]` —— `max` 只是字节下标，落在多字节
+/// 字符中间就直接 panic（`byte index is not a char boundary`）。installer 的
+/// stdout/stderr 里带中文/emoji（本地化 JVM 输出、模组名、Android 中文路径）
+/// 时，这条**错误上报**路径本身会把启动器打死：用户看到的不是「installer 失败」
+/// 而是整个进程崩溃。
 fn truncate(s: &str, max: usize) -> String {
     if s.len() <= max {
-        s.to_string()
-    } else {
-        format!("{}…（截断）", &s[..max])
+        return s.to_string();
     }
+    let mut end = max;
+    while end > 0 && !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}…（截断）", &s[..end])
 }
 
 /// 加载器 profile 的命名规则（与桌面版 / 官方 installer 输出对齐）。
@@ -970,5 +980,29 @@ mod tests {
         assert!(args.is_empty());
 
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    // ── truncate（installer 失败日志截断）──────────────────────────
+    #[test]
+    fn truncate_never_slices_inside_multibyte_char() {
+        // 纯 ASCII：按字节截断，结果长度可控
+        assert_eq!(truncate("abcdef", 10), "abcdef");
+        assert!(truncate("abcdef", 3).starts_with("abc"));
+
+        // 中文 / emoji：字节下标 1/2/4/7 都会落在字符内部。
+        // 老实现 `&s[..max]` 在这些位置直接 panic。
+        let zh = "加载器安装失败：NoSuchMethodError";
+        for max in 0..zh.len() {
+            let out = truncate(zh, max);
+            // 截断结果必须是原文的**前缀**（把后缀标记摘掉再比）：
+            // 既不 panic，也不会切出半个汉字变成替换字符
+            let body = out.trim_end_matches("…（截断）");
+            assert!(zh.starts_with(body), "截断结果不是原文前缀: {out:?}");
+            assert!(!out.contains('\u{FFFD}'), "截断出了乱码: {out:?}");
+        }
+        let emoji = "😀😀😀 installer failed";
+        for max in 0..emoji.len() {
+            let _ = truncate(emoji, max);
+        }
     }
 }

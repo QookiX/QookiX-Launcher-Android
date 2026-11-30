@@ -325,6 +325,9 @@ public class Gamepad implements GrabListener, GamepadHandler {
 
         mCurrentMap.resetPressedState();
         if (isGrabbing) {
+            // 方向缓存必须一起失效：换表后玩家一直推着同一个方向时，
+            // 「方向没变」就不会补发按下，表现成回到游戏后人物不动、得再推一下。
+            mCurrentJoystickDirection = GamepadJoystick.DIRECTION_NONE;
             mCurrentMap = mGameMap;
             mPointerImageView.setVisibility(View.INVISIBLE);
             mMouseSensitivity = 18;
@@ -334,6 +337,7 @@ public class Gamepad implements GrabListener, GamepadHandler {
         mCurrentMap = mMenuMap;
         // 松开之前按住的方向键，否则回到菜单后角色会自己走
         sendDirectionalKeycode(mCurrentJoystickDirection, false, mGameMap);
+        mCurrentJoystickDirection = GamepadJoystick.DIRECTION_NONE;
 
         CallbackBridge.sendCursorPos(CallbackBridge.windowWidth / 2f, CallbackBridge.windowHeight / 2f);
         placePointerView(CallbackBridge.physicalWidth / 2, CallbackBridge.physicalHeight / 2);

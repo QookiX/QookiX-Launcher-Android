@@ -119,7 +119,11 @@ fn tail(path: &Path, limit: u64) -> std::io::Result<String> {
     })
 }
 
-fn redact(text: &str) -> String {
+/// 抹掉日志里的凭据（`--accessToken`、Bearer、password 等）。
+///
+/// 公开给 `crash::report_crash` 用：崩溃报告也会被分享出去，而它内嵌的是同一段启动日志，
+/// 两处口径必须一致 —— 否则导出的 zip 干净、导出的崩溃报告却带着 token。
+pub(crate) fn redact(text: &str) -> String {
     static SECRET: OnceLock<regex::Regex> = OnceLock::new();
     SECRET.get_or_init(|| regex::Regex::new(
         r#"(?i)(--(?:accessToken|clientId|xuid|username|uuid)(?:\s*[,=]\s*|[ \t]+)|\b(?:access[_-]?token|refresh[_-]?token|client[_-]?secret|password|api[_-]?key)["']?[ \t]*[:=][ \t]*|\bBearer[ \t]+)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s,\]}]+)"#,

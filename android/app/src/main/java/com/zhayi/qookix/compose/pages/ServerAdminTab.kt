@@ -125,10 +125,13 @@ private fun PlayersSection(admin: ServerAdminController) {
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.width(QkSpacing.xs))
+            // ⚠️ 停服时也要能改：后端 `server_players::set_whitelist` 明确支持
+            // 「运行中走控制台命令、停服直接写 server.properties」——
+            // 原来这里按 `snap.running` 禁用，导致「开服前想先把白名单打开」
+            // 这个最正常的动作做不到（下面的加人按钮禁用是对的：那是控制台命令）。
             Switch(
                 checked = snap.whitelistOn,
                 onCheckedChange = { admin.setWhitelist(it) },
-                enabled = snap.running,
             )
             Spacer(Modifier.weight(1f))
             if (!snap.running) {

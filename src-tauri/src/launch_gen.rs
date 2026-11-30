@@ -21,9 +21,16 @@ pub fn begin() -> LaunchGen {
     LaunchGen(GEN.fetch_add(1, Ordering::SeqCst) + 1)
 }
 
+/// 这一轮代际是否仍然有效（没有被更新的启动顶掉、也没有被 `kill_game` 取消）。
+///
+/// 失败分支用它区分「真失败」与「用户主动取消」：后者不该写启动失败诊断。
+pub fn is_current(g: &LaunchGen) -> bool {
+    GEN.load(Ordering::SeqCst) == g.0
+}
+
 /// 关键节点自检：号变了说明有更新的启动请求、或者被 `kill_game` 取消了。
 pub fn ensure(g: &LaunchGen) -> anyhow::Result<()> {
-    if GEN.load(Ordering::SeqCst) != g.0 {
+    if !is_current(g) {
         anyhow::bail!("启动已取消：有更新的启动请求或游戏已被停止");
     }
     Ok(())
@@ -52,5 +59,16 @@ mod tests {
         let g = begin();
         cancel_current();
         assert!(ensure(&g).is_err());
+    }
+
+    #[test]
+    fn is_current_tracks_newer_begin_and_cancel() {
+        let g = begin();
+        assert!(is_current(&g));
+        let newer = begin();
+        assert!(!is_current(&g));
+        assert!(is_current(&newer));
+        cancel_current();
+        assert!(!is_current(&newer));
     }
 }

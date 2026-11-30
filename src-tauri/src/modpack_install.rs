@@ -9,7 +9,17 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
 
-const MANIFEST_READ_LIMIT: u64 = 64 * 1024;
+/// 嗅探 `manifest.json` 时最多读多少字节（只为判断「这是不是整合包」）。
+///
+/// ⚠️ 2026-11-30：原来只有 64 KiB。CurseForge 的 `manifest.json` 一条 files 条目
+/// 约 60–80 字节，**600 个文件以上就超过 64 KiB** —— 读到的是被截断的 JSON，
+/// `serde_json::from_str` 失败 → 判定「不是整合包」→ 这个整合包会被当成模组
+/// 装进 `mods/`（游戏里报「不是有效的 mod」，且用户无从得知原因）。
+/// `modpack::import_modpack` 那边是不限长度整读的，两边口径要一致。
+///
+/// 1 MiB 足够覆盖几千个文件的大包，同时仍然有上限（恶意包塞一个巨长的清单
+/// 也只是白读 1 MiB，不会 OOM）。
+const MANIFEST_READ_LIMIT: u64 = 1024 * 1024;
 
 /// 临时下载包守卫：作用域退出（含错误早退）时清理临时文件。
 struct TempFileGuard(PathBuf);
@@ -251,5 +261,32 @@ mod tests {
         let (p_jar, _g6) =
             make_temp_zip("mod.jar", &[("fabric.mod.json", r#"{"id":"sodium"}"#)]);
         assert!(!is_modpack_archive(&p_jar, "mod.jar"));
+    }
+
+    /// 大包的 `manifest.json` 会超过老的 64 KiB 嗅探上限：读到截断 JSON 就
+    /// 判成「不是整合包」，接下来会被当成模组装进 `mods/`。
+    #[test]
+    fn large_curseforge_manifest_is_still_detected() {
+        let mut files = String::new();
+        for i in 0..2000 {
+            if i > 0 {
+                files.push(',');
+            }
+            files.push_str(&format!(
+                r#"{{"projectID":10{i},"fileID":20{i},"required":true}}"#
+            ));
+        }
+        let manifest = format!(
+            r#"{{"manifestType":"minecraftModpack","manifestVersion":1,"name":"Big",
+                "minecraft":{{"version":"1.20.1","modLoaders":[{{"id":"forge-47.2.0","primary":true}}]}},
+                "files":[{files}]}}"#
+        );
+        assert!(
+            manifest.len() > 64 * 1024,
+            "用例要真的越过老上限，实际 {} 字节",
+            manifest.len()
+        );
+        let (p_big, _g) = make_temp_zip("big-cf.zip", &[("manifest.json", manifest.as_str())]);
+        assert!(is_modpack_archive(&p_big, "big-cf.zip"));
     }
 }

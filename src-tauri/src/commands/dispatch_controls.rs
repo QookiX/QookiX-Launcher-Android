@@ -37,13 +37,18 @@ async fn run(cmd: &str, p: &Value) -> String {
             Err(e) => err(e),
         },
         "set_control_button_passthru" => {
-            let (Some(index), Some(enabled)) = (
+            let (Some(idx), Some(enabled)) = (
                 iarg(p, &["index"]),
                 p.get("enabled").and_then(|x| x.as_bool()),
             ) else {
                 return err("缺少 index / enabled");
             };
-            match crate::controls::set_control_button_passthru(index as usize, enabled).await {
+            // ⚠️ 不能 `idx as usize`：负数会回绕成 usize::MAX（18446744073709551615），
+            // 报错文案成了天文数字，用户完全看不出是自己传了负值。
+            let Ok(index) = usize::try_from(idx) else {
+                return err(format!("index 必须是非负整数（收到 {idx}）"));
+            };
+            match crate::controls::set_control_button_passthru(index, enabled).await {
                 Ok(v) => ok(v),
                 Err(e) => err(e),
             }

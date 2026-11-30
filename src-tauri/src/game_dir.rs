@@ -297,9 +297,54 @@ async fn migrate_instances(from: &Path, to: &Path) -> anyhow::Result<usize> {
                 .map_err(|e| anyhow::anyhow!("复制任务失败: {e}"))??;
             tokio::fs::remove_dir_all(&src).await?;
         }
+        // 目录搬家了，实例元数据里记着的**绝对路径**也要跟着改。
+        // `MinecraftProfile::game_dir` 是创建时写死的快照，而整合包导出 / 占用统计
+        // 这些地方会直接拿它当实例根（modpack.rs 有三处）—— 不改的话，
+        // 换过游戏目录的实例导出出来是空包（路径还指着旧位置）。
+        {
+            let _guard = crate::instances::INSTANCE_WRITE_LOCK.lock().await;
+            rewrite_instance_game_dir(&dst).await;
+        }
         moved += 1;
     }
     Ok(moved)
+}
+
+/// 把 `instance.json` 里的 `game_dir`（绝对路径快照）改成实例目录的**当前位置**。
+///
+/// 按原始 JSON 改写而不是反序列化成 `MinecraftProfile` 再写回 —— 后者会丢掉
+/// 结构体里没有的键（将来新增字段 / 外部工具写的字段）。
+/// 文件缺失或损坏时静默跳过（迁移本身不该因为它失败）。
+async fn rewrite_instance_game_dir(dir: &std::path::Path) {
+    let json_path = dir.join("instance.json");
+    let Ok(text) = tokio::fs::read_to_string(&json_path).await else {
+        return;
+    };
+    let Ok(mut value) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return;
+    };
+    let want = dir.to_string_lossy().to_string();
+    if value.get("game_dir").and_then(|v| v.as_str()) == Some(want.as_str()) {
+        return;
+    }
+    let Some(obj) = value.as_object_mut() else {
+        return;
+    };
+    obj.insert(
+        "game_dir".to_string(),
+        serde_json::Value::String(want),
+    );
+    match serde_json::to_string_pretty(&value) {
+        Ok(text) => {
+            if let Err(e) = crate::fsutil::write_text_atomic(&json_path, &text) {
+                crate::util::log_line(&format!(
+                    "[game_dir] 更新实例 game_dir 失败 {}：{e}",
+                    json_path.display()
+                ));
+            }
+        }
+        Err(e) => crate::util::log_line(&format!("[game_dir] 序列化 instance.json 失败：{e}")),
+    }
 }
 
 /// 判断一个目录是不是「一个实例」（有实例标记文件）。

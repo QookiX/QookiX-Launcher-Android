@@ -937,7 +937,7 @@ private fun PluginsTab(
                         }
                         TextButton(
                             onClick = { onTogglePlugin(p) },
-                            enabled = state.deletingPlugin == null,
+                            enabled = state.deletingPlugin == null && state.togglingPlugin == null,
                         ) {
                             Text(
                                 stringResource(
@@ -948,7 +948,7 @@ private fun PluginsTab(
                         }
                         TextButton(
                             onClick = { onAskDeletePlugin(p) },
-                            enabled = state.deletingPlugin == null,
+                            enabled = state.deletingPlugin == null && state.togglingPlugin == null,
                         ) {
                             Text(
                                 text = if (state.deletingPlugin == p.fileName)
@@ -1250,6 +1250,8 @@ data class ServerDetailUiState(
     val loadingPlugins: Boolean = false,
     /** 正在删除的插件文件名（null = 没有删除在进行）。 */
     val deletingPlugin: String? = null,
+    /** 正在启用 / 禁用的插件文件名（null = 没有切换在进行）。 */
+    val togglingPlugin: String? = null,
     /** 待确认删除的插件（非 null 时弹确认框）。 */
     val confirmDeletePlugin: InstalledPlugin? = null,
 

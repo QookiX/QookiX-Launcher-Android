@@ -341,6 +341,18 @@ internal fun SettingsRoute(
         }
     }
 
+    // ⚠️ 2026-11-30：`SettingsUiState.error` 之前是**只写不读** ——
+    // 读设置失败、保存失败、内存探测失败都只把原因写进 state，
+    // 八个子页里没有任何一处显示它。表现是：
+    //   · 读失败 → 界面静默显示一整套默认值，用户以为「设置被重置了」
+    //   · 写失败 → 乐观更新被回滚，用户以为「点了没反应」
+    // 这里统一用全局反馈层弹一次（不占子页布局），弹完清空避免重组重复弹。
+    LaunchedEffect(state.error) {
+        val message = state.error ?: return@LaunchedEffect
+        QkFeedback.showError(message)
+        state = state.copy(error = null)
+    }
+
     /** 改一项：先乐观更新 UI，再发 patch 给 Rust（失败则回滚提示）。 */
     fun apply(patch: SettingsPatch) {
         // 乐观更新：设置项点击后立刻响应，不等 IPC 往返。
@@ -702,11 +714,18 @@ internal fun SettingsRoute(
                             testingTranslate = false
                             r.fold(
                                 onSuccess = { o ->
+                                    // ⚠️ 2026-11-30：Rust `test_translate_api` 的签名是
+                                    // `Result<(), String>` —— **成功时序列化成 JSON null**，
+                                    // 失败走 Err。桥把 null 统一转成空对象，于是这里的
+                                    // `optBoolean("ok", false)` 恒为 false →
+                                    // 测试成功也一律显示「测试失败：未知错误」。
+                                    // 判据改成「没有 ok 字段 = 命令成功」，有 ok 才看它的值。
+                                    val ok = if (o.has("ok")) o.optBoolean("ok", false) else true
                                     // 容错：不同版本可能给 message / error / detail
-                                    val ok = o.optBoolean("ok", false)
+                                    //（都是可缺省字段，optText 才挡得住 JSON null 的 "null"）
                                     val msg = sequenceOf("message", "error", "detail", "result")
-                                        .map { o.optString(it) }
-                                        .firstOrNull { it.isNotBlank() }
+                                        .mapNotNull { o.optText(it) }
+                                        .firstOrNull()
                                     translateTestHint = if (ok) {
                                         context.getString(R.string.content_services_test_ok)
                                     } else {

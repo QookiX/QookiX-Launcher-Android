@@ -86,7 +86,16 @@ class InstanceSettingsController(
                         // 缺省/为 null 时用与 Rust 侧一致的语义：
                         // memory_mode 空 = global，renderer 空 = auto，
                         // check_files 缺省 = 开启（只有显式 false 才是关）。
-                        memoryMode = o.optString("memory_mode").ifBlank { "global" },
+                        //
+                        // ⚠️ 2026-11-30：这两个字段在 Rust 侧是 `Option<String>`
+                        // （models.rs::MinecraftProfile），序列化成 JSON null 时
+                        // `optString` 返回字面量 "null"，`ifBlank` 拦不住：
+                        //   · 内存模式 chips 全部不选中、提示文案错位
+                        //   · 渲染器 chips 全部不选中，且**保存时把 "null" 写回实例** ——
+                        //     `resolve_renderer` 只认 auto/global/具体键，其余一律落到
+                        //     opengles2，等于把「按版本自动」永久钉成 GL4ES
+                        //     （26.x 会被判给 MobileGlues/需要的版本直接起不来）。
+                        memoryMode = o.optText("memory_mode") ?: "global",
                         maxMemoryMb = o.optInt("max_memory_mb").takeIf { it > 0 } ?: 2048,
                         // ⚠️ 不能 optString：字段为 JSON null 时它返回字面量 "null"，
                         // 输入框里就会显示 "null"（真机竖屏审计发现）。
@@ -94,7 +103,7 @@ class InstanceSettingsController(
                         gameArgs = o.optText("game_args").orEmpty(),
                         alias = o.optText("alias").orEmpty(),
                         checkFilesOnLaunch = o.optBoolean("check_files_on_launch", true),
-                        renderer = o.optString("renderer").ifBlank { "auto" },
+                        renderer = o.optText("renderer") ?: "auto",
                     )
                     loaded = true
                     loadedOk = true

@@ -3,7 +3,6 @@ package com.zhayi.qookix.compose.motion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -13,19 +12,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.zhayi.qookix.compose.theme.QkRadius
 import androidx.compose.runtime.withFrameNanos
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /**
  * 共享元素「飞行层」。
@@ -50,6 +51,11 @@ import kotlin.math.roundToInt
  * 起点/落点用 `boundsInWindow()`；浮层绘制时减掉 `origin`
  * （内容区左上角在窗口里的位置 —— 浮层不在窗口 (0,0)，上边有顶栏、左边有侧栏）。
  */
+fun LayoutCoordinates.unclippedBoundsInWindow(): Rect {
+    val pos = positionInWindow()
+    return Rect(pos.x, pos.y, pos.x + size.width, pos.y + size.height)
+}
+
 object SharedHero {
 
     /** 一次飞行的起飞信息。 */
@@ -61,13 +67,21 @@ object SharedHero {
         val background: Color,
         val foreground: Color,
         val iconPath: String? = null,
+        val fromCornerDp: Dp = QkRadius.medium,
+        /** 归属实例；返回飞行时列表卡片靠它决定先隐藏哪个图标。 */
+        val ownerId: String? = null,
+        /** 网络图标（内容中心的资源图标）；iconPath 为空时使用。 */
+        val iconUrl: String? = null,
     )
 
     /** 飞行块的当前位置（窗口坐标）。浮层读它绘制。 */
     val current = mutableStateOf<Rect?>(null)
+    val currentCornerDp = mutableStateOf(QkRadius.medium)
 
     /** 当前目标（可能是估算值，也可能是真实落点；转场期间会变）。 */
     var target by mutableStateOf<Rect?>(null)
+        private set
+    var targetCornerDp by mutableStateOf(QkRadius.medium)
         private set
 
     /** 起飞信息。非空 = 飞行中。落地后置 null（overlay 随之消失）。 */
@@ -90,6 +104,21 @@ object SharedHero {
     /** 内容区左上角的窗口坐标（px），由浮层同步。估算落点要基于它，不能写死侧栏宽度。 */
     var contentOrigin: Offset = Offset.Zero
 
+    /** 当前是否在飞「详情 → 列表」的返回动画。 */
+    var returning by mutableStateOf(false)
+        private set
+
+    /** 详情页 hero 最近一次的位置（窗口坐标），返回时作为起点。非 state，避免布局期反复重组。 */
+    var detailRect: Rect? = null
+        private set
+    var detailCornerDp: Dp = QkRadius.medium
+        private set
+
+    /** 上一次打开时的起点（列表卡片图标）和完整启动信息，返回时复用。 */
+    private var lastSource: Rect? = null
+    private var lastSourceCornerDp: Dp = QkRadius.medium
+    private var lastLaunch: Launch? = null
+
     fun start(
         from: Rect,
         label: String,
@@ -97,22 +126,62 @@ object SharedHero {
         foreground: Color,
         estimate: Rect,
         iconPath: String? = null,
+        fromCornerDp: Dp = QkRadius.medium,
+        toCornerDp: Dp = QkRadius.medium,
+        ownerId: String? = null,
+        iconUrl: String? = null,
     ) {
         if (!QkMotionPolicy.animationsEnabled) {
             finish()
             return
         }
-        pending = Launch(from, label, background, foreground, iconPath)
+        val launch = Launch(from, label, background, foreground, iconPath, fromCornerDp, ownerId, iconUrl)
+        lastLaunch = launch
+        lastSource = from
+        lastSourceCornerDp = fromCornerDp
+        returning = false
+        pending = launch
         current.value = from
+        currentCornerDp.value = fromCornerDp
         target = estimate
+        targetCornerDp = toCornerDp
         targetReal = false
         launchedAtNanos = System.nanoTime()
     }
 
-    /** 目标页 hero 上报真实落点（此后才允许落地）。 */
-    fun updateLanding(rect: Rect) {
+    /** 目标页 hero 上报真实落点（此后才允许落地）。返回飞行时目标已确定，不接受覆盖。 */
+    fun updateLanding(rect: Rect, cornerDp: Dp = QkRadius.medium) {
+        if (returning) return
         target = rect
+        targetCornerDp = cornerDp
         targetReal = true
+    }
+
+    /** 详情页 hero 每次布局后上报当前位置（返回飞行的起点）。 */
+    fun reportDetailHero(rect: Rect, cornerDp: Dp = QkRadius.medium) {
+        detailRect = rect
+        detailCornerDp = cornerDp
+    }
+
+    /**
+     * 从详情页反向飞回列表卡片图标。
+     *
+     * 返回 false 表示没有可用的起点/来源（例如不是从卡片打开的），调用方直接切页即可。
+     */
+    fun startReturn(): Boolean {
+        if (!QkMotionPolicy.animationsEnabled) return false
+        val launch = lastLaunch ?: return false
+        val from = detailRect ?: return false
+        val goal = lastSource ?: return false
+        returning = true
+        pending = launch.copy(from = from, fromCornerDp = detailCornerDp)
+        current.value = from
+        currentCornerDp.value = detailCornerDp
+        target = goal
+        targetCornerDp = lastSourceCornerDp
+        targetReal = true
+        launchedAtNanos = System.nanoTime()
+        return true
     }
 
     /**
@@ -125,8 +194,11 @@ object SharedHero {
     fun finish() {
         pending = null
         target = null
+        targetCornerDp = QkRadius.medium
         targetReal = false
+        returning = false
         current.value = null
+        currentCornerDp.value = QkRadius.medium
         launchedAtNanos = 0L
     }
 
@@ -168,15 +240,20 @@ object SharedHero {
             }
             val goal = target ?: continue
             val raw = (elapsedMs / QkMotionPolicy.HERO_FLIGHT_MS).coerceIn(0f, 1f)
-            val e = 1f - (1f - raw) * (1f - raw) * (1f - raw)   // cubic ease-out
+            // 用设计系统的 MD3 Standard 曲线（0.4, 0, 0.2, 1）：
+            // 起步和收尾都有缓冲，中段接近匀速，比手写的 cubic ease-out 更接近
+            // 用户要的「线性平移感」，也不会像纯 LinearEasing 那样起停生硬。
+            val e = QookiX.EaseInOut.transform(raw)
             current.value = Rect(
                 start.left + (goal.left - start.left) * e,
                 start.top + (goal.top - start.top) * e,
                 start.right + (goal.right - start.right) * e,
                 start.bottom + (goal.bottom - start.bottom) * e,
             )
+            currentCornerDp.value = (started.fromCornerDp.value + (targetCornerDp.value - started.fromCornerDp.value) * e).dp
             if (raw >= 1f && targetReal) {
                 current.value = goal
+                currentCornerDp.value = targetCornerDp
                 onArrive()
             }
         }
@@ -205,6 +282,14 @@ fun estimatedLanding(density: Density, compactHeight: Boolean = false): Rect = w
     Rect(cx - half, cy - half, cx + half, cy + half)
 }
 
+/** 内容中心卡片 → 详情顶栏 32dp 图标的初始估算落点；真实位置稍后由顶栏上报。 */
+fun estimatedContentLanding(density: Density): Rect = with(density) {
+    val size = 32.dp.toPx()
+    val left = SharedHero.contentOrigin.x + 20.dp.toPx()
+    val top = (SharedHero.contentOrigin.y - 48.dp.toPx()).coerceAtLeast(8.dp.toPx())
+    Rect(left, top, left + size, top + size)
+}
+
 /**
  * 飞行浮层。挂在 `PageHost` 的**转场层之外**（否则会跟着页面淡入，
  * 看起来像「切完页才开始飞」）。
@@ -225,42 +310,54 @@ fun SharedHeroOverlay(origin: Offset, modifier: Modifier = Modifier) {
         if (launch != null) SharedHero.flyLoop { SharedHero.finish() }
     }
     if (launch == null || !QkMotionPolicy.animationsEnabled) return
-    val rect = SharedHero.current.value ?: return
-    val density = LocalDensity.current
 
-    val hasIcon = !launch.iconPath.isNullOrBlank() && java.io.File(launch.iconPath).isFile
+    val iconFile = launch.iconPath?.takeIf { it.isNotBlank() }?.let { java.io.File(it) }?.takeIf { it.isFile }
+    // 实例用本地文件；内容中心用网络 URL（命中卡片已加载的 Coil 内存缓存）。
+    val iconModel: Any? = iconFile ?: launch.iconUrl?.takeIf { it.isNotBlank() }
+    val hasIcon = iconModel != null
+    // 固定基准尺寸，逐帧只改 graphicsLayer（绘制阶段），不再每帧重新组合/测量/排版。
+    // 原来 `.size(rect.toDp()) + .clip(shape) + fontSize` 都是组合期读取飞行状态：
+    // 90Hz 下每秒 90 次重组 + 文字重排，正好卡在切页最吃性能的 220ms 里。
+    val baseSize = 48.dp
+    val basePx = with(LocalDensity.current) { baseSize.toPx() }
     Box(modifier = Modifier.fillMaxSize()) {
-    Box(
-        modifier = modifier
-            .offset {
-                IntOffset(
-                    (rect.left - origin.x).roundToInt(),
-                    (rect.top - origin.y).roundToInt(),
+        Box(
+            modifier = modifier
+                .size(baseSize)
+                .graphicsLayer {
+                    val rect = SharedHero.current.value ?: return@graphicsLayer
+                    val sx = (rect.width / basePx).coerceAtLeast(0.001f)
+                    val sy = (rect.height / basePx).coerceAtLeast(0.001f)
+                    translationX = rect.left - origin.x
+                    translationY = rect.top - origin.y
+                    scaleX = sx
+                    scaleY = sy
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    // shape 作用在缩放前的图层坐标里；按当前缩放反算，屏幕上看到的圆角
+                    // 才等于 currentCornerDp 的插值结果。
+                    shape = RoundedCornerShape(
+                        SharedHero.currentCornerDp.value.toPx() / sx.coerceAtLeast(0.001f),
+                    )
+                    clip = true
+                }
+                .then(if (hasIcon) Modifier else Modifier.background(launch.background)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (hasIcon) {
+                coil3.compose.AsyncImage(
+                    model = iconModel,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                )
+            } else {
+                Text(
+                    text = launch.label,
+                    color = launch.foreground,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
                 )
             }
-            .size(
-                width = with(density) { rect.width.coerceAtLeast(1f).toDp() },
-                height = with(density) { rect.height.coerceAtLeast(1f).toDp() },
-            )
-            .clip(RoundedCornerShape(QkRadius.medium))
-            .then(if (hasIcon) Modifier else Modifier.background(launch.background)),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (hasIcon) {
-            coil3.compose.AsyncImage(
-                model = java.io.File(launch.iconPath!!),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            )
-        } else {
-            Text(
-                text = launch.label,
-                color = launch.foreground,
-                fontSize = with(density) { (rect.height * 0.42f).toSp() },
-                fontWeight = FontWeight.Bold,
-            )
         }
-    }
     }
 }

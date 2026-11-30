@@ -29,6 +29,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdbool.h>
 #include <errno.h>
 
 static jvmtiEnv *g_jvmti = NULL;
@@ -41,9 +42,14 @@ static int g_listen_fd = -1;
 static void append_str(char **buf, size_t *cap, size_t *len, const char *s) {
     size_t slen = strlen(s);
     if (*len + slen + 1 > *cap) {
-        *cap = (*len + slen + 1) * 2;
-        *buf = realloc(*buf, *cap);
-        if (!*buf) { *len = 0; *cap = 0; return; }
+        size_t newcap = (*len + slen + 1) * 2;
+        /* realloc 失败时必须用临时指针接：直接 `*buf = realloc(...)` 会在失败时
+         * 把旧缓冲指针冲成 NULL（旧块泄漏），接着又把 len/cap 清零 —— 已经攒好的
+         * 栈内容全丢，输出被悄悄截断。失败就原样返回，保持 (buf,len,cap) 自洽。 */
+        char *nb = realloc(*buf, newcap);
+        if (nb == NULL) return;
+        *buf = nb;
+        *cap = newcap;
     }
     memcpy(*buf + *len, s, slen);
     *len += slen;
@@ -143,6 +149,18 @@ static void dump_all_threads(int fd) {
 
 static void *server_thread(void *arg) {
     (void)arg;
+    /* 这个线程是 Agent_OnLoad 里 pthread_create 出来的，**不属于 JVM**。
+     * JVMTI 入口假定调用线程已附着（HotSpot 里要经 ThreadInVMfromNative 做状态切换），
+     * 从没附着的原生线程调 GetAllStackTraces 是未定义行为。
+     *
+     * ⚠️ 但**不能在 Agent_OnLoad 之后立刻附着**：此时 HotSpot 还在初始化，
+     * AttachCurrentThreadAsDaemon 会直接 SIGSEGV（真机 OnePlus8 实测，
+     * libjvm 初始化阶段崩在 attach 内，游戏启动 0 秒退出）。
+     * 诊断端口只有用户主动连接时才有流量，所以第一次 accept 到请求后再附着；
+     * 此时 VM 早已完成初始化，既满足 JVMTI 的线程状态要求，也不会拖累启动。 */
+    static const char *attach_failed = "thread dump: attach to VM failed\n";
+    JNIEnv *env = NULL;
+    bool attached = false;
     for (;;) {
         struct sockaddr_in peer;
         socklen_t plen = sizeof(peer);
@@ -156,7 +174,15 @@ static void *server_thread(void *arg) {
         char req[256];
         ssize_t n = read(fd, req, sizeof(req) - 1);
         (void)n;
-        dump_all_threads(fd);
+        if (!attached) {
+            attached = (g_vm != NULL &&
+                        (*g_vm)->AttachCurrentThreadAsDaemon(g_vm, &env, NULL) == JNI_OK);
+        }
+        if (attached && g_jvmti != NULL) {
+            dump_all_threads(fd);
+        } else {
+            write(fd, attach_failed, strlen(attach_failed));
+        }
         shutdown(fd, SHUT_RDWR);
         close(fd);
     }

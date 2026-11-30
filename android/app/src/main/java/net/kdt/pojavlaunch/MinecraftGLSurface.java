@@ -80,6 +80,12 @@ public class MinecraftGLSurface extends View implements GrabListener, DirectGame
      */
     private static Surface mNativeSurface;
     /**
+     * 只用于 TextureView 路径：`new Surface(SurfaceTexture)` 出来的包装对象是我们自己创建的，
+     * 每次锁屏 / 切后台重建都会新建一份，不 release 就漏一个 BufferQueue producer + FD。
+     * （SurfaceView 路径的 Surface 归 SurfaceHolder 所有，绝不能由我们 release。）
+     */
+    private Surface mOwnedSurface;
+    /**
      * SDL 支持是否已启用。
      *
      * 判定权不在启动器：游戏侧的 LWJGL SDL 绑定在 `SDL_Init` 时会通过
@@ -287,6 +293,18 @@ public class MinecraftGLSurface extends View implements GrabListener, DirectGame
         handler.postDelayed(MinecraftGLSurface::rebindSurfaceToSDL, 2500L);
     }
 
+    /** 释放 TextureView 路径里我们自己 new 出来的 Surface 包装对象（幂等）。 */
+    private void releaseOwnedSurface() {
+        final Surface owned = mOwnedSurface;
+        mOwnedSurface = null;
+        if (owned == null) return;
+        try {
+            owned.release();
+        } catch (Throwable t) {
+            Log.w("MGLSurface", "释放 Surface 包装对象失败", t);
+        }
+    }
+
     public void start(boolean isAlreadyRunning, AbstractTouchpad touchpad){
         if(Tools.isAndroid8OrHigher()) setUpPointerCapture(touchpad);
         mInGUIProcessor.setAbstractTouchpad(touchpad);
@@ -357,7 +375,9 @@ public class MinecraftGLSurface extends View implements GrabListener, DirectGame
                 private boolean isCalled = isAlreadyRunning;
                 @Override
                 public void onSurfaceTextureAvailable(@NonNull SurfaceTexture surface, int width, int height) {
+                    releaseOwnedSurface();   // 上一次重建留下的包装对象
                     mNativeSurface = new Surface(surface);
+                    mOwnedSurface = mNativeSurface;
                     if(isCalled) {
                         // 重建（锁屏/切后台回来）：**绝不能**再跑 setupSDL（会重置 SDL 状态 → 黑屏），
                         // 只需把新 Surface 交给 SDL，再主动补一次 surfaceChanged 让它重建渲染目标。
@@ -392,6 +412,10 @@ public class MinecraftGLSurface extends View implements GrabListener, DirectGame
                     if (sdlEnabled && SDLActivity.getSDLSurface() != null) {
                         SDLActivity.getSDLSurface().surfaceDestroyed(null);
                     }
+                    // 先让 SDL/EGL 放手，再释放我们自己的包装对象；否则下次重绑
+                    // 拿到的是这块已死的 Surface（黑屏），而且每轮重建都漏一份。
+                    if (mNativeSurface == mOwnedSurface) mNativeSurface = null;
+                    releaseOwnedSurface();
                     return true;
                 }
 
@@ -651,12 +675,16 @@ public class MinecraftGLSurface extends View implements GrabListener, DirectGame
 
         new Thread(() -> {
             try {
-                // Wait until the listener is attached
+                // Wait until the listener is attached.
+                // 必须是 while 而不是 if：Object.wait() 允许虚假唤醒（spurious wakeup），
+                // 醒来时监听器仍为 null 就会在这里 NPE，把整条启动链打断。
+                SurfaceReadyListener listener;
                 synchronized(mSurfaceReadyListenerLock) {
-                    if(mSurfaceReadyListener == null) mSurfaceReadyListenerLock.wait();
+                    while(mSurfaceReadyListener == null) mSurfaceReadyListenerLock.wait();
+                    listener = mSurfaceReadyListener;
                 }
 
-                mSurfaceReadyListener.isReady();
+                listener.isReady();
             } catch (Throwable e) {
                 Tools.showError(getContext(), e, true);
             }

@@ -207,6 +207,22 @@ fn pick<'a>(patch: &'a serde_json::Value, keys: &[&str]) -> Option<&'a serde_jso
     keys.iter().find_map(|k| patch.get(*k))
 }
 
+/// 解析 patch 里的 `resolution`：`[宽, 高]` = 设置，`null` = 清空（回到启动时的默认值），
+/// 其它情况（类型不对 / 长度不对 / 数值不对）**保持原值**。
+///
+/// 以前除了 `null`，任何解析不出来的值也会落进「清空」分支 ——
+/// 前端字段格式一变就会静默抹掉用户设好的分辨率（还会写回盘）。
+fn apply_resolution(current: Option<(i32, i32)>, v: &serde_json::Value) -> Option<(i32, i32)> {
+    if v.is_null() {
+        return None;
+    }
+    let parsed = v.as_array().and_then(|arr| match arr.as_slice() {
+        [w, h] => Some((w.as_i64()? as i32, h.as_i64()? as i32)),
+        _ => None,
+    });
+    parsed.or(current)
+}
+
 pub async fn update_instance(patch: serde_json::Value) -> Result<MinecraftProfile> {
     let instance_id = patch.get("id")
         .and_then(|v| v.as_str())
@@ -279,13 +295,7 @@ pub async fn update_instance(patch: serde_json::Value) -> Result<MinecraftProfil
     }
     // 分辨率：传 `[宽, 高]` 表示设置，传 null 表示清空（回到启动时的默认值）。
     if let Some(v) = pick(&patch, &["resolution"]) {
-        instance.resolution = match (v.as_array(), v.is_null()) {
-            (Some(arr), _) if arr.len() == 2 => match (arr[0].as_i64(), arr[1].as_i64()) {
-                (Some(w), Some(h)) => Some((w as i32, h as i32)),
-                _ => instance.resolution,
-            },
-            _ => None,
-        };
+        instance.resolution = apply_resolution(instance.resolution, v);
     }
     // 渲染器：`auto` / `global` / `opengles2` / `mobileglues` / `vulkan_zink`。
     // 传 null 表示回到「自动」（旧实例文件本来就没有这个键）。
@@ -425,5 +435,22 @@ fn content_list_mut<'a>(inst: &'a mut MinecraftProfile, kind: &str) -> &'a mut V
         "resourcepack" => &mut inst.resource_packs,
         "shader" => &mut inst.shaders,
         _ => &mut inst.mods,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 只有显式 `null` 才清空分辨率；字段格式不对时必须保留用户原值。
+    #[test]
+    fn resolution_patch_only_clears_on_null() {
+        let cur = Some((1280, 720));
+        assert_eq!(apply_resolution(cur, &serde_json::json!([1920, 1080])), Some((1920, 1080)));
+        assert_eq!(apply_resolution(cur, &serde_json::json!(null)), None);
+        assert_eq!(apply_resolution(cur, &serde_json::json!("1280x720")), cur);
+        assert_eq!(apply_resolution(cur, &serde_json::json!([1280])), cur);
+        assert_eq!(apply_resolution(cur, &serde_json::json!([1280, "720"])), cur);
+        assert_eq!(apply_resolution(cur, &serde_json::json!({"w": 1})), cur);
     }
 }

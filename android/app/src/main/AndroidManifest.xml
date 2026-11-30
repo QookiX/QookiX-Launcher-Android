@@ -100,7 +100,7 @@
           旧的 `MainActivity`（承载隐藏 WebView 的 IPC 端点）已从清单里移除。
         -->
 
-
+        <!--
           ── screenOrientation 说明 ──────────────────────────────────────
           用 `sensorLandscape`（横屏优先，两个方向都允许）—— 按用户要求
           新界面先做横屏形态（NavigationRail 左侧栏）。

@@ -341,6 +341,25 @@ struct PackFile {
     sha1: Option<String>,
 }
 
+/// 去掉重复的 `rel_path`，保留第一条；返回 (去重后, 丢掉的数量)。
+///
+/// ⚠️ 2026-11-30：清单是第三方给的，重复路径有两类来源 ——
+/// ① 手改过的 CurseForge 清单里同一个 `fileID` 被列两次；
+/// ② `files[]` 与 CurseForge 解析结果的落点撞在一起（同名不同源）。
+/// 这两条都会进同一个 `buffer_unordered` 并发池，**两个 future 写同一个
+/// `<dest>.part`**：一个 rename 之后另一个还在写，结果要么 SHA1 校验失败，
+/// 要么（清单没给 sha1 时）把一个交错写坏的 jar 当成装好了。
+fn dedupe_pack_files(files: Vec<PackFile>) -> (Vec<PackFile>, usize) {
+    let before = files.len();
+    let mut seen = std::collections::HashSet::with_capacity(before);
+    let out: Vec<PackFile> = files
+        .into_iter()
+        .filter(|f| seen.insert(f.rel_path.clone()))
+        .collect();
+    let dropped = before - out.len();
+    (out, dropped)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct CfFileRef {
     project_id: u64,
@@ -381,7 +400,21 @@ fn parse_manifest_files(
 
     for it in arr {
         let rel = it["path"].as_str().unwrap_or("").trim().to_string();
+        // ⚠️ 2026-11-30：Modrinth 规范里的 `env.client` / `env.server` 标出「这一条
+        // 能不能在客户端跑」。`client = "unsupported"` 的是**纯服务端**内容
+        // （服务端插件式模组、数据包之类），装进客户端 `mods/` 会直接崩在启动阶段
+        // （`This mod is not compatible with the client`）。Modrinth 官方启动器在
+        // 客户端安装时就是按这个字段跳过的，我们照做；`env` 缺失保持原行为（照装）。
+        let client_unsupported = it["env"]["client"]
+            .as_str()
+            .is_some_and(|c| c.eq_ignore_ascii_case("unsupported"));
         if !rel.is_empty() {
+            if client_unsupported {
+                crate::util::log_line(&format!(
+                    "[modpack] 跳过仅服务端条目（env.client=unsupported）：{rel}"
+                ));
+                continue;
+            }
             let url = it["downloads"]
                 .as_array()
                 .and_then(|a| a.iter().find_map(|u| u.as_str()))
@@ -973,6 +1006,15 @@ pub async fn import_modpack(file_path: &str) -> Result<ModpackImportResult> {
         no_url_files += unresolved;
     }
 
+    // 去重必须在进入并发池**之前**（见 `dedupe_pack_files` 的注释：同一路径并发写
+    // 会互踩 `.part`）。只影响落盘位置重复的条目，正常清单一条都不会少。
+    let (pack_files, duplicate_paths) = dedupe_pack_files(pack_files);
+    if duplicate_paths > 0 {
+        crate::util::log_line(&format!(
+            "[modpack] 清单里有 {duplicate_paths} 条重复路径，已按第一条下载"
+        ));
+    }
+
     // ── 下载 `files[]` 里的远程内容（mods / resourcepacks / shaderpacks…）──
     // 走 `download::download_file` 而不是自己发请求，是为了复用镜像改写、SHA1 校验
     // 和「镜像失败回退官方源」那套逻辑。
@@ -1546,5 +1588,63 @@ mod tests {
         assert_eq!(no_url, 1);
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Modrinth 的 `env.client = "unsupported"` 是纯服务端内容，装进客户端会崩在启动。
+    #[test]
+    fn parse_manifest_files_skips_client_unsupported_entries() {
+        let dir = std::env::temp_dir().join(format!("qookix_mp_env_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let manifest = serde_json::json!({
+            "files": [
+                {
+                    "path": "mods/client-mod.jar",
+                    "downloads": ["https://cdn.modrinth.com/data/x/client.jar"],
+                    "env": { "client": "required", "server": "optional" }
+                },
+                {
+                    "path": "mods/server-only.jar",
+                    "downloads": ["https://cdn.modrinth.com/data/y/server.jar"],
+                    "env": { "client": "unsupported", "server": "required" }
+                },
+                {
+                    // 没有 env 字段：老清单 / CF 清单都这样，必须照装
+                    "path": "mods/legacy.jar",
+                    "downloads": ["https://cdn.modrinth.com/data/z/legacy.jar"]
+                }
+            ]
+        });
+
+        let (pack_files, cf_refs, no_url) = parse_manifest_files(&manifest, &dir);
+        let rels: Vec<&str> = pack_files.iter().map(|p| p.rel_path.as_str()).collect();
+        assert_eq!(rels, vec!["mods/client-mod.jar", "mods/legacy.jar"]);
+        assert!(cf_refs.is_empty());
+        assert_eq!(no_url, 0, "跳过服务端条目不该被算成「没有直链」");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 同一 rel_path 进并发池会两个 future 抢同一个 `.part`。
+    #[test]
+    fn dedupe_pack_files_keeps_first_per_path() {
+        let f = |rel: &str, url: &str| PackFile {
+            rel_path: rel.to_string(),
+            url: url.to_string(),
+            sha1: None,
+        };
+        let (out, dropped) = dedupe_pack_files(vec![
+            f("mods/a.jar", "https://a"),
+            f("mods/b.jar", "https://b"),
+            f("mods/a.jar", "https://a-second"),
+        ]);
+        assert_eq!(dropped, 1);
+        assert_eq!(out.len(), 2);
+        assert_eq!(out[0].rel_path, "mods/a.jar");
+        assert_eq!(out[0].url, "https://a", "保留第一条，不要被第二条覆盖");
+
+        // 无重复时原样返回（不能顺手丢掉任何条目）
+        let (same, none) = dedupe_pack_files(vec![f("mods/a.jar", "u"), f("mods/b.jar", "v")]);
+        assert_eq!((same.len(), none), (2, 0));
     }
 }

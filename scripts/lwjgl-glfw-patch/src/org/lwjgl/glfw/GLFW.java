@@ -996,6 +996,13 @@ public class GLFW
                 // 还没就绪就下次再试
             }
         }
+        // 库还没拿到就绝不能往下走：下面 `Functions.*` 会触发 GLFW$Functions 的静态初始化，
+        // 它是拿 GLFW 这个（此刻仍为 null 的）字段去解析函数地址的，解析不出来会抛错，
+        // 而类初始化失败是**永久性**的 —— 之后库加载成功了也再起不来。这次直接返回 false，
+        // 让调用方下次调用时重试。
+        if (sLibraryPending || GLFW == null) {
+            return false;
+        }
         if (sBridgeInitPending) {
             try {
                 nativeInitializeGLFWNativeBridge();
@@ -1283,14 +1290,19 @@ public class GLFW
         boolean turnipLoad = System.getenv("POJAV_LOAD_TURNIP") != null &&
                 System.getenv("POJAV_LOAD_TURNIP").equals("1");
         // These values can be found at headings_array.xml
+        // 注意：AMETHYST_RENDERER 是上游 Amethyst 启动器写的变量，本启动器走
+        // POJAV_RENDERER / QOOKIX_RENDERER（见 src-tauri/src/launch_compat.rs），
+        // 所以这里通常取不到值（null）。原来直接 `glDriver.equals(...)`，只要
+        // POJAV_LOAD_TURNIP=1（zink 加载 turnip 时就有）就会在 glfwCreateWindow
+        // 里 NPE，整个窗口创建失败。常量在前的写法在 null 时等价于「没有额外默认值」。
         String glDriver = System.getenv("AMETHYST_RENDERER");
-        if (turnipLoad && glDriver.equals("vulkan_zink")) {
+        if (turnipLoad && "vulkan_zink".equals(glDriver)) {
             glMajor = 4;
             glMinor = 6;
-        } else if (glDriver.equals("opengles3_virgl")) {
+        } else if ("opengles3_virgl".equals(glDriver)) {
             glMajor = 4;
             glMinor = 3;
-        } else if (glDriver.equals("opengles_mobileglues")) {
+        } else if ("opengles_mobileglues".equals(glDriver)) {
             glMajor = 4;
             glMinor = 0;
         }
@@ -1575,7 +1587,11 @@ public class GLFW
     }
 
     public static void glfwSetClipboardString(@NativeType("GLFWwindow *") long window, @NativeType("char const *") CharSequence string) {
-        glfwSetClipboardString(window, memUTF8Safe(string));
+        // memUTF8Safe 返回的是 memAlloc 出来的直接缓冲（不是堆上的 byte[]），原来没跟着
+        // memFree，每复制一次剪贴板就漏一份 native 内存。改成栈上缓冲，方法返回即回收。
+        try (MemoryStack stack = stackPush()) {
+            glfwSetClipboardString(window, stack.UTF8(string, true));
+        }
     }
 
     public static String glfwGetClipboardString(@NativeType("GLFWwindow *") long window) {

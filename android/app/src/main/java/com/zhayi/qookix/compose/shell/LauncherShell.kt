@@ -154,6 +154,22 @@ fun LauncherShell(
         LauncherTopBar(current, title, titleContent, onBack, onCreateInstance, onOpenAccount)
     }
 
+    // ⚠️ 2026-11-30：**两种形态都要吃掉 inset**。
+    //
+    // 原来这段只有横屏（侧栏）分支里写了，竖屏（底栏）分支完全没有 ——
+    // 而竖屏分支是真实可达的（设置里选「竖屏」，或界面缩放把宽度压到 600dp 以下）。
+    // 窗口是 `setDecorFitsSystemWindows(false)` 的全屏模式，`adjustResize` 不会缩窗口，
+    // 键盘弹出时输入框直接被盖住（横屏那段注释里记的坑，竖屏一模一样）。
+    val rootInsets = Modifier
+        .then(
+            if (UiPrefs.cutoutInset) {
+                Modifier.windowInsetsPadding(WindowInsets.displayCutout)
+            } else {
+                Modifier
+            },
+        )
+        .imePadding()
+
     if (size.useRail) {
         // ── 侧栏收起 / 展开（2026-10-27）─────────────────────────────
         //
@@ -181,26 +197,13 @@ fun LauncherShell(
         // （BrowsePage 的 BrowseHeader），一隐藏它就退出组合、丢焦点，键盘刚弹出就被收起。
         // 行内输入框的空间问题改用「改成弹窗」解决（见 InstanceSettingsTab）。
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                // ⚠️ 2026-10-29：避让挖孔屏改成**可开关**（UiPrefs.cutoutInset）。
-                //
-                // 这个 padding 是 2026-10-28 为 issue #2 的「横屏挖孔遮挡」加的，
-                // 但它让四边都多出一点空白 —— 不是挖孔屏的设备上纯属浪费。
-                // 用 UiPrefs 里的 Compose state，拨开关时根布局立刻跟着变。
-                .then(
-                    if (UiPrefs.cutoutInset) {
-                        Modifier.windowInsetsPadding(WindowInsets.displayCutout)
-                    } else {
-                        Modifier
-                    },
-                )
-                // ⚠️ 2026-11-08（横屏问题：键盘遮住文件编辑正文 / 局域网同步输入框）：
-                // 必须在**根布局**吃掉 IME inset。窗口是 `setDecorFitsSystemWindows(false)`
-                // 的全屏模式，`adjustResize` 不会缩窗口；而各页面自己加的 `imePadding()`
-                // 大多落在「可滚动容器」里（fillMaxSize 在滚动里等于不限高），
-                // 加了也不缩 —— 表现就是键盘直接盖住输入区。
-                .imePadding(),
+            // ⚠️ 2026-11-08（横屏问题：键盘遮住文件编辑正文 / 局域网同步输入框）：
+            // 必须在**根布局**吃掉 IME inset。窗口是 `setDecorFitsSystemWindows(false)`
+            // 的全屏模式，`adjustResize` 不会缩窗口；而各页面自己加的 `imePadding()`
+            // 大多落在「可滚动容器」里（fillMaxSize 在滚动里等于不限高），
+            // 加了也不缩 —— 表现就是键盘直接盖住输入区。
+            // 具体 inset 规则见上方 `rootInsets`（横竖屏共用一份）。
+            modifier = Modifier.fillMaxSize().then(rootInsets),
         ) {
             topBar()
             Row(modifier = Modifier.weight(1f)) {
@@ -302,7 +305,9 @@ fun LauncherShell(
     } else {
         // ── 竖屏：底部 NavigationBar ──────────────────────────────────────
         Scaffold(
-            modifier = Modifier.fillMaxSize(),
+            // inset 与侧栏分支共用 rootInsets（挖孔可开关 + IME）：
+            // 竖屏下键盘弹出时底栏和内容一起上移，输入框不会被盖住。
+            modifier = Modifier.fillMaxSize().then(rootInsets),
             containerColor = MaterialTheme.colorScheme.background,
             topBar = topBar,
             bottomBar = {

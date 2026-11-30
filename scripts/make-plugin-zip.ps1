@@ -64,7 +64,8 @@ $nativesRoot = Join-Path $main "assets-components\components\lwjgl-3.4.1-natives
 $jniLibs = Join-Path $main "jniLibs"
 # 渲染器/驱动插件的库源：这些库**不再打进 APK**（jniLibs 里只留随包兜底的
 # gl4es / openal / pojav 版 lwjgl 等），统一从这份独立目录取，与 APK 解耦。
-# $main = ...\gen\android\app\src\main，往上三层才是 gen\android。
+# $main = <repo>\android\app\src\main，往上三层是 `<repo>\android`，
+# 所以这份库目录是 `<repo>\android\plugin-libs`（不是 gen\android 那套老路径）。
 $pluginLibs = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $main))) "plugin-libs"
 
 # ── 插件定义表 ───────────────────────────────────────────────────────────────
@@ -285,6 +286,9 @@ $selected = Select-Defs -all $defs -only $Only
 if (-not $selected -or $selected.Count -eq 0) { throw "没有匹配的插件定义（-Only=$($Only -join ',')）" }
 
 $manifestPlugins = @()
+# 被跳过的插件：manifest 少一个插件，客户端就会以为它「下架」了。
+# 所以打完全部插件后要汇总报错（见脚本末尾），不能让退出码保持成功。
+$skipped = @()
 foreach ($def in $selected) {
     Write-Host ("=== " + $def.name + "（" + $def.id + "） ===")
     $files = [ordered]@{}
@@ -297,7 +301,11 @@ foreach ($def in $selected) {
             Write-Host ("    [跳过] $abi：" + $_.Exception.Message)
         }
     }
-    if ($files.Count -eq 0) { Write-Host "    [跳过] 没有任何 ABI 打包成功"; continue }
+    if ($files.Count -eq 0) {
+        Write-Host "    [跳过] 没有任何 ABI 打包成功"
+        $skipped += $def.id
+        continue
+    }
 
     $manifestPlugins += [ordered]@{
         id        = $def.id
@@ -318,6 +326,12 @@ $manifest = [ordered]@{
 }
 $manifestPath = Join-Path $outDir "manifest.json"
 $manifest | ConvertTo-Json -Depth 8 | Set-Content -Path $manifestPath -Encoding UTF8
+
+# 少插件 = 客户端看到「插件下架」。本地 manifest 留着能用，但必须让退出码失败，
+# 免得 publish-plugins.ps1 把这批不完整的索引传上去。
+if ($skipped.Count -gt 0) {
+    throw "有 $($skipped.Count) 个插件一个 ABI 都没打成：$($skipped -join ', ')。manifest.json 已写到 $outDir（本地可用），但不能拿去发布。"
+}
 
 Write-Host ""
 Write-Host "产物目录：$outDir（共 $($manifestPlugins.Count) 个插件）"

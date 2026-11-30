@@ -1192,12 +1192,12 @@ class ComposeMainActivity : ComponentActivity() {
             // int 档 / bool 档，其余（renderer、defaultCtrl）按字符串。
             val intKeys = setOf(
                 "buttonscale", "mousescale", "mousespeed", "timeLongPressTrigger",
-                "resolutionRatio", "gyroSensitivity", "gamepad_deadzone_scale",
+                "resolutionRatio", "gyroSensitivity", "gyroSampleRate", "gamepad_deadzone_scale",
             )
             val boolKeys = setOf(
-                "ignoreNotch", "disableGestures", "disableDoubleTap", "mouse_start",
-                "alternate_surface", "enableGyro", "gyroInvertX", "gyroInvertY",
-                "buttonAllCaps", "sustained_performance",
+                "ignoreNotch", "force_english", "disableGestures", "disableDoubleTap", "mouse_start",
+                "alternate_surface", "enableGyro", "gyroSmoothing",
+                "gyroInvertX", "gyroInvertY", "buttonAllCaps", "sustained_performance",
             )
             val prefs = getSharedPreferences("launcher_preferences", MODE_PRIVATE)
             val editor = prefs.edit()
@@ -1528,6 +1528,12 @@ private fun LauncherRoot(bridge: RustBridge, activity: ComposeMainActivity) {
 
             fun goUp(): Boolean {
                 val parent = parentOf(current) ?: return false
+                // 系统返回 / 顶栏返回都走这里：从实例详情或内容详情回列表时启动反向共享元素。
+                if (current == NavDestination.InstanceDetail ||
+                    current == NavDestination.ContentDetail
+                ) {
+                    com.zhayi.qookix.compose.motion.SharedHero.startReturn()
+                }
                 transitionKind = NavTransitionKind.Back
                 current = parent
                 backStack.clear()

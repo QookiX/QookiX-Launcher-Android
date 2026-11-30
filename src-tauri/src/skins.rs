@@ -19,6 +19,27 @@ fn now_secs() -> u64 {
         .unwrap_or(0)
 }
 
+/// 一个图片响应的体积上限。
+///
+/// 皮肤 64×64、披风也差不多，模组图标/封面最多几 MB；16 MiB 与 `util::MAX_META_ENTRY`
+/// 同一口径。必须显式卡住：`util::http_client` 只限时长不限体积，而这里的 URL
+/// 有些是用户/内容中心给的任意地址（`fetch_image_data_url` 就是纯代理），
+/// 直接 `resp.bytes()` 等于让对端决定我们分配多少内存 —— 响应是 2 GB 或干脆无限长时，
+/// 进程会因为 OOM 被杀，表现是「点一下图标启动器就没了」。
+const MAX_IMAGE_BYTES: usize = 16 * 1024 * 1024;
+
+/// 皮肤/披风只能是 PNG（看魔数）。挡「文件其实是 HTML 登录页 / JSON 报错」。
+fn is_png(bytes: &[u8]) -> bool {
+    bytes.len() >= 8 && &bytes[0..8] == b"\x89PNG\r\n\x1a\n"
+}
+
+/// 读图片响应体（带上限）。统一走 `yggdrasil::response_bytes`，别在每处复制一份循环。
+async fn image_bytes(resp: reqwest::Response, what: &str) -> Result<Vec<u8>, String> {
+    crate::yggdrasil::response_bytes(resp, MAX_IMAGE_BYTES)
+        .await
+        .map_err(|e| format!("{what}: {e}"))
+}
+
 #[derive(Serialize, Clone)]
 pub struct SkinEntry {
     pub name: String,
@@ -118,7 +139,7 @@ pub async fn read_skin_data_url(filename: String) -> Result<String, String> {
         return Err("皮肤文件不存在".into());
     }
     let bytes = std::fs::read(&path).map_err(|e| format!("读取皮肤文件失败: {e}"))?;
-    if bytes.len() < 8 || &bytes[0..8] != b"\x89PNG\r\n\x1a\n" {
+    if !is_png(&bytes) {
         return Err("文件不是有效的 PNG".into());
     }
     Ok(format!("data:image/png;base64,{}", STANDARD.encode(&bytes)))
@@ -137,7 +158,7 @@ pub async fn save_skin_from_data(name: String, data: String) -> Result<SkinEntry
     let raw = data.trim();
     let b64 = raw.strip_prefix("data:image/png;base64,").unwrap_or(raw);
     let bytes = STANDARD.decode(b64).map_err(|e| format!("解析皮肤数据失败: {e}"))?;
-    if bytes.len() < 8 || &bytes[0..8] != b"\x89PNG\r\n\x1a\n" {
+    if !is_png(&bytes) {
         return Err("文件不是有效的 PNG".into());
     }
     let safe_name = safe_skin_name(&name);
@@ -168,8 +189,8 @@ pub async fn download_skin_from_url(name: String, url: String) -> Result<SkinEnt
     if !resp.status().is_success() {
         return Err(format!("下载皮肤失败: HTTP {}", resp.status()));
     }
-    let bytes = resp.bytes().await.map_err(|e| format!("读取皮肤数据失败: {e}"))?;
-    if bytes.len() < 8 || &bytes[0..8] != b"\x89PNG\r\n\x1a\n" {
+    let bytes = image_bytes(resp, "读取皮肤数据失败").await?;
+    if !is_png(&bytes) {
         return Err("下载的内容不是有效的 PNG".into());
     }
     let safe_name = safe_skin_name(&name);
@@ -219,7 +240,7 @@ pub async fn fetch_image_data_url(url: String) -> Result<String, String> {
     if !resp.status().is_success() {
         return Err(format!("HTTP {}", resp.status()));
     }
-    let bytes = resp.bytes().await.map_err(|e| format!("读取失败: {e}"))?;
+    let bytes = image_bytes(resp, "读取失败").await?;
     Ok(format!("data:image/png;base64,{}", STANDARD.encode(&bytes)))
 }
 
@@ -275,23 +296,32 @@ pub async fn fetch_player_skin(username: String) -> Result<PlayerSkinResult, Str
         }
     }
     let skin_url = skin_url.ok_or("该玩家未设置自定义皮肤")?;
-    let bytes = c
+    let resp = c
         .get(&skin_url)
         .send()
         .await
-        .map_err(|e| format!("下载皮肤图片失败: {e}"))?
-        .bytes()
-        .await
-        .map_err(|e| format!("读取皮肤图片失败: {e}"))?;
+        .map_err(|e| format!("下载皮肤图片失败: {e}"))?;
+    // textures 里的 URL 是皮肤站/第三方给的，状态码与体积都得自己卡（原来 4xx 的正文会被当图片编码）
+    if !resp.status().is_success() {
+        return Err(format!("下载皮肤图片失败: HTTP {}", resp.status()));
+    }
+    let bytes = image_bytes(resp, "读取皮肤图片失败").await?;
+    // 200 也可能是 HTML 登录页 / JSON 报错，不校验就会把它当 PNG 编码给前端，
+    // 界面只表现为「皮肤显示不出来」，用户完全看不到原因。披风那两条路已经这么做了。
+    if !is_png(&bytes) {
+        return Err("下载的皮肤图片不是有效的 PNG".into());
+    }
 
     let cape_data_url = if let Some(cu) = cape_url {
         match c.get(&cu).send().await {
-            Ok(resp) if resp.status().is_success() => match resp.bytes().await {
-                Ok(cb) if cb.len() >= 8 && &cb[0..8] == b"\x89PNG\r\n\x1a\n" => {
-                    Some(format!("data:image/png;base64,{}", STANDARD.encode(&cb)))
+            Ok(resp) if resp.status().is_success() => {
+                match image_bytes(resp, "读取披风图片失败").await {
+                    Ok(cb) if is_png(&cb) => {
+                        Some(format!("data:image/png;base64,{}", STANDARD.encode(&cb)))
+                    }
+                    _ => None,
                 }
-                _ => None,
-            },
+            }
             _ => None,
         }
     } else {
@@ -349,8 +379,8 @@ pub async fn fetch_player_capes(account_uuid: String) -> Result<Vec<CapeInfo>, S
             None => continue,
         };
         let bytes = match client().get(&url).send().await {
-            Ok(r) if r.status().is_success() => match r.bytes().await {
-                Ok(b) if b.len() >= 8 && &b[0..8] == b"\x89PNG\r\n\x1a\n" => b,
+            Ok(r) if r.status().is_success() => match image_bytes(r, "读取披风图片失败").await {
+                Ok(b) if is_png(&b) => b,
                 _ => continue,
             },
             _ => continue,
@@ -411,7 +441,7 @@ pub async fn apply_skin_to_account(account_uuid: String, skin_data: String, vari
     let raw = skin_data.trim();
     let b64 = raw.strip_prefix("data:image/png;base64,").unwrap_or(raw);
     let bytes = STANDARD.decode(b64).map_err(|e| format!("解析皮肤数据失败: {e}"))?;
-    if bytes.len() < 8 || &bytes[0..8] != b"\x89PNG\r\n\x1a\n" {
+    if !is_png(&bytes) {
         return Err("文件不是有效的 PNG".into());
     }
     let v = if variant == "slim" { "slim" } else { "classic" };
@@ -444,7 +474,7 @@ pub async fn apply_skin_offline(skin_data: String, variant: String, uuid: String
     let raw = skin_data.trim();
     let b64 = raw.strip_prefix("data:image/png;base64,").unwrap_or(raw);
     let bytes = STANDARD.decode(b64).map_err(|e| format!("解析皮肤数据失败: {e}"))?;
-    if bytes.len() < 8 || &bytes[0..8] != b"\x89PNG\r\n\x1a\n" {
+    if !is_png(&bytes) {
         return Err("文件不是有效的 PNG".into());
     }
     let dir = skins_dir().await?.join("offline");

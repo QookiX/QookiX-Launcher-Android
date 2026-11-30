@@ -646,13 +646,16 @@ pub extern "C" fn Java_com_zhayi_qookix_services_ServerService_nativeStart(
         println!("{mc_msg}");
 
         let stop_flag = crate::server_state::stop_flag();
-        stop_flag.store(false, Ordering::Release);
         // BE-07：并发 nativeStart 会起两套 IPC + JVM，互相覆盖 RUNTIME_PORT 与
         // runtime.json —— 后起的把前一个的端口写掉，/stop 就打到错误的进程上。
         if !crate::server_state::try_begin() {
             crate::util::log_line("[server] 已有服务在运行，拒绝重复启动");
             return -4;
         }
+        // 清停止标志必须放在**抢到启动权之后**：先清的话，一次被拒绝的重复启动会把
+        // 正在跑的那一轮已经置上的 STOP 抹掉 —— 那一轮走 System.exit 时 atexit 就不再
+        // 补写 cleanExit，正常停服会被判成「没有正常退出记录」。
+        stop_flag.store(false, Ordering::Release);
         *RUNTIME_PORT
             .get_or_init(|| std::sync::Mutex::new(0))
             .lock()
@@ -688,7 +691,11 @@ pub extern "C" fn Java_com_zhayi_qookix_services_ServerService_nativeStart(
                 }
             }
         } else {
-            tracing::warn!("[server] IPC 未能在 3 秒内监听，状态查询与停服会不可用");
+            // 这条失败等于「服务端跑着但状态永远显示未运行、停服按钮没反应」，
+            // 必须落盘（本进程的 tracing 没有 subscriber，真机上不会有任何输出）。
+            let msg = "[server] IPC 未能在 3 秒内监听，状态查询与停服会不可用";
+            tracing::warn!("{msg}");
+            crate::util::log_line(msg);
         }
 
         crate::server_exit_record::arm(Path::new(&spec.work_dir).join("runtime.json"), spec.token.clone(), stop_flag.clone());

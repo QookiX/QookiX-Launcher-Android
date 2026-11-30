@@ -41,7 +41,10 @@ pub fn cleanup_temp(temp: &Path) -> bool {
 }
 
 /// 计算文件 SHA1（流式读，避免把几百 MB 一次性读进内存）。
-fn sha1_of_file(path: &Path) -> std::io::Result<String> {
+///
+/// `pub(crate)`：`download.rs` 的「已存在且校验通过」快速路径也用它，
+/// 不必再写一份流式哈希。
+pub(crate) fn sha1_of_file(path: &Path) -> std::io::Result<String> {
     use sha1::{Digest, Sha1};
     use std::io::Read;
     let mut file = std::fs::File::open(path)?;

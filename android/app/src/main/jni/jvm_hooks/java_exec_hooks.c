@@ -30,7 +30,15 @@ static void replaceLibPathInEnvBlock(JNIEnv *env, jbyteArray* envBlock, jint* en
         env_block_replacement_warning = true;
     }
     char envStr[1024];
-    jsize new_envl = snprintf(envStr, sizeof(envStr) / sizeof(char), "LD_LIBRARY_PATH=%s%cPATH=%s", directory, 0 ,directory) + 1;
+    /* snprintf 的返回值是「**本来需要**的长度」（不含结尾 NUL），不是实际写进缓冲区的长度。
+     * 原来直接拿它 +1 当块长：directory 一长（实例目录套得深就会）返回值超过 1024，
+     * 而 envStr 只有 1024 字节 —— SetByteArrayRegion 会按这个长度**越界读栈**，
+     * 把栈上别的数据当成环境变量塞给被 exec 的进程。
+     * 先夹到真实可用的最大写入长度，再 +1 给结尾 NUL。 */
+    int envStrLen = snprintf(envStr, sizeof(envStr), "LD_LIBRARY_PATH=%s%cPATH=%s", directory, 0, directory);
+    if (envStrLen < 0) envStrLen = 0;
+    if (envStrLen > (int) sizeof(envStr) - 1) envStrLen = (int) sizeof(envStr) - 1;
+    jsize new_envl = (jsize) envStrLen + 1;
     jbyteArray newBlock = (*env)->NewByteArray(env, new_envl);
     (*env)->SetByteArrayRegion(env, newBlock, 0, new_envl, (jbyte*) envStr);
     *envBlock = newBlock;

@@ -16,7 +16,6 @@ import android.util.Log
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * 服务端运行服务，**跑在 `:server` 独立进程**（见 AndroidManifest 的 `android:process`）。
@@ -48,7 +47,20 @@ class ServerService : Service() {
         var currentServerId: String? = null
             private set
 
-        private val starting = AtomicBoolean(false)
+        /**
+         * 这一轮启动是**哪个实例**发起的。
+         *
+         * 以前是进程级布尔 `starting`：一旦「旧实例启动到一半被新实例接管」，
+         * 旧实例的 `onDestroy` 因为要保护新实例而**不能**把它清成 false，
+         * 新实例随后 `compareAndSet` 失败 → 直接返回、连 `startForeground` 都没调，
+         * 5 秒后系统按 `ForegroundServiceDidNotStartInTimeException` 崩掉 `:server` 进程
+         * （表现就是「点了启动没反应 / 应用闪一下」）。
+         *
+         * 改成记实例引用：同一实例的重复请求（连点启动）仍然拒掉 ——
+         * 那会在同一个进程里第二次调 `JLI_Launch`；换了实例就是新的一轮，允许启动。
+         */
+        @Volatile
+        private var startingOwner: ServerService? = null
 
         /**
          * 供 Rust 侧测试/调试用；正式路径是 Rust 直接 JNI 构造 Intent 调
@@ -82,6 +94,31 @@ class ServerService : Service() {
         const val EXTRA_ID = "server_id"
         /** 主进程在优雅停服成功后广播这个 action，让 :server 进程撤掉常驻通知 */
         const val ACTION_STOPPED = "com.zhayi.qookix.SERVER_STOPPED"
+
+        /**
+         * 延迟「结束 :server 进程」用的 Handler 与待执行任务。
+         *
+         * **必须是进程级（companion）而不是实例字段**：`stopSelf()` 之后服务实例就被销毁了，
+         * 下一个实例的 `onStartCommand` 拿不到上一个实例的字段，也就无法撤销它排下的
+         * 延迟杀进程 —— 用户「停服后马上点启动」时，新起的服务会在延迟到点时被顺手杀掉
+         * （表现仍是「点了启动没反应」）。见 [killProcessAfterStop]。
+         */
+        private val killHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+        @Volatile
+        private var pendingKill: Runnable? = null
+
+        /**
+         * 当前活着的服务实例。
+         *
+         * `onDestroy` 与新实例的 `onStartCommand` 都在主线程队列里，先后顺序由系统决定：
+         * 旧实例的 onDestroy 完全可能排在新实例启动**之后**执行。它如果照旧
+         * `startingOwner = null` / `currentServerId = null` / 排延迟杀进程，就会把
+         * 刚起来的新服务一起收掉（表现「停服后马上点启动，服务器起一下就没了」）。
+         * 所以收尾动作前先确认「没有新实例接管」。
+         */
+        @Volatile
+        private var activeInstance: ServerService? = null
 
         /**
          * 外部（Rust JNI）入口。
@@ -121,15 +158,20 @@ class ServerService : Service() {
         if (stopReceiver != null) return // 已经注册过就别重复注册
         val receiver = object : android.content.BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
-                if (intent?.action == ACTION_STOPPED) {
-                    Log.i(TAG, "收到停服通知，撤掉常驻通知")
-                    val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                    nm.cancel(NOTIF_ID)
-                    stopForeground(true)
-                    stopSelf()
-                    // 见 killProcessAfterStop 的说明：必须连进程一起结束
-                    killProcessAfterStop(800L)
+                if (intent?.action != ACTION_STOPPED) return
+                // 停服广播是「上一轮」的事：新实例已经接管时不能照做，
+                // 否则会撤掉新服务的通知并把刚起来的 `:server` 进程杀掉。
+                if (activeInstance !== this@ServerService) {
+                    Log.i(TAG, "收到上一轮的停服广播，已被新实例接管，忽略")
+                    return
                 }
+                Log.i(TAG, "收到停服通知，撤掉常驻通知")
+                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                nm.cancel(NOTIF_ID)
+                stopForeground(true)
+                stopSelf()
+                // 见 killProcessAfterStop 的说明：必须连进程一起结束
+                killProcessAfterStop(800L)
             }
         }
         val filter = android.content.IntentFilter(ACTION_STOPPED)
@@ -150,6 +192,7 @@ class ServerService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        activeInstance = this
         createChannel()
         registerStopReceiver()
     }
@@ -161,7 +204,14 @@ class ServerService : Service() {
             return START_NOT_STICKY
         }
 
-        if (!starting.compareAndSet(false, true)) return START_NOT_STICKY
+        // 先把上一个实例排下的「延迟结束进程」撤销掉（跨实例，见 killProcessAfterStop）
+        cancelPendingKill()
+        // 启动权按实例记账（见 startingOwner）：只有**本实例**重复请求才拒绝。
+        if (startingOwner === this) {
+            Log.i(TAG, "本实例已在启动中，忽略重复的启动请求")
+            return START_NOT_STICKY
+        }
+        startingOwner = this
         currentServerId = serverId
         startForegroundCompat(buildNotification(serverId, "正在启动…"))
 
@@ -196,6 +246,15 @@ class ServerService : Service() {
         }
 
         val rc = nativeStart(launchJson.absolutePath, ipcPort)
+        if (rc == -4) {
+            // -4 = Rust 侧 `try_begin` 失败：本进程里**已经有一个 JVM 在跑**。
+            // 这时绝不能走 stopping()→onDestroy 的收尾 —— 那条路会 killProcess，
+            // 把还在跑的服务器连存档一起带走。保留通知、继续盯 JVM 退出即可。
+            Log.w(TAG, "本进程已有服务在运行（rc=-4），沿用现有的 JVM")
+            notify(buildNotification(serverId, "服务端已在运行"))
+            watchJvmExit(serverId)
+            return START_NOT_STICKY
+        }
         if (rc != 0) {
             Log.e(TAG, "nativeStart 失败 rc=$rc")
             stopping("启动失败（$rc）")
@@ -208,22 +267,6 @@ class ServerService : Service() {
         watchJvmExit(serverId)
         // 不自动重启：服务端要用户显式启动（START_STICKY 会在进程被回收后偷偷复活，耗电且莫名其妙）
         return START_NOT_STICKY
-    }
-
-    private fun pickIpcPort(serverId: String): Int {
-        // 20000 + hash%10000，避开 25565(游戏端口) 和常见端口
-        val base = 20000 + (serverId.hashCode().and(0x7fff) % 10000)
-        var port = base
-        while (port <= 29999) {
-            val free = try {
-                java.net.ServerSocket(port).use { true }
-            } catch (e: Exception) {
-                false
-            }
-            if (free) return port
-            port++
-        }
-        return base
     }
 
     private fun createChannel() {
@@ -242,8 +285,9 @@ class ServerService : Service() {
         val open = PendingIntent.getActivity(
             this, 0,
                 Intent().apply {
-                    // 指向当前 LAUNCHER（通知点一下回启动器）
-                    setClassName(packageName, "com.zhayi.qookix.compose.ComposeMainActivity")
+                    // 指向当前 LAUNCHER（通知点一下回启动器）；类名统一取
+                    // GameGuardService.LAUNCHER_CLASS，避免换入口时漏改。
+                    setClassName(packageName, GameGuardService.LAUNCHER_CLASS)
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
                 putExtra("openServer", id)
             },
@@ -302,7 +346,7 @@ class ServerService : Service() {
         // 如果延迟里的 killProcess 无条件执行，用户手快再点一次时，
         // 新起的服务会在这个延迟到点时被顺手杀掉 —— 表现又是一次「点了没反应」。
         // 因此 onStartCommand 一旦发现新的启动请求，就把这个待杀任务撤销。
-        pendingKill?.let { runCatching { killHandler.removeCallbacks(it) } }
+        cancelPendingKill()
         val r = Runnable {
             Log.i(TAG, "结束 :server 进程（下次启动需要全新进程才能再建 JVM）")
             android.os.Process.killProcess(android.os.Process.myPid())
@@ -311,11 +355,18 @@ class ServerService : Service() {
         killHandler.postDelayed(r, delayMs)
     }
 
-    private val killHandler = android.os.Handler(android.os.Looper.getMainLooper())
-    private var pendingKill: Runnable? = null
+    /** 撤销尚未执行的「结束进程」任务。 */
+    private fun cancelPendingKill() {
+        pendingKill?.let { runCatching { killHandler.removeCallbacks(it) } }
+        pendingKill = null
+    }
 
     private fun watchJvmExit(serverId: String) {
         killHandler.postDelayed({
+            // 已被新实例接管就闭嘴退出：`currentServerId` / `nativeIsRunning` 都是
+            // **进程级共享**的，新旧实例的 serverId 还可能一模一样，光比 id 分不出
+            // 这轮是谁的。旧实例继续盯下去只会在新服务刚起步时误判「JVM 已退出」。
+            if (activeInstance !== this) return@postDelayed
             if (currentServerId == serverId) {
                 if (nativeIsRunning() == 0) stopping("JVM 已退出")
                 else watchJvmExit(serverId)
@@ -324,16 +375,23 @@ class ServerService : Service() {
     }
 
     private fun stopping(reason: String) {
-        try {
-            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.cancel(NOTIF_ID)
-        } catch (_: Exception) {
+        // 已被新实例接管时不要动通知与共享状态（否则会把新服务刚建好的通知撤掉、
+        // 把它的 currentServerId 清成 null，JVM 退出就再也没人盯着了）
+        if (activeInstance === this) {
+            try {
+                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                nm.cancel(NOTIF_ID)
+            } catch (_: Exception) {
+            }
+            stopForeground(true)
+            startingOwner = null
+            currentServerId = null
+            stopSelf()
+        } else {
+            // ⚠️ stopSelf() 也不能调：ServiceRecord 是**按组件**记的，旧实例这一下
+            // 会把新实例刚抢到的服务一起停掉（连它建好的通知一起没）。
+            Log.i(TAG, "已被新实例接管，忽略停止请求：$reason")
         }
-        stopForeground(true)
-        stopSelf()
-        starting.set(false)
-        currentServerId = null
-        Log.i(TAG, "服务停止：$reason")
     }
 
     override fun onDestroy() {
@@ -345,15 +403,25 @@ class ServerService : Service() {
             runCatching { unregisterReceiver(it) }
             stopReceiver = null
         }
-        starting.set(false)
-        currentServerId = null
         // ⚠️ 服务销毁后**必须把进程也结束掉**，否则下一次启动会在
         // 同一个进程里第二次调 `JLI_Launch` —— 那是必然失败的，
         // 表现为「关服后再也起不来、连日志都不输出」（2026-10-19 修）。
         //
         // 这条兜底覆盖 `force_stop_server`（`stopService`）那条路：
         // 它不广播 ACTION_STOPPED，只走 onDestroy。
-        killProcessAfterStop(1200L)
+        //
+        // 但如果已经有新实例接管（停服后用户立刻又点了启动），这三件事都不能做：
+        // 清 startingOwner / 清 currentServerId 会让新服务启动到一半被当成「已停止」，
+        // 延迟杀进程更会直接把新起来的服务器带走。见 activeInstance 的说明。
+        if (activeInstance === this) {
+            activeInstance = null
+            startingOwner = null
+            currentServerId = null
+            killProcessAfterStop(1200L)
+        } else {
+            Log.i(TAG, "已有新实例接管，跳过进程收尾（不结束 :server 进程）")
+            cancelPendingKill()
+        }
         super.onDestroy()
     }
 }

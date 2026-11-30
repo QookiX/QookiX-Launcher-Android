@@ -271,11 +271,15 @@ async fn run(cmd: &str, p: &Value) -> String {
             let (Some(id), Some(rel)) = (sarg(p, &["id"]), sarg(p, &["rel"])) else {
                 return err("缺少 id / rel");
             };
-            let is_dir = p
+            // 缺字段不能默认 false（与上面 `create_instance_entry` 同一类坑）：
+            // 那是「点新建文件夹却静默建出一个文件」，且没有任何提示。
+            let Some(is_dir) = p
                 .get("isDir")
                 .or_else(|| p.get("is_dir"))
                 .and_then(|v| v.as_bool())
-                .unwrap_or(false);
+            else {
+                return err("缺少 isDir");
+            };
             match crate::server_files::create_hosted_server_entry(id, rel, is_dir) {
                 Ok(v) => ok(v),
                 Err(e) => err(e),

@@ -125,7 +125,14 @@ async fn try_download_chunked(
     // 与摘要通过后才原子 rename 顶替目标 —— 失败时旧的 JAR/旧版本原样保留。
     let temp = crate::download_publish::temp_path_for(dest);
     let file = fs::File::create(&temp).await?;
-    file.set_len(size).await?;
+    if let Err(e) = file.set_len(size).await {
+        // 预分配失败（磁盘满 / 文件系统不支持稀疏文件）：以前这里 `?` 直接返回，
+        // 留下一个 0 字节的 `.part-<uuid>` 临时文件；磁盘越紧，残留堆得越多。
+        drop(file);
+        crate::download_publish::cleanup_temp(&temp);
+        tracing::warn!("[download] 分片预分配失败，回退单流：{e}");
+        return Ok(false);
+    }
 
     let chunk_size = size.div_ceil(threads as u64);
     let mut handles = Vec::new();
@@ -219,17 +226,22 @@ pub async fn download_file_with_cancel(
     // （空 sha1 = 没有校验和，跳过「已存在且校验通过」的快速路径，
     //   让下面按大小/续传的常规流程处理）
     if let Some(expected) = expected_sha1.as_deref().filter(|s| !s.is_empty()) {
-        if let Ok(content) = fs::read(dest).await {
-            let mut hasher = Sha1::new();
-            hasher.update(&content);
-            let actual_sha1 = hasher.finalize();
-            if format!("{:x}", actual_sha1) == expected {
+        // 流式算哈希：原来 `fs::read` 把整个文件读进内存，几百 MB 的服务端 jar
+        // 在手机上就是一次 OOM 风险（这条路径每次「已存在」判定都会走）。
+        let path = Path::new(dest).to_path_buf();
+        let size = fs::metadata(&path).await.map(|m| m.len()).unwrap_or(0);
+        if size > 0 {
+            let hashed = tokio::task::spawn_blocking(move || {
+                crate::download_publish::sha1_of_file(&path)
+            })
+            .await;
+            if matches!(&hashed, Ok(Ok(actual)) if sha1_eq(actual, expected)) {
                 return Ok(DownloadProgress {
                     task_id: task_id.clone(),
                     progress: 100.0,
                     message: "Already downloaded".to_string(),
-                    total_bytes: content.len() as i64,
-                    downloaded_bytes: content.len() as i64,
+                    total_bytes: size as i64,
+                    downloaded_bytes: size as i64,
                 });
             }
         }
@@ -461,6 +473,13 @@ fn part_path(dest: &Path) -> std::path::PathBuf {
     std::path::PathBuf::from(s)
 }
 
+/// 摘要比对统一走这里：清单（Mojang / 加载器 profile / 第三方接口）给出的 SHA1
+/// 大小写并不保证收敛，裸 `==` 比对会把大写摘要判成「不符」—— 已经下好的文件
+/// 每次都被重下，刚下完的文件还会被当成哈希错误删掉重试。
+fn sha1_eq(actual: &str, expected: &str) -> bool {
+    actual.eq_ignore_ascii_case(expected)
+}
+
 /// 带**重试退避**的外层：同一个源最多试 3 次（间隔 200ms / 600ms）。
 ///
 /// 移动网络下「下到一半断流」比「连不上」常见得多，而以前这里失败就直接换下一个源 ——
@@ -541,33 +560,48 @@ async fn stream_to_file_once(
     // 断点续传：上次被中断留下的 `.part` 接着下。手机上「切后台被杀 / 弱网断流」很常见，
     // 从头再来意味着前面下的几百 MB 全白费 —— 这是弱网体感最差的一环。
     let part = part_path(dest);
-    let existing = fs::metadata(&part).await.map(|m| m.len()).unwrap_or(0);
+    let mut existing = fs::metadata(&part).await.map(|m| m.len()).unwrap_or(0);
 
-    let mut request = client.get(url);
-    if existing > 0 {
-        request = request.header(reqwest::header::RANGE, format!("bytes={existing}-"));
-    }
-    let mut response = request
-        .send()
-        .await
-        .map_err(|e| StreamFail::Retry(anyhow::anyhow!("Failed to download {url}: {e}")))?;
+    // 断点失效（416）时丢掉本地半截文件，**立刻重发一次不带 Range 的请求**。
+    // 以前这里直接报错返回，而 `stream_to_file` 看到 `.part` 已被删（landed == 0）
+    // 就认定「这个源根本不通」不再重试 —— 只有一个候选源（官方地址）时，一次 416
+    // 就让整次下载失败，明明从头下一次就能成功。
+    let (mut response, status) = loop {
+        let mut request = client.get(url);
+        if existing > 0 {
+            request = request.header(reqwest::header::RANGE, format!("bytes={existing}-"));
+        }
+        let resp = request
+            .send()
+            .await
+            .map_err(|e| StreamFail::Retry(anyhow::anyhow!("Failed to download {url}: {e}")))?;
+        let status = resp.status();
+        if status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE && existing > 0 {
+            // 本地 .part 比服务端文件还大（服务端换过包/截断过）→ 丢掉重来
+            let _ = fs::remove_file(&part).await;
+            existing = 0;
+            continue;
+        }
+        break (resp, status);
+    };
 
     // ⚠️ 2026-10-29（外部审计 B12 核实成立）：这里原来**完全不看状态码** ——
     // 服务器返回 404/403/500 时，错误页面（HTML）会被当成内容写进 .part，
     // 拿不到 sha1 的资源（多数 CurseForge 文件、第三方镜像）就此"下载成功"，
     // 装进实例的是一个几 KB 的 HTML。现在非 2xx 一律拒绝。
-    let status = response.status();
-    if status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE && existing > 0 {
-        // 本地 .part 比服务端文件还大（服务端换过包/截断过）→ 丢掉重来
-        let _ = fs::remove_file(&part).await;
-        return Err(StreamFail::Retry(anyhow::anyhow!(
-            "断点已失效（416），已重置后重试：{url}"
-        )));
-    }
     if !status.is_success() {
         return Err(StreamFail::Retry(anyhow::anyhow!(
             "下载失败：HTTP {}（{url}）",
             status.as_u16()
+        )));
+    }
+
+    // 状态码 200 也可能是网页（镜像登录页 / 限流页 / 假 CDN）。没有 sha1 的资源
+    // 以前会把这段 HTML 原样落盘并当成「下载成功」，与 `netdl` 共用同一套判定。
+    if crate::netdl::looks_like_html(&response) {
+        let _ = fs::remove_file(&part).await;
+        return Err(StreamFail::Retry(anyhow::anyhow!(
+            "返回的是网页而不是文件（镜像登录页？）：{url}"
         )));
     }
 
@@ -665,10 +699,19 @@ async fn stream_to_file_once(
         .map_err(|e| StreamFail::Retry(anyhow::anyhow!("Failed to flush file: {e}")))?;
     drop(file);
 
+    // 长度校验（单流路径以前**完全没有**）：服务端用 chunked 编码提前收尾时，
+    // `chunk()` 只返回 None 表示「结束」而不报错 —— 半截文件会被当成下完。
+    // 保留 `.part`，下一次重试从断点续传补齐。
+    if total_size > 0 && downloaded < total_size {
+        return Err(StreamFail::Retry(anyhow::anyhow!(
+            "下载不完整：已收 {downloaded}/{total_size} 字节（{url}）"
+        )));
+    }
+
     // 空串 sha1 = 没有校验和（加载器 profile 就是这种情况），跳过校验
     if let Some(expected) = expected_sha1.filter(|s| !s.is_empty()) {
         let actual = format!("{:x}", hasher.finalize());
-        if actual != expected {
+        if !sha1_eq(&actual, expected) {
             // 删的是 `.part`：目标文件此刻还不存在（下完才改名）
             let _ = fs::remove_file(&part).await;
             return Err(StreamFail::Retry(anyhow::anyhow!(
@@ -749,6 +792,27 @@ pub async fn get_progress(task_id: &str) -> Result<DownloadProgress> {
     tasks.get(task_id)
         .cloned()
         .ok_or_else(|| anyhow::anyhow!("Task not found: {}", task_id))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sha1_compare_ignores_case() {
+        let lower = "a9993e364706816aba3e25717850c26c9cd0d89d";
+        assert!(sha1_eq(lower, &lower.to_ascii_uppercase()));
+        assert!(sha1_eq(&lower.to_ascii_uppercase(), lower));
+        assert!(!sha1_eq(lower, "0000000000000000000000000000000000000000"));
+    }
+
+    #[test]
+    fn part_path_appends_instead_of_replacing_extension() {
+        assert_eq!(
+            part_path(Path::new("/tmp/a.b.c")),
+            std::path::PathBuf::from("/tmp/a.b.c.part")
+        );
+    }
 }
 
 #[path = "download_libraries.rs"]

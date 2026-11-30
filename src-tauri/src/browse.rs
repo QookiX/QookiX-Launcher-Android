@@ -2330,6 +2330,11 @@ pub async fn import_local_file(
     kind: &str,
     source_path: &str,
 ) -> Result<Value, String> {
+    // ⚠️ 这条路径会**写文件**到 `instance_dir/kind_folder/filename`。
+    // `instance_dir` 的约定是「ID 合法性由调用方负责」，同文件的 install_content /
+    // list_content / uninstall_content 都校验了，这里漏了 —— `../../..` 能
+    // 把复制目标落到实例根目录之外。
+    crate::fsutil::validate_id(instance_id, "实例")?;
     let source = std::path::Path::new(source_path);
     let filename = source
         .file_name()
@@ -2876,15 +2881,10 @@ pub fn save_text_file(path: &str, content: &str) -> Result<(), String> {
     if let Some(parent) = dest.parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("创建目录失败: {e}"))?;
     }
-    let tmp = dest.with_extension(format!("qk-tmp-{}", std::process::id()));
-    std::fs::write(&tmp, content).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        format!("写入文件失败: {e}")
-    })?;
-    std::fs::rename(&tmp, &dest).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        format!("写入文件失败: {e}")
-    })
+    // 原子写统一走 fsutil（tmp 名带 pid+自增序号，并发写互不干扰）；
+    // 这里原来自己拼了一个 `qk-tmp-<pid>` 固定名 —— 同进程两次并发写会撞名。
+    crate::fsutil::write_bytes_atomic(&dest, content.as_bytes())
+        .map_err(|e| format!("写入文件失败: {e}"))
 }
 
 // ==================== 服务器内容安装（2026-10-18 新增）====================

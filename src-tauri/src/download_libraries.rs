@@ -90,6 +90,19 @@ mod tests {
         std::fs::write(dir.path().join("bad.jar"), b"abc").unwrap();
         assert_eq!(ready_library_count(&libraries, dir.path()), (2, 3));
     }
+
+    #[test]
+    fn sha1_check_ignores_case() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("lib.jar");
+        std::fs::write(&path, b"abc").unwrap();
+        // SHA1("abc") 的大写形式也必须算命中，否则每次安装都会重下
+        assert!(file_sha1_matches(
+            &path,
+            "A9993E364706816ABA3E25717850C26C9CD0D89D"
+        ));
+        assert!(!file_sha1_matches(&path, "0000"));
+    }
 }
 
 fn emit_loader_libraries(ctx: &crate::progress::TaskCtx, done: usize, total: usize) {
@@ -113,5 +126,7 @@ fn file_sha1_matches(path: &Path, expected_sha1: &str) -> bool {
     };
     let mut hasher = Sha1::new();
     hasher.update(&content);
-    format!("{:x}", hasher.finalize()) == expected_sha1
+    // 大小写不敏感：加载器 profile 里偶尔出现大写摘要，裸 `==` 会把已下好的库
+    // 判成「损坏」，每次进游戏前都重下一遍。
+    format!("{:x}", hasher.finalize()).eq_ignore_ascii_case(expected_sha1)
 }

@@ -10,7 +10,9 @@
  * 会同步以下文件（**只有这几个是真的在用的**）：
  *  - package.json                       (前端/脚本版本)
  *  - src-tauri/Cargo.toml               (Rust 包版本)
+ *  - src-tauri/Cargo.lock               (锁文件里本包自己的 version；否则下次 cargo 跑完就多一处脏改动)
  *  - android/app/build.gradle.kts       (安卓 versionName / versionCode)
+ *  - package-lock.json                  (npm 锁文件)
  *
  * ## versionCode 编码（2026-10-25 改）
  *
@@ -108,7 +110,24 @@ if (channel && (pre < 1 || pre > CHANNEL_MAX[channel])) {
   process.exit(1);
 }
 
+// versionCode 是 AA BB CC DD 的十进制拼装，minor / patch 各只有两位。
+// 超过 99 会进位到高位（`0.100.0` 会算成 major=1），单调性断言也拦不住 ——
+// 结果是往 build.gradle.kts 里写一个「解码出来是别的版本」的 versionCode，
+// 一路到打 tag 时被 verify-release-apks.mjs 挡下，等于白推一次 tag。
+if (minor > 99 || patch > 99) {
+  console.error(
+    `minor / patch 必须在 0–99 之间（收到 ${minor}.${patchNo}）。\n` +
+      `  versionCode 编码是 AA BB CC DD，minor 与 patch 各占两位；超了会串到更高位，` +
+      `解出来的版本号与 versionName 对不上。`,
+  );
+  process.exit(1);
+}
+
 const versionCode = androidVersionCode(major, minor, patchNo, channel, pre);
+if (versionCode > 2_147_483_647) {
+  console.error(`versionCode=${versionCode} 超出 Android 允许的 int32 上限 2147483647`);
+  process.exit(1);
+}
 
 // ---- 单调性断言：读当前 versionCode ----
 const gradlePath = join(root, "android/app/build.gradle.kts");
@@ -182,7 +201,20 @@ patch(
   (c) => new RegExp(`^version\\s*=\\s*"${newVersion}"`, "m").test(c),
 );
 
-// 3. 安卓 versionName / versionCode（两者都在 defaultConfig 里，各出现一次）
+// 3. Cargo.lock：只改本包自己的那条（`name = "qookix-launcher"` 后面的 version）。
+//    不改的话 git 工作区会留一个「Cargo.toml 是新版、Cargo.lock 是旧版」的状态，
+//    下次任何 cargo 命令都会把它悄悄改回来，混进别的提交里。
+patch(
+  "src-tauri/Cargo.lock",
+  (c) =>
+    c.replace(
+      /(\r?\nname = "qookix-launcher"\r?\nversion = ")[^"]+(")/,
+      `$1${newVersion}$2`,
+    ),
+  (c) => new RegExp(`\\nname = "qookix-launcher"\\r?\\nversion = "${newVersion}"`).test(c),
+);
+
+// 4. 安卓 versionName / versionCode（两者都在 defaultConfig 里，各出现一次）
 patch(
   "android/app/build.gradle.kts",
   (c) => {
@@ -194,7 +226,7 @@ patch(
     new RegExp(`versionCode\\s*=\\s*${versionCode}\\b`).test(c),
 );
 
-// 4. package-lock.json（审计 B43：锁文件里的 version 一直停在旧版，
+// 5. package-lock.json（审计 B43：锁文件里的 version 一直停在旧版，
 //    npm ci 会提示清单与锁文件不一致）
 patch(
   "package-lock.json",

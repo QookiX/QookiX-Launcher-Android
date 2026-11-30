@@ -570,16 +570,24 @@ pub async fn install(data_dir: &str, id: &str) -> Result<(), String> {
         .get(&abi)
         .ok_or_else(|| format!("插件 {} 没有适配本机架构（{abi}）的包", spec.name))?;
 
+    // ⚠️ 2026-11-30：远程清单里的 id / version 和本地包的 `plugin.json` 一样，
+    // 会**直接参与目录拼接**（`root.join(id).join(version)`，重装时还对这个目录
+    // `remove_dir_all`）。本地包这条路早就用 `safe_segment` 挡过（审计 A01），
+    // 远程清单这条路一直漏着 —— 而清单地址是用户可改的（设置 → 插件源），
+    // 给出 `version = "../../../accounts"` 就能让安装流程删掉别的数据目录。
+    let id = safe_segment(&spec.id, "id")?;
+    let version = safe_segment(&spec.version, "version")?;
+
     let root = plugins_root(data_dir);
     let tmp_dir = root.join(".tmp");
     std::fs::create_dir_all(&tmp_dir).map_err(|e| format!("创建临时目录失败：{e}"))?;
-    let zip_path = tmp_dir.join(format!("{id}-{}.zip", spec.version));
+    let zip_path = tmp_dir.join(format!("{id}-{version}.zip"));
 
     // 1) 下载 + 校验：候选链（GitHub 镜像 → 官方）逐个试，
     //    清单登记了 sha1 就每下完一个源**立刻**校验，对不上自动换下一个源。
     let size = archive.size.unwrap_or(0);
-    emit(id, "download", 0, size, "开始下载");
-    let progress = |done: u64, total: u64| emit(id, "download", done, total.max(size), "下载中");
+    emit(&id, "download", 0, size, "开始下载");
+    let progress = |done: u64, total: u64| emit(&id, "download", done, total.max(size), "下载中");
     let candidates = crate::mirror::candidate_urls(&crate::mirror::current_base(), &archive.url);
     let expected = match archive.sha1.as_deref() {
         Some(s) => crate::netdl::Expected::Sha1(s),
@@ -589,7 +597,7 @@ pub async fn install(data_dir: &str, id: &str) -> Result<(), String> {
         .await
         .map_err(|e| format!("下载失败：{e}"))?;
     emit(
-        id,
+        &id,
         "verify",
         0,
         0,
@@ -598,9 +606,9 @@ pub async fn install(data_dir: &str, id: &str) -> Result<(), String> {
     );
 
     // 3) 解压到 <id>/<version>.tmp，成功后改名 —— 中途失败不会留下「半成品」版本目录
-    emit(id, "extract", 0, 0, "解压组件");
-    let final_dir = root.join(id).join(&spec.version);
-    let staging = root.join(id).join(format!("{}.tmp", spec.version));
+    emit(&id, "extract", 0, 0, "解压组件");
+    let final_dir = root.join(&id).join(&version);
+    let staging = root.join(&id).join(format!("{version}.tmp"));
     if staging.exists() {
         let _ = std::fs::remove_dir_all(&staging);
     }
@@ -627,19 +635,19 @@ pub async fn install(data_dir: &str, id: &str) -> Result<(), String> {
     // 4) 写状态（启用），清掉旧版本目录
     write_state(
         data_dir,
-        id,
+        &id,
         PluginState {
-            version: spec.version.clone(),
+            version: version.clone(),
             enabled: true,
             abi,
             installed_at: now_secs(),
             source: "remote".to_string(),
         },
     )?;
-    prune_old_versions(data_dir, id, &spec.version);
+    prune_old_versions(data_dir, &id, &version);
 
-    emit(id, "done", 0, 0, "安装完成");
-    crate::util::log_line(&format!("插件 {} 已安装（{}）", id, spec.version));
+    emit(&id, "done", 0, 0, "安装完成");
+    crate::util::log_line(&format!("插件 {id} 已安装（{version}）"));
     Ok(())
 }
 
@@ -702,11 +710,20 @@ pub async fn install_from_zip(data_dir: &str, zip: &str) -> Result<String, Strin
     Ok(descriptor.id)
 }
 
-pub fn uninstall(data_dir: &str, id: &str) -> Result<(), String> {
-    // 只删插件自身目录；`plugins/` 下的 config/manifest 是共用的，不能跟着删
-    if id.is_empty() || id.contains('/') || id.contains('\\') || id.starts_with('.') {
+/// 插件 id 只允许单层目录名（`<data>/plugins/<id>/`）。
+///
+/// 所有按 id 拼路径的入口（卸载 / 启停 / 安装）都要过这一道：`id = ".."` 会让
+/// `remove_dir_all` 打到整个 `plugins/`，`id = "../accounts"` 则会写到别的数据目录。
+fn validate_plugin_id(id: &str) -> Result<(), String> {
+    if id.is_empty() || id.contains("..") || id.contains('/') || id.contains('\\') || id.starts_with('.') {
         return Err("插件 id 不合法".to_string());
     }
+    Ok(())
+}
+
+pub fn uninstall(data_dir: &str, id: &str) -> Result<(), String> {
+    // 只删插件自身目录；`plugins/` 下的 config/manifest 是共用的，不能跟着删
+    validate_plugin_id(id)?;
     let dir = plugins_root(data_dir).join(id);
     if dir.exists() {
         std::fs::remove_dir_all(&dir).map_err(|e| format!("删除插件失败：{e}"))?;
@@ -716,6 +733,9 @@ pub fn uninstall(data_dir: &str, id: &str) -> Result<(), String> {
 }
 
 pub fn set_enabled(data_dir: &str, id: &str, enabled: bool) -> Result<(), String> {
+    // ⚠️ 2026-11-30：这里以前不校验 id，`state_path` 直接拼 ——
+    // 传 `"../settings"` 就能把状态写进 `<data>/settings.json` 覆盖用户设置。
+    validate_plugin_id(id)?;
     let path = state_path(data_dir, id);
     let mut state = read_json::<PluginState>(&path).ok_or_else(|| "插件未安装".to_string())?;
     state.enabled = enabled;
@@ -1024,7 +1044,7 @@ pub fn renderer_libs_dir(data_dir: &str, key: &str) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use super::{dismissed_active, safe_segment, PluginConfig};
+    use super::{dismissed_active, safe_segment, validate_plugin_id, PluginConfig};
 
     #[test]
     fn dismiss_expires_after_seven_days() {
@@ -1060,5 +1080,16 @@ mod tests {
         assert!(safe_segment("../../accounts", "version").is_err());
         assert!(safe_segment("a/b", "id").is_err());
         assert!(safe_segment("a b", "id").is_err());
+    }
+
+    /// 卸载 / 启停按 id 拼目录，`..` 系列必须挡住。
+    #[test]
+    fn validate_plugin_id_rejects_traversal() {
+        assert!(validate_plugin_id("qookix-components-lwjgl341").is_ok());
+        assert!(validate_plugin_id("demo_2").is_ok());
+
+        for bad in ["", ".", "..", "../accounts", "a/b", "a\\b", ".hidden"] {
+            assert!(validate_plugin_id(bad).is_err(), "{bad:?} 应当被拒绝");
+        }
     }
 }

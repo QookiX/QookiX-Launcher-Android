@@ -81,8 +81,6 @@ fn init_statics() {
 }
 
 pub async fn launch_game(instance_id: &str, account: Option<&Account>) -> Result<GameStatus> {
-    // 领一个启动代际（审计 B11）：后面的关键节点会回来看号还是不是自己的
-    let gen = crate::launch_gen::begin();
     // ⚠️ 排查「-6 双启动」：launch_game 每次进入都在日志留痕。
     // 正常情况一次点击只有一条；出现两条 = 上层有两个触发源。
     crate::util::log_line(&format!("[launcher] === launch_game 被调用 instance={instance_id} pid={}", std::process::id()));
@@ -100,6 +98,13 @@ pub async fn launch_game(instance_id: &str, account: Option<&Account>) -> Result
         status.exit_code = None;
         status.error = None;
     }
+    // 领一个启动代际（审计 B11）：后面的关键节点会回来看号还是不是自己的。
+    //
+    // ⚠️ 必须放在 `GAME_ALREADY_RUNNING` 判断**之后**：以前它在函数第一行，于是
+    // 「双击启动」时第二次调用先 `begin()` 再被拦住返回 GAME_ALREADY_RUNNING，
+    // 而它已经把**正在跑的那一次**的代际顶掉了 —— 真正的那次启动在中途
+    // `ensure()` 失败、报「启动已取消」，用户看到的是「点一下直接启动失败」。
+    let gen = crate::launch_gen::begin();
     // 前端靠 launch://state 显示「运行中」并提供「关闭所有实例」
     crate::progress::emit_launch_state(instance_id, "running", 0, None);
 
@@ -208,7 +213,7 @@ pub async fn launch_game(instance_id: &str, account: Option<&Account>) -> Result
         };
 
         crate::launch_gen::ensure(&gen)?;
-    if !JREValidator::validate(&runtime).await? {
+        if !JREValidator::validate(&runtime).await? {
             return Err(anyhow::anyhow!(
                 "JRE 校验失败（{}）：{} 下找不到 libjli.so/libjvm.so",
                 runtime.name,
@@ -285,10 +290,10 @@ pub async fn launch_game(instance_id: &str, account: Option<&Account>) -> Result
             tracing::info!("[launcher] 版本要求 LWJGL ≥3.4.1，启用 SDL3 组件集");
         }
         crate::launch_gen::ensure(&gen)?;
-    let vendor = load_vendor_jars(&data_dir, runtime.java_version, use_lwjgl341).await?;
+        let vendor = load_vendor_jars(&data_dir, runtime.java_version, use_lwjgl341).await?;
 
         crate::launch_gen::ensure(&gen)?;
-    let mut classpath = build_classpath(&version_info, &data_dir, &vendor).await?;
+        let mut classpath = build_classpath(&version_info, &data_dir, &vendor).await?;
 
         // ⚠️ 2026-10-19 加：把加载器 profile 的库并入 classpath。
         // 以前 classpath 只来自原版 version_info，装了 Fabric/Forge 也跑原版。
@@ -827,6 +832,12 @@ pub async fn launch_game(instance_id: &str, account: Option<&Account>) -> Result
             jvm_args.len() + game_args.len() + 3
         );
 
+        // ⚠️ 最后一个取消检查点。代际自检此前只做到 classpath 那一步（约 300 行处），
+        // 之后还有 authlib-injector 与正版令牌两次**网络**请求 —— 用户在这几十秒里点
+        // 「强制关闭」时，旧流水线会一路跑到 `JLI_Launch`，真的把 JVM 建起来：
+        // 界面上游戏已经关了，几秒后却又自己进游戏，`GAME_STATUS` 也早已被复位。
+        crate::launch_gen::ensure(&gen)?;
+
         crate::playtime::mark_session_start(&instance.id).await;
 
         let launch_outcome = JvmLauncher::launch(
@@ -856,6 +867,20 @@ pub async fn launch_game(instance_id: &str, account: Option<&Account>) -> Result
     let exit_code = match launch_result {
         Ok(code) => code,
         Err(e) => {
+            // 代际失效 = 这一轮被「更新的一次启动」或「强制关闭」掀掉的，不是真失败。
+            //
+            // ⚠️ 这里**什么都不改、什么都不发**：代际失效意味着控制权已经交出去了 ——
+            // 要么 `kill_game` 已经复位状态并推过「exited」，要么用户紧接着点了启动、
+            // **新的那一次**正持有 `GAME_STATUS` 与启动日志。旧流水线再写一遍，
+            // 会把新那次抹成「未运行」（首页角标消失、悬浮进度被改成「已取消」），
+            // 用户于是能再点一次启动，两条准备流水线并行 —— 正是 B11 要防的问题。
+            if !crate::launch_gen::is_current(&gen) {
+                crate::util::log_line(&format!(
+                    "[launcher] 启动已取消（instance={instance_id}）：{e}"
+                ));
+                return Err(e);
+            }
+            // 真失败：复位状态 + 落盘诊断。
             let mut status = crate::util::cell_lock(&GAME_STATUS).unwrap();
             status.is_running = false;
             status.error = Some(e.to_string());
@@ -1564,27 +1589,20 @@ fn raw_text(
 
 /// 解析实际使用的 `-Xmx` / `-Xms`（单位 MB）。
 ///
-/// 修的是两个真问题：
-/// 1. 以前只读 `instance.max_memory_mb.unwrap_or(2048)`，**设置界面里配的全局内存
-///    完全不生效** —— 每个实例都固定 2048M；
-/// 2. 没有任何范围校验：`0` / 负数会拼出 `-Xmx0M`，`min > max` 会让 JVM 直接拒绝启动。
+/// 三级取值（实例模式 → 全局模式 → 设备物理内存）由
+/// [`crate::launch_compat::pick_memory_limits`] 统一决定，这里只负责把设置读出来：
+/// 以前这里写死判断 `memory_mode == "manual"`，而设置页写的值是 **`custom`** ——
+/// 全局「自定义内存」从未生效过。
 fn resolve_memory_limits(
     instance: &MinecraftProfile,
     raw: &std::collections::HashMap<String, serde_json::Value>,
 ) -> (i32, i32) {
-    let memory_mode = raw
-        .get("memory_mode")
-        .or_else(|| raw.get("memoryMode"))
-        .and_then(|v| v.as_str())
-        .unwrap_or("auto");
-    let global_max = if memory_mode == "manual" {
-        raw_i64(raw, &["max_memory_mb", "maxMemoryMb"]).map(|v| v as i32)
-    } else {
-        None
-    };
-    crate::launch_compat::clamp_memory_limits(
+    let global_mode = raw_text(raw, &["memory_mode", "memoryMode"]).unwrap_or_default();
+    crate::launch_compat::pick_memory_limits(
+        instance.memory_mode.as_deref(),
         instance.max_memory_mb,
-        global_max,
+        &global_mode,
+        raw_i64(raw, &["max_memory_mb", "maxMemoryMb"]).map(|v| v as i32),
         raw_i64(raw, &["min_memory_mb", "minMemoryMb"]).map(|v| v as i32),
         crate::launch_compat::read_device_ram_mb(),
     )

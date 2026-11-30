@@ -188,8 +188,14 @@ fn scan_sync(root: &Path, inst_root: &Path) -> StorageStats {
     add_dir(&mut categories, &mut total, "logs", "日志", root.join("logs"));
 
     // 缓存：可安全清理的内容（Java 下载临时目录 + Java 检测缓存 + 本统计缓存）
+    //
+    // ⚠️ `runtimes/downloads` 已经被上面的「Java 运行时」分类整棵算过一遍，
+    // 这里只把它当「其中有多少是可清理的」展示，**不能再加进 total** ——
+    // 否则总计会把整个下载缓存重复计一次（用户看到的「总占用」虚高）。
+    // 只有数据根下那两个缓存**文件**没被任何分类覆盖，才计入总计。
     let mut cache_files = 0u64;
     let mut cache_size = 0u64;
+    let mut cache_outside_total = 0u64;
     if runtime_dl.exists() {
         cache_size += dir_size(&runtime_dl, &mut cache_files);
     }
@@ -198,6 +204,7 @@ fn scan_sync(root: &Path, inst_root: &Path) -> StorageStats {
             if let Ok(meta) = cf.metadata() {
                 cache_files += 1;
                 cache_size += meta.len();
+                cache_outside_total += meta.len();
             }
         }
     }
@@ -207,7 +214,7 @@ fn scan_sync(root: &Path, inst_root: &Path) -> StorageStats {
         size: cache_size,
         files: cache_files,
     });
-    total += cache_size;
+    total += cache_outside_total;
 
     // 其他：数据根下未被上面覆盖的条目
     let mut other_files = 0u64;
@@ -279,7 +286,8 @@ fn load_cache(root: &Path) -> Option<StorageStats> {
 
 fn save_cache(root: &Path, stats: &StorageStats) {
     if let Ok(json) = serde_json::to_string(stats) {
-        let _ = std::fs::write(cache_path(root), json);
+        // 全仓约定：写 JSON 一律走原子写，别用 `fs::write`（半截文件）。
+        let _ = crate::fsutil::write_text_atomic(&cache_path(root), &json);
     }
 }
 
@@ -330,4 +338,30 @@ pub async fn clear_cache() -> Result<CacheClearResult, String> {
     }
 
     Ok(CacheClearResult { freed })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 缓存分类（`runtimes/downloads`）是「Java 运行时」那一类的子集，
+    /// 不能重复计进 total，否则存储页的总占用虚高。
+    #[test]
+    fn total_does_not_double_count_download_cache() {
+        let root = std::env::temp_dir().join("qookix_storage_total_test");
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("runtimes/downloads")).unwrap();
+        std::fs::create_dir_all(root.join("runtimes/JRE-21/lib")).unwrap();
+        std::fs::write(root.join("runtimes/downloads/jre-21.part"), vec![0u8; 100]).unwrap();
+        std::fs::write(root.join("runtimes/JRE-21/lib/x.bin"), vec![0u8; 50]).unwrap();
+
+        let stats = scan_sync(&root, &root.join("game"));
+        let runtime = stats.categories.iter().find(|c| c.key == "runtime").unwrap();
+        let cache = stats.categories.iter().find(|c| c.key == "cache").unwrap();
+        assert_eq!(runtime.size, 150);
+        assert_eq!(cache.size, 100);
+        assert_eq!(stats.total, 150, "downloads 被算了两次");
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

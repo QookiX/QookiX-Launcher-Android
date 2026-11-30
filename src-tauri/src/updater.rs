@@ -255,9 +255,9 @@ pub async fn download_update(
     version: Option<String>,
 ) -> Result<String, String> {
 
-    let pending_all = PENDING
-        .lock()
-        .unwrap()
+    // 与 `check_for_update` 一样用 lock_recover：这个 Mutex 只在 check 里写过，
+    // 万一那次 panic 中毒，`unwrap()` 会让「点下载」永远崩在同一个地方。
+    let pending_all = crate::util::lock_recover(&PENDING)
         .clone()
         .ok_or_else(|| "请先检查更新".to_string())?;
 

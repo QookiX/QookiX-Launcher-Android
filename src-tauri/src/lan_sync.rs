@@ -85,6 +85,14 @@ pub(crate) fn client() -> reqwest::Client {
 }
 
 pub(crate) fn endpoint(host: &str, port: u16, path: &str) -> String {
+    // IPv6 裸地址必须套方括号：`http://fe80::1:8765/api/info` 是非法 URL，
+    // reqwest 直接报「builder error」，用户只看到「连接失败」。
+    // `validate_host` 只挡「恰好一个冒号」（host 里混进端口），IPv6 能过，所以在这里补。
+    let host = if host.contains(':') && !host.starts_with('[') {
+        format!("[{host}]")
+    } else {
+        host.to_string()
+    };
     format!("http://{host}:{port}{path}")
 }
 
@@ -287,12 +295,7 @@ async fn stream_download(
         // 「Pack error: 读文件失败: ...」，只显示 HTTP 500 的话，
         // 用户和我们都不知道到底是哪个文件出了事。
         let body = resp.text().await.unwrap_or_default();
-        let detail = body.trim();
-        let detail = if detail.len() > 300 {
-            format!("{}…", &detail[..300])
-        } else {
-            detail.to_string()
-        };
+        let detail = shorten_error_body(&body);
         return Err(if detail.is_empty() {
             format!("电脑返回错误：HTTP {status}（接口 {url}）")
         } else {
@@ -352,6 +355,21 @@ async fn stream_download(
     }
     file.flush().await.map_err(|e| format!("flush 失败：{e}"))?;
     Ok(())
+}
+
+/// 把服务端给的错误正文压成一行、限长，塞进给用户看的错误里。
+///
+/// ⚠️ 必须按 `char` 截，不能写 `&detail[..300]`：桌面端的中文报错是多字节 UTF-8
+/// （「打包失败：读文件失败：mods/xxx.jar」），300 这个**字节**下标很可能落在字符中间，
+/// 那时 `&str` 切片是 **panic** 而不是截断 —— 偏偏就发生在「电脑返回 500」这条
+/// 本来要把原因告诉用户的路径上，表现为「一点下载就闪退」。
+fn shorten_error_body(body: &str) -> String {
+    let detail = body.trim();
+    if detail.chars().count() > 300 {
+        format!("{}…", detail.chars().take(300).collect::<String>())
+    } else {
+        detail.to_string()
+    }
 }
 
 // ── 解压 ─────────────────────────────────────────────────────────────────
@@ -511,6 +529,28 @@ mod tests {
     use super::*;
     // 上传链路的打包函数已拆到 lan_sync_upload.rs
     use crate::lan_sync_upload::{build_instance_zip, read_upload_meta};
+
+    /// IPv6 裸地址要补方括号，否则拼出来的是非法 URL（连接一直失败）。
+    #[test]
+    fn endpoint_brackets_bare_ipv6_hosts() {
+        assert_eq!(endpoint("fe80::1", 8765, "/api/info"), "http://[fe80::1]:8765/api/info");
+        assert_eq!(endpoint("[::1]", 80, "/x"), "http://[::1]:80/x");
+        assert_eq!(endpoint("192.168.1.5", 8765, "/x"), "http://192.168.1.5:8765/x");
+        assert_eq!(endpoint("pc.local", 8765, "/x"), "http://pc.local:8765/x");
+    }
+
+    /// 回归：错误正文按字节截 300 会 panic（桌面端的中文报错是多字节）。
+    #[test]
+    fn error_body_truncation_is_char_safe() {
+        // 1 个 ASCII + 400 个汉字：第 300 个**字节**正好落在某个汉字中间
+        let text = format!("x{}", "错".repeat(400));
+        assert!(!text.is_char_boundary(300), "构造的样本必须真的踩到边界");
+        let out = shorten_error_body(&text);
+        assert_eq!(out.chars().count(), 301, "300 个字 + 省略号");
+        assert!(out.ends_with('…'));
+        // 短正文原样返回（只去首尾空白）
+        assert_eq!(shorten_error_body("  HTTP 500  "), "HTTP 500");
+    }
 
     /// 桌面端元数据里 `java_path` / `game_dir` 是 null 或缺失时，
     /// 不能直接 from_str::<MinecraftProfile>（真机踩过：invalid type: null）

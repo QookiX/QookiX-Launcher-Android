@@ -253,9 +253,21 @@ impl JvmLauncher {
         let mut candidates: Vec<std::path::PathBuf> = Vec::new();
         if let Some(home) = jre_home {
             let home = Path::new(home);
-            candidates.push(home.join("lib").join("server").join("libjvm.so"));
-            candidates.push(home.join("lib").join("libjli.so"));
-            candidates.push(home.join("lib").join("arm64").join("libjli.so"));
+            // 库布局解析复用 [`Self::find_libjli`]：JDK 8 是 `lib/<arch>/jli/libjli.so`。
+            // 这里以前只硬编码了 `lib/libjli.so` 与 `lib/arm64/libjli.so` 两条，
+            // 32 位 JRE 8（`lib/arm32/jli/…`）一个都命中不了 —— 只能靠裸文件名兜底，
+            // 而 dlopen 裸名不查 JRE 自己的 lib 目录，表现是「强制关闭没反应」。
+            for arch in ["", "aarch64", "arm64", "arm32", "arm", "amd64", "x86_64"] {
+                let server = if arch.is_empty() {
+                    home.join("lib").join("server")
+                } else {
+                    home.join("lib").join(arch).join("server")
+                };
+                candidates.push(server.join("libjvm.so"));
+            }
+            if let Ok(jli) = Self::find_libjli(home) {
+                candidates.push(jli);
+            }
         }
 
         let mut attempts: Vec<String> = candidates

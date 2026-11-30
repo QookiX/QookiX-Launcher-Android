@@ -139,9 +139,10 @@ pub async fn ms_start() -> Result<Value> {
 
 /// 第二步：轮询令牌端点直到用户授权。成功后保存并返回新账号。
 pub async fn ms_poll() -> Result<Account> {
-    let flow = MS_FLOW
-        .lock()
-        .unwrap()
+    // ⚠️ 用 `lock_recover` 而不是 `.lock().unwrap()`：本文件其余三处都用前者。
+    // 一旦某次轮询里发生 panic，锁会中毒，后续每次点「我已完成授权」都会在
+    // unwrap 处再 panic 一次 —— 用户看到的是「按钮永远没反应」。
+    let flow = crate::util::lock_recover(&MS_FLOW)
         .clone()
         .ok_or_else(|| anyhow::anyhow!("没有进行中的设备码登录"))?;
     if now_secs() > flow.expires_at {
@@ -190,7 +191,18 @@ pub async fn ms_poll() -> Result<Account> {
     Ok(account)
 }
 
+/// 账号 ID 会直接拼进 `accounts/<id>.json` 的文件名 —— 必须先校验。
+///
+/// 不校验的两个真实后果：
+///   - `remove_account("../../settings")` 的 `remove_file` 会落到账号目录之外；
+///   - 第三方皮肤站返回的 `profile.id` 若含 `../`，`add_account_to_disk`
+///     会把整份账号 JSON（含 refresh token）写到数据目录之外。
+fn validate_account_id(id: &str) -> Result<()> {
+    crate::fsutil::validate_id(id, "账号").map_err(|e| anyhow::anyhow!(e))
+}
+
 pub(crate) async fn add_account_to_disk(account: &Account) -> Result<()> {
+    validate_account_id(&account.uuid)?;
     let data_dir = get_data_dir().await?;
     let accounts_dir = Path::new(&data_dir).join("accounts");
     fs::create_dir_all(&accounts_dir).await.context("创建账号目录失败")?;
@@ -277,6 +289,8 @@ pub async fn add_account(username: &str, account_type: &str, refresh_token: Opti
 }
 
 pub async fn remove_account(account_id: &str) -> Result<()> {
+    // 破坏性操作：先把 ID 限制成单层文件名，别让 `..` / `/` 把删除带到账号目录之外。
+    validate_account_id(account_id)?;
     let _guard = crate::yggdrasil::ACCOUNT_WRITE.lock().await;
     let data_dir = get_data_dir().await?;
     let file_path = Path::new(&data_dir)
@@ -613,4 +627,23 @@ async fn perform_microsoft_login(refresh_token: &str, client_id: &str) -> Result
         expires_at: Some(Utc::now().timestamp() + 3600), // 1 hour
         skin_face_base64: None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 账号 ID 直接当文件名用：正常 UUID 必须放行，路径穿越必须拒绝。
+    #[test]
+    fn account_id_rejects_path_traversal() {
+        assert!(validate_account_id("069a79f4-44e9-4726-a5be-fca90e38aaf5").is_ok());
+        assert!(validate_account_id("abcdef0123456789").is_ok());
+
+        for bad in ["", ".", "..", "../../settings", "/etc/passwd", "a/b", "a\\b", "..\\x"] {
+            assert!(
+                validate_account_id(bad).is_err(),
+                "账号 ID {bad:?} 应当被拒绝"
+            );
+        }
+    }
 }

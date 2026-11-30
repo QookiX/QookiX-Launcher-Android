@@ -317,7 +317,8 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
         applyImmersiveMode()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        // 游戏目录（options.txt 读写用）。⚠️ 必须走 DataDirs（2026-10-17 目录改名）：\n        // 原来硬编码 instances/ —— 用户把游戏目录改到外部、或目录改名后会指向不存在的路径。
+        // 游戏目录（options.txt 读写用）。⚠️ 必须走 DataDirs（2026-10-17 目录改名）：
+        // 原来硬编码 instances/ —— 用户把游戏目录改到外部、或目录改名后会指向不存在的路径。
         val gameDir = DataDirs.instanceDir(filesDir, instanceId)
         Tools.DIR_GAME_NEW = gameDir.absolutePath
         MCOptionUtils.load(gameDir.absolutePath)
@@ -501,27 +502,15 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
         drawerLayout.closeDrawers()
 
         // ── Surface 就绪 → 启动 JVM ─────────────────────────────────────────
+        // ⚠️ 这个回调**不在主线程**：`MinecraftGLSurface.realStart()` 专门新起了一条
+        // "JVM Main thread" 去调 `isReady()`（MinecraftGLSurface.java:652-663）。
+        // 而回调里要改 StartupOverlay 的 visibility / setText —— 在非 UI 线程碰 View 会走
+        // `ViewRootImpl.checkThread()`：父容器当时恰好有待处理布局时被跳过、否则直接
+        // `CalledFromWrongThreadException`。异常还会打断整个回调，后面的
+        // `startGameOnce()` 根本执行不到（表现就是「点了启动没反应」）。
+        // 所以这里只登记「回到主线程再干活」，实际动作见 [onGameSurfaceReady]。
         minecraftGLView.setSurfaceReadyListener {
-            // 虚拟鼠标按偏好预开启（Pojav: 启动前 setup virtual mouse）
-            if (LauncherPreferences.PREF_VIRTUAL_MOUSE_START) {
-                touchpad?.post { touchpad?.switchState() }
-            }
-            // 只有「这次真的要起一个新的游戏进程」才显示启动浮层；
-            // 复用后台还在跑的 JVM 时（alreadyRunning）直接不显示。
-            val freshStart = try {
-                !TauriBridge.isGameRunning()
-            } catch (e: Throwable) {
-                android.util.Log.w(TAG, "查询游戏状态失败，按新启动处理", e)
-                true
-            }
-            startupOverlay?.let { overlay ->
-                if (freshStart) {
-                    overlay.start(File(filesDir, "logs/launch-$instanceId.log"))
-                } else {
-                    overlay.hideNow()
-                }
-            }
-            startGameOnce()
+            minecraftGLView.post { onGameSurfaceReady() }
         }
 
         // isAlreadyRunning：JVM 可能还在后台跑（用户之前退到启动器但没杀进程），
@@ -533,6 +522,33 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
                 android.util.Log.e("GameActivity", "touchpad 未绑定，无法启动渲染面")
                 finishAndRemoveTask()
             }
+    }
+
+    /**
+     * Surface 就绪之后的启动动作（**必须在主线程**，由 [onCreate] 里的
+     * `setSurfaceReadyListener` 转发过来 —— 原始回调跑在 "JVM Main thread" 上）。
+     */
+    private fun onGameSurfaceReady() {
+        // 虚拟鼠标按偏好预开启（Pojav: 启动前 setup virtual mouse）
+        if (LauncherPreferences.PREF_VIRTUAL_MOUSE_START) {
+            touchpad?.switchState()
+        }
+        // 只有「这次真的要起一个新的游戏进程」才显示启动浮层；
+        // 复用后台还在跑的 JVM 时（alreadyRunning）直接不显示。
+        val freshStart = try {
+            !TauriBridge.isGameRunning()
+        } catch (e: Throwable) {
+            android.util.Log.w(TAG, "查询游戏状态失败，按新启动处理", e)
+            true
+        }
+        startupOverlay?.let { overlay ->
+            if (freshStart) {
+                overlay.start(File(filesDir, "logs/launch-$instanceId.log"))
+            } else {
+                overlay.hideNow()
+            }
+        }
+        startGameOnce()
     }
 
     /** 视图绑定（Pojav `MainActivity.bindValues` 的等价物，id 完全沿用上游布局）。 */
@@ -1118,16 +1134,6 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
         )
 
     /**
-     * 进入沉浸式全屏，与 PojavLauncher 的 `Tools.setFullscreen` 一致。
-     *
-     * 为什么要注册 `OnSystemUiVisibilityChangeListener` 反复设置：用户从底部/顶部边缘
-     * 滑出系统栏后，系统会**清掉**这些 flag，不重新设置就永久退回「有导航条」状态。
-     * Pojav 正是靠这个监听器恢复的。
-     *
-     * 刘海/挖孔照抄 Pojav 的 `Tools.ignoreNotch`：`SHORT_EDGES` 让内容铺满挖孔区域，
-     * 否则横屏时那一条会被裁掉（表现为屏幕一侧的黑边）。
-     */
-    /**
      * 把历史遗留的 [LEGACY_PREF_NAME] 偏好合并进 [PREF_NAME]。
      *
      * 早期版本游戏侧读的是 `pojav_prefs`、启动器设置页写的是 `launcher_preferences`，
@@ -1158,6 +1164,16 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
         }
     }
 
+    /**
+     * 进入沉浸式全屏，与 PojavLauncher 的 `Tools.setFullscreen` 一致。
+     *
+     * 为什么要注册 `OnSystemUiVisibilityChangeListener` 反复设置：用户从底部/顶部边缘
+     * 滑出系统栏后，系统会**清掉**这些 flag，不重新设置就永久退回「有导航条」状态。
+     * Pojav 正是靠这个监听器恢复的（API 30+ 改由 `WindowInsetsControllerCompat` 负责）。
+     *
+     * 刘海/挖孔照抄 Pojav 的 `Tools.ignoreNotch`：`SHORT_EDGES` 让内容铺满挖孔区域，
+     * 否则横屏时那一条会被裁掉（表现为屏幕一侧的黑边）。
+     */
     private fun applyImmersiveMode() {
         // 刘海按用户的「忽略刘海」开关**双向分派**（问题清单 P0-13）：
         // 开 → SHORT_EDGES（内容铺满挖孔区）；关 → NEVER（不与挖孔区重叠）。

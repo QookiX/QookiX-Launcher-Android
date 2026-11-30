@@ -65,16 +65,45 @@ import java.util.concurrent.atomic.AtomicBoolean
 class TerracottaTunnelService : Service() {
 
     private val running = AtomicBoolean(false)
+    /**
+     * 监听套接字。
+     *
+     * 写它的是 `tc-http` 线程，读它的是主线程的 [onStartCommand]（判断「进程还在、
+     * 套接字是不是被关了」）。少了 `@Volatile`，主线程可能读到 null 的旧值，
+     * 于是又去起一个 HTTP 线程（端口文件被写两遍、两个 accept 循环抢连接）。
+     */
+    @Volatile
     private var serverSocket: ServerSocket? = null
+    /**
+     * Terracotta 是否初始化完成。
+     *
+     * `@Volatile` 不能省：写它的是 `tc-init` 线程，读它的是每个 HTTP 请求自己的
+     * 线程（见 [withState]）—— 没有 volatile 时读线程看不到这次写，
+     * 刚初始化完的请求仍会被判成「还在启动中」直接报错。
+     */
+    @Volatile
     private var ready = false
+    @Volatile
     private var lastError: String? = null
     /** 房间码是否已经写进通知（只写一次，避免每次轮询都更新通知） */
     @Volatile
     private var roomNotified = false
-    /** 房间码监听线程（见 [startRoomWatcher]） */
-    private var roomWatcher: Thread? = null
+    /**
+     * 房间码监听线程（见 [startRoomWatcher]）。
+     *
+     * 由 HTTP 请求线程创建、由主线程（[onDestroy]）与其它请求线程停掉，
+     * 同样需要 `@Volatile` 才能保证「看到的那一个就是要 interrupt 的那一个」。
+     */
     @Volatile
-    private var watchingRoom = false
+    private var roomWatcher: Thread? = null
+    /**
+     * 监听线程代号：每次启动 +1。
+     *
+     * 旧线程只认自己那一代 —— 以前用共享的 `watchingRoom` 布尔，`/waiting` 之后
+     * 紧接着又 `/host` 时，旧线程看到布尔又被置回 true 就继续跟着轮询，
+     * 于是两个线程同时读状态、同时改通知。
+     */
+    private val watcherGen = java.util.concurrent.atomic.AtomicInteger(0)
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -106,7 +135,13 @@ class TerracottaTunnelService : Service() {
 
     // ── 自建服对外开房：把本服端口广播成「局域网世界」 ─────────────────────────
 
-    /** 广播线程（每 1.5s 发一次组播包，让 Terracotta 的扫描器发现我们）。 */
+    /**
+     * 广播线程（每 1.5s 发一次组播包，让 Terracotta 的扫描器发现我们）。
+     *
+     * 会被不同的 HTTP 请求线程（`/advertise`、`/no-advertise`、`/waiting`）读写，
+     * 所以必须 `@Volatile`，否则「刚开就又关」时读到旧值会把已经停掉的线程留在字段里。
+     */
+    @Volatile
     private var advThread: Thread? = null
 
     /**
@@ -117,27 +152,40 @@ class TerracottaTunnelService : Service() {
      */
     private var mcLock: WifiManager.MulticastLock? = null
 
-    private fun acquireMcLock() {
-        if (mcLock?.isHeld == true) return
-        runCatching {
+    /** 获取组播锁，返回**这次拿到的那把锁**（失败为 null），供广播线程退出时精确归还。 */
+    private fun acquireMcLock(): WifiManager.MulticastLock? {
+        mcLock?.let { if (it.isHeld) return it }
+        val lock = runCatching {
             val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-            mcLock = wm.createMulticastLock("qookix-terracotta").apply {
+            wm.createMulticastLock("qookix-terracotta").apply {
                 setReferenceCounted(false)
                 acquire()
             }
-        }.onFailure { Log.w(TAG, "获取组播锁失败（联机可能发现不了本机服务器）", it) }
+        }.onFailure { Log.w(TAG, "获取组播锁失败（联机可能发现不了本机服务器）", it) }.getOrNull()
+        if (lock != null) mcLock = lock
+        return lock
     }
 
-    private fun releaseMcLock() {
-        runCatching { if (mcLock?.isHeld == true) mcLock?.release() }
-        mcLock = null
+    /**
+     * 归还组播锁。
+     *
+     * 参数是**要归还的那一把**：广播线程退出时传自己手里那把。传 `null` 表示归还
+     * 当前字段上的那把（停广播时用）。以前无参版本读的是共享字段 —— 快速
+     * 「/advertise → /no-advertise → /advertise」时，旧线程退出会把**新**线程刚
+     * acquire 的锁 release 掉并把字段清空，结果是广播照发、锁却没持有，
+     * 严格 ROM 上 Terracotta 又扫不到服务器了。
+     */
+    private fun releaseMcLock(lock: WifiManager.MulticastLock? = mcLock) {
+        if (lock == null) return
+        runCatching { if (lock.isHeld) lock.release() }
+        if (mcLock === lock) mcLock = null
     }
 
     /** 开始广播本机服务器端口。必须在 Terracotta 进入 `setScanning` 之后调用。 */
     private fun startAdvertise(port: Int, name: String) {
         stopAdvertise()
         if (port !in 1..65535) return
-        acquireMcLock()
+        val lock = acquireMcLock()
         // MOTD 填服务器名、AD 填我们真正的端口 —— 官方扫描器只认这两个字段
         val payload = "[MOTD]$name[/MOTD][AD]$port[/AD]"
         Log.i(TAG, "开始广播自建服: $payload")
@@ -154,8 +202,8 @@ class TerracottaTunnelService : Service() {
             } catch (t: Throwable) {
                 Log.w(TAG, "广播线程结束", t)
             }
-            // 自然退出（被 interrupt）时把锁还回去，否则会一直握着
-            releaseMcLock()
+            // 自然退出（被 interrupt）时把**自己那把**锁还回去，否则会一直握着
+            releaseMcLock(lock)
         }, "mc-advertise").also { it.isDaemon = true; it.start() }
     }
 
@@ -380,15 +428,16 @@ class TerracottaTunnelService : Service() {
      * 那条已由 [startForegroundCompat] 修掉。
      */
     private fun startRoomWatcher() {
-        if (roomWatcher != null) return
+        // 先取消上一轮：superseded 线程必须真正停下来，否则两个线程会同时轮询
+        stopRoomWatcher()
+        val gen = watcherGen.incrementAndGet()
         roomNotified = false
-        watchingRoom = true
         roomWatcher = Thread {
             val deadline = System.currentTimeMillis() + 30 * 60 * 1000L
-            while (watchingRoom && !roomNotified && System.currentTimeMillis() < deadline) {
+            while (gen == watcherGen.get() && !roomNotified && System.currentTimeMillis() < deadline) {
                 try {
                     val s = TerracottaAndroidAPI.getState()
-                    if (s.contains("host")) {
+                    if (gen == watcherGen.get() && s.contains("host")) {
                         extractRoomCode(s)?.let { code ->
                             roomNotified = true
                             updateNotificationWithRoom(code)
@@ -412,7 +461,8 @@ class TerracottaTunnelService : Service() {
     }
 
     private fun stopRoomWatcher() {
-        watchingRoom = false
+        watcherGen.incrementAndGet()
+        roomWatcher?.interrupt()
         roomWatcher = null
     }
 
@@ -433,11 +483,25 @@ class TerracottaTunnelService : Service() {
                 // 读干净请求头；必须限长（B01）：原来无边读，一个连接就能吃满内存
                 if (requestLine.length > MAX_REQUEST_LINE) return
                 var headerBytes = 0
+                var contentLength = 0
                 while (true) {
                     val line = input.readLine() ?: break
                     if (line.isEmpty()) break
                     headerBytes += line.length
                     if (headerBytes > MAX_HEADER_BYTES) return
+                    if (line.startsWith("Content-Length:", ignoreCase = true)) {
+                        contentLength = line.substringAfter(':').trim().toIntOrNull() ?: 0
+                    }
+                }
+                // 把请求体读掉再回包。HttpURLConnection（GameService 的 /autohost）和
+                // reqwest 发 POST 都带 Content-Length；不读掉就直接 close()，
+                // 内核看到接收缓冲还有未读数据会发 RST，客户端可能拿不到响应
+                // —— 表现是自动开房偶发失败、请求报「连接被重置」。
+                var skip = contentLength.coerceIn(0, MAX_BODY_BYTES)
+                while (skip > 0) {
+                    val n = input.skip(skip.toLong())
+                    if (n <= 0L) break
+                    skip -= n.toInt()
                 }
                 val parts = requestLine.split(" ")
                 if (parts.size < 2) return
@@ -580,9 +644,10 @@ class TerracottaTunnelService : Service() {
         private const val TAG = "TcTunnel"
         private const val CHANNEL_ID = "tunnel_channel"
         private const val NOTIFICATION_ID = 4202
-        // HTTP 请求行 / 请求头上限（正常请求只有几十字节，纯粹防滥用）
+        // HTTP 请求行 / 请求头 / 请求体读掉的上限（正常请求只有几十字节，纯粹防滥用）
         private const val MAX_REQUEST_LINE = 8 * 1024
         private const val MAX_HEADER_BYTES = 16 * 1024
+        private const val MAX_BODY_BYTES = 64 * 1024
 
         /** 动作常量（供主进程用 Intent 触发） */
         const val ACTION_STOP = "com.zhayi.qookix.tunnel.STOP"

@@ -12,7 +12,8 @@ import java.io.File
 import java.io.FileNotFoundException
 
 /**
- * 把**服务器文件目录**（`filesDir/servers/`）作为「文档提供者」暴露给系统。
+ * 把**服务器文件目录**（`filesDir/server/`，老用户数据在旧名 `servers/` 里）作为
+ * 「文档提供者」暴露给系统。
  *
  * ## 为什么必须自己写 DocumentsProvider
  *
@@ -47,7 +48,12 @@ class ServerDocsProvider : DocumentsProvider() {
     /** 根下各级文档的 docId 前缀（`srv:<相对 servers/ 的路径>`）。 */
     const val DOC_PREFIX = "srv:"
 
-    /** 暴露给系统的目录名（`filesDir/servers`）。 */
+    /**
+     * 暴露给系统的目录名（`filesDir/server`）。
+     *
+     * 只用于「根目录显示名」的兜底；实际路径由 [baseDir] 经
+     * [DataDirs.serversRoot] 解析（新旧目录都要兼容），不要拿它拼路径。
+     */
     const val DIR_NAME = DataDirs.SERVER  // ⚠️ 走常量（2026-10-17 目录改名）
 
     private val DOC_COLS = arrayOf(
@@ -87,7 +93,15 @@ class ServerDocsProvider : DocumentsProvider() {
 
   override fun onCreate(): Boolean = true
 
-  private fun baseDir(): File = File(context!!.filesDir, DIR_NAME)
+  /**
+   * 对外暴露的根目录。
+   *
+   * 必须走 [DataDirs.serversRoot]，不能写死新目录名：老用户的服务器还在改名前的
+   * `servers/` 里，而 `server/` 可能压根不存在 —— 写死新名字时，这类用户在系统
+   * 文件管理器里打开「QookiX 服务器」只会看到一个**空目录**（Rust 侧读的是
+   * serversRoot，界面里服务器明明在，SAF 里却什么都没有）。
+   */
+  private fun baseDir(): File = DataDirs.serversRoot(context!!.filesDir)
 
   /** docId → 相对 servers/ 的路径（根 = ""）。 */
   private fun relOf(docId: String): String {

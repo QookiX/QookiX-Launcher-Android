@@ -78,11 +78,24 @@ fn write_state(id: &str, st: &SleepState) {
     let Some(p) = state_path(id) else { return };
     match serde_json::to_string_pretty(st) {
         Ok(json) => {
-            if let Err(e) = std::fs::write(&p, json) {
-                tracing::warn!("[sleep] 写休眠状态失败（{}）：{e}", p.display());
+            // 必须原子写：这个文件与「唤醒监听是否占着游戏端口」是同一件事的两面。
+            // 写一半被系统掐掉（手机上正是内存最紧张、最容易被杀的时机）会留下半截
+            // JSON，`read_state` 读不出来就当「没休眠」—— 于是端口被监听占着、界面却
+            // 显示已停止，既停不掉也起不来（正是本模块最怕的那种静默失效）。
+            if let Err(e) = crate::fsutil::write_text_atomic(&p, &json) {
+                // 本项目的 tracing **没有接任何 subscriber**（见 server_list.rs 的说明），
+                // `tracing::warn!` 在真机上不会出现在任何地方。休眠状态落盘失败恰恰是
+                // 「界面与端口状态对不上」的起点，必须走 log_line 才查得到。
+                let msg = format!("[sleep] 写休眠状态失败（{}）：{e}", p.display());
+                tracing::warn!("{msg}");
+                crate::util::log_line(&msg);
             }
         }
-        Err(e) => tracing::warn!("[sleep] 序列化休眠状态失败：{e}"),
+        Err(e) => {
+            let msg = format!("[sleep] 序列化休眠状态失败：{e}");
+            tracing::warn!("{msg}");
+            crate::util::log_line(&msg);
+        }
     }
 }
 
@@ -253,8 +266,13 @@ async fn sleep_now(id: &str, cancel: &Cancel) {
         Err(e) => {
             // 停不掉就**不能**写「已休眠」：界面会显示「唤醒」，而服务器其实还在跑，
             // 点唤醒只会得到「已经在运行了」，用户彻底懵。
-            tracing::warn!("[sleep] {id} 自动休眠失败：{e}");
-            crate::progress::emit_server_stage(id, &format!("休眠失败：{e}"));
+            //
+            // 失败原因只写进 sleep.json 的 error（界面顶部横幅显示），**不要**再往
+            // stage 里塞一句「休眠失败…」：stage 只表示「正在做某事」，详情页见到非空
+            // stage 会直接把启停按钮的点击吞掉 —— 残留一句失败文案等于这台服再也停不掉。
+            let msg = format!("[sleep] {id} 自动休眠失败：{e}");
+            tracing::warn!("{msg}");
+            crate::util::log_line(&msg);
             write_state(
                 id,
                 &SleepState {
@@ -321,7 +339,10 @@ async fn listen(id: String, port: u16, cancel: Cancel) {
     }
     let Some(listener) = bound else {
         // 20 秒都占不到端口：如实记下来，别装作已休眠。
-        tracing::error!("[sleep] {id} 端口 {port} 一直被占用，无法监听唤醒");
+        // 这条是最需要现场证据的失败之一，必须落盘（tracing 在真机上没有输出）。
+        let msg = format!("[sleep] {id} 端口 {port} 一直被占用，无法监听唤醒");
+        tracing::error!("{msg}");
+        crate::util::log_line(&msg);
         write_state(
             &id,
             &SleepState {
@@ -379,26 +400,36 @@ async fn listen(id: String, port: u16, cancel: Cancel) {
 async fn wake(id: String) {
     clear_state(&id);
     crate::progress::emit_server_stage(&id, "有玩家连接，正在唤醒服务器…");
-    if let Err(e) = crate::servers::start_server_under_lock(id.clone()).await {
-        // 唤醒失败（核心被删、JRE 下载不到、内存不够……）时**把监听挂回去**：
-        // 否则这台服就永久「睡着」了 —— 界面显示休眠、朋友连进来却石沉大海。
-        // 同时把原因写进状态，界面直接显示出来。
-        tracing::warn!("[sleep] {id} 唤醒失败：{e}");
-        crate::progress::emit_server_stage(&id, &format!("唤醒失败：{e}"));
-        let Ok(server) = crate::servers::get_server(&id) else { return };
-        let port = server.port;
-        let sleeping = server.sleep_timeout_min > 0 && crate::servers::ensure_server_inactive(&id).is_ok();
-        write_state(
-            &id,
-            &SleepState {
-                sleeping,
-                since: now_secs(),
-                error: Some(format!("唤醒失败：{e}")),
-            },
-        );
-        if sleeping { arm_wake_listener(&id, port); }
-    } else {
-        tracing::info!("[sleep] {id} 已唤醒");
+    let started = crate::servers::start_server_under_lock(id.clone()).await;
+    // 结束（成功或失败）都要把 stage 清空。详情页见到非空的 stage 会直接吞掉启停按钮的
+    // 点击（那是「有操作正在进行」的标记），残留一句「正在唤醒…」就等于这台服的按钮
+    // 从此点了没反应。失败原因走 sleep.json 的 error，由界面顶部横幅显示。
+    crate::progress::emit_server_stage(&id, "");
+    match started {
+        Ok(_) => tracing::info!("[sleep] {id} 已唤醒"),
+        Err(e) => {
+            // 唤醒失败（核心被删、JRE 下载不到、内存不够……）时**把监听挂回去**：
+            // 否则这台服就永久「睡着」了 —— 界面显示休眠、朋友连进来却石沉大海。
+            // 同时把原因写进状态，界面直接显示出来。
+            tracing::warn!("[sleep] {id} 唤醒失败：{e}");
+            crate::util::log_line(&format!("[sleep] {id} 唤醒失败：{e}"));
+            if let Ok(server) = crate::servers::get_server(&id) {
+                let port = server.port;
+                let sleeping = server.sleep_timeout_min > 0
+                    && crate::servers::ensure_server_inactive(&id).is_ok();
+                write_state(
+                    &id,
+                    &SleepState {
+                        sleeping,
+                        since: now_secs(),
+                        error: Some(format!("唤醒失败：{e}")),
+                    },
+                );
+                if sleeping {
+                    arm_wake_listener(&id, port);
+                }
+            }
+        }
     }
     crate::app_state::mark_servers_dirty();
 }

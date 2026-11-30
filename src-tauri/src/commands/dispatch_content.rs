@@ -209,11 +209,16 @@ async fn run(cmd: &str, p: &Value) -> String {
             };
             let query = sarg(p, &["query"]).unwrap_or_default();
             let category = sarg(p, &["category"]).unwrap_or_default();
-            let page = num(&["page"]).unwrap_or(1) as i32;
+            // ⚠️ 不能直接 `as i32`：i64 越界会被**截断**成负数，而 `browse.rs` 用
+            // `page * page_size` 算 offset —— 负 page 直接请求负偏移（服务端 400），
+            // 极端值还会让这个乘法在 debug 构建里溢出 panic。
+            // 上界 10000 页 / 100 条足够翻到任何结果，也保证乘法不会溢出。
+            // 下界保留 0：Kotlin 侧首页传的是 `page = 0`（offset 也必须是 0）。
+            let page = num(&["page"]).unwrap_or(1).clamp(0, 10_000) as i32;
             let game_version = sarg(p, &["gameVersion", "game_version"]).unwrap_or_default();
             let loader = sarg(p, &["loader"]).unwrap_or_default();
             let sort = sarg(p, &["sort"]).unwrap_or_default();
-            let page_size = num(&["pageSize", "page_size"]).unwrap_or(20) as i32;
+            let page_size = num(&["pageSize", "page_size"]).unwrap_or(20).clamp(1, 100) as i32;
             match browse(
                 provider,
                 query,

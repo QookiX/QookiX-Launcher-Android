@@ -772,7 +772,14 @@ fun StoragePane(
         // 卸载 App 或"清除数据"会把实例、模组、**存档**一起删掉 ✗。
         // 那次一次 `adb uninstall` 就清空了 157 个模组和全部存档。
         // 所以在用默认目录时明确警示，并引导换到外部存储。
-        if (state.dataDir.isBlank()) {
+        //
+        // ⚠️ 2026-11-30：原来判的是 `state.dataDir.isBlank()` ——
+        // 而 Rust `get_settings` 的 `data_dir` 恒为**应用私有目录**（永不为空），
+        // 这段警示从来没显示过（真正该消失的提示反而成了死代码）。
+        // 改判「真正自定义的游戏根」：`get_game_dir_state` 回来了且 customRoot 为空
+        // 才是真的在用私有目录；状态没回来时先不闪。
+        val usingPrivateDir = gameDirRoot.isNotBlank() && customRoot.isBlank()
+        if (usingPrivateDir) {
             Text(
                 text = stringResource(R.string.settings_storage_default_dir_warning),
                 style = MaterialTheme.typography.bodySmall,

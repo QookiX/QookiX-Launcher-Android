@@ -260,6 +260,22 @@ internal fun FileBrowserRoute(
         }
     }
 
+    // 写操作失败必须显示原因：新建重名/重命名冲突/删除被拒时，原来只 reload()，
+    // 列表毫无变化，用户看到的就是「点了没反应」。
+    fun applyOp(result: Result<String>) {
+        result.fold(
+            onSuccess = { reload() },
+            onFailure = { e ->
+                state = state.copy(
+                    error = context.getString(
+                        R.string.instance_detail_file_op_failed,
+                        friendlyError(context, e),
+                    ),
+                )
+            },
+        )
+    }
+
     LaunchedEffect(bridgeReady, path) {
         if (bridgeReady) reload()
     }
@@ -282,13 +298,13 @@ internal fun FileBrowserRoute(
         },
         onCreate = { name, isDir ->
             val rel = if (path.isBlank()) name else "$path/$name"
-            ops.create(rel, isDir) { reload() }
+            ops.create(rel, isDir) { applyOp(it) }
         },
         onRename = { e, newName ->
-            ops.rename(e.rel, newName) { reload() }
+            ops.rename(e.rel, newName) { applyOp(it) }
         },
         onDelete = { e ->
-            ops.delete(e.rel) { reload() }
+            ops.delete(e.rel) { applyOp(it) }
         },
         onRefresh = { reload() },
         // ⚠️ 2026-10-17：以前没传 onBack —— 独立文件浏览页没有任何返回入口，

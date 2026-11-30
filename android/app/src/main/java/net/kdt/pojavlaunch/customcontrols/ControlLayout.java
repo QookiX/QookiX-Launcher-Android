@@ -633,9 +633,12 @@ public class ControlLayout extends FrameLayout implements GrabListener {
 
 		// When the input window cannot be hidden, it returns false
 		if(!imm.hideSoftInputFromWindow(getWindowToken(), 0)){
+			// disappearLayer() 在「面板根本没显示」时也会返回 true，而 mHandleView 要到
+			// editControlButton 的下一帧才创建（对话框是 post 出来的），这里必须判空，
+			// 否则面板刚被创建、手柄还没生成时点一下空白区就 NPE。
 			if(mControlDialog.disappearLayer()){
-				mActionRow.setFollowedButton(null);
-				mHandleView.hide();
+				if(mActionRow != null) mActionRow.setFollowedButton(null);
+				if(mHandleView != null) mHandleView.hide();
 			}
 		}
 		return true;

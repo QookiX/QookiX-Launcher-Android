@@ -412,10 +412,17 @@ fun SkinPage(
         }
 
         state.fetchMessage?.let { msg ->
+            // ⚠️ 失败/成功不能按**硬编码的中文前缀**判断：这些文案来自 string 资源，
+            // 而且「保存失败：…」也被判成成功（渲染成主色）。前缀从同一批资源取。
+            val failurePrefixes = listOf(
+                stringResource(R.string.skin_fetch_failed, ""),
+                stringResource(R.string.skin_save_failed, ""),
+                stringResource(R.string.skin_fetch_no_image),
+            )
             Text(
                 text = msg,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (msg.startsWith("获取失败")) MaterialTheme.colorScheme.error
+                color = if (failurePrefixes.any { msg.startsWith(it) }) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(horizontal = QkSpacing.lg, vertical = 4.dp),
             )

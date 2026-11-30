@@ -808,7 +808,11 @@ fun PageHost(
                     instanceId = id,
                     activity = activity,
                     qookixAccount = qookixAccount,
-                    onBack = { onNavigate(NavDestination.Instances) },
+                    onBack = {
+                        // 反向共享元素：详情 hero 飞回列表卡片图标。没有可用起点时静默跳过。
+                        SharedHero.startReturn()
+                        onNavigate(NavDestination.Instances)
+                    },
                     onOpenFiles = { SharedHero.finish(); fileBrowserTarget = FileTarget.Instance },
                     initialContentKind = instanceProjectReturn?.takeIf { it.first == id }?.second ?: "mod",
                     onOpenContentProject = { selection ->

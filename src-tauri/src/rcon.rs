@@ -48,7 +48,12 @@ pub fn load_or_create_creds(dir: &Path, game_port: u16) -> Result<RconCreds, Str
         port,
         password: random_password(),
     };
-    let _ = std::fs::write(&path, serde_json::to_string_pretty(&creds).map_err(|e| e.to_string())?);
+    // 原子写 + 写失败要报出去：撕裂/半截的 rcon.json 下次解析失败会重新生成密码，
+    // 而 `server.properties` 里还留着旧密码 —— RCON 从此连不上，优雅停服（`stop`）
+    // 也就没了，只能杀进程（世界可能不存盘）。所以这里不能静默吞错。
+    let body = serde_json::to_string_pretty(&creds).map_err(|e| e.to_string())?;
+    crate::fsutil::write_text_atomic(&path, &body)
+        .map_err(|e| format!("写入 rcon.json 失败：{e}"))?;
     Ok(creds)
 }
 
@@ -106,9 +111,25 @@ fn read_packet(s: &mut TcpStream) -> Result<(i32, i32, String), String> {
 }
 
 /// 鉴权 + 发送一条命令，返回服务端输出
+///
+/// 响应可能被拆成**多个包**：原版 `RconClient.sendCmdResponse` 把超过 4096 字节的
+/// 输出按 4096 切分逐包发送，**没有结束包**。只读一个包会把 `list` / `help` 这类
+/// 长输出截断在半个名字上（控制台看着像服务端只回了一半）。
+/// 所以读完第一个包后继续收，直到「短时间内读不到下一个包」为止。
 pub fn exec(port: u16, password: &str, command: &str) -> Result<String, String> {
     let mut s = send_command(port, password, command)?;
-    let (_id, _ty, out) = read_packet(&mut s)?;
+    let (_, _, mut out) = read_packet(&mut s)?;
+    if !out.is_empty() && s.set_read_timeout(Some(Duration::from_millis(200))).is_ok() {
+        loop {
+            match read_packet(&mut s) {
+                // 空包 = 服务端给的空响应（命令无输出），也是结束信号
+                Ok((_, _, chunk)) if chunk.is_empty() => break,
+                Ok((_, _, chunk)) => out.push_str(&chunk),
+                // 读超时 / 对端关闭：没有更多分包了，这就是完整响应
+                Err(_) => break,
+            }
+        }
+    }
     Ok(out)
 }
 
@@ -141,4 +162,51 @@ fn send_command(port: u16, password: &str, command: &str) -> Result<TcpStream, S
     // 2) 执行命令
     write_packet(&mut s, 2, TYPE_CMD, command).map_err(|e| format!("命令发送失败: {e}"))?;
     Ok(s)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+
+    /// 假 RCON 服务端：鉴权通过后按 `chunks` 逐包发送命令响应，
+    /// 且**不关连接**（真实服务端发完就挂着，客户端只能靠读超时判断结束）。
+    fn fake_server(chunks: Vec<&'static str>) -> (u16, std::thread::JoinHandle<()>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let handle = std::thread::spawn(move || {
+            let (mut s, _) = listener.accept().unwrap();
+            let _ = read_packet(&mut s); // 鉴权包
+            write_packet(&mut s, 1, TYPE_AUTH_RESPONSE, "").unwrap();
+            let _ = read_packet(&mut s); // 命令包
+            for chunk in chunks {
+                write_packet(&mut s, 2, TYPE_CMD, chunk).unwrap();
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        });
+        (port, handle)
+    }
+
+    /// 原版把 >4096 字节的响应拆包发送，只读一个包会把 `list` 的输出截断。
+    #[test]
+    fn exec_joins_multi_packet_response() {
+        let (port, h) = fake_server(vec![
+            "There are 20 of a max of 20 players online: ",
+            "Alice, Bob, Carol",
+        ]);
+        let out = exec(port, "pw", "list").unwrap();
+        assert_eq!(
+            out,
+            "There are 20 of a max of 20 players online: Alice, Bob, Carol"
+        );
+        h.join().unwrap();
+    }
+
+    /// 没有输出的命令：服务端回一个空包，不能因此多等一轮或报错。
+    #[test]
+    fn exec_returns_empty_for_no_output() {
+        let (port, h) = fake_server(vec![""]);
+        assert_eq!(exec(port, "pw", "stop").unwrap(), "");
+        h.join().unwrap();
+    }
 }

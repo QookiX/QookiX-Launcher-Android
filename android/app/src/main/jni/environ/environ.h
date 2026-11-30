@@ -70,6 +70,15 @@ struct pojav_environ_s {
      */
     jsize keyDownBufferLen;
     jbyte* mouseDownBuffer;
+    /**
+     * mouseDownBuffer 的字节数（与 keyDownBufferLen 同源、同一处 setup 填充）。
+     *
+     * `critical_send_mouse_button` 原来直接 `mouseDownBuffer[max(0, button)] = action`：
+     * 既没判空（GLFW 句柄还没取到时为 NULL，第一次点击就是 NULL 写 → SIGSEGV），
+     * 也没有上界（GLFW.java 里 `mouseDownBuffer = allocateDirect(8)`，button ≥ 8 即堆越界写）。
+     * 与 critical_send_key 的 B26 修复保持一致：写入前逐次校验 NULL 与真实容量。
+     */
+    jsize mouseDownBufferLen;
     JavaVM* runtimeJavaVMPtr;
     JNIEnv* glfwThreadVmEnv;
     JavaVM* dalvikJavaVMPtr;

@@ -13,6 +13,7 @@ import androidx.annotation.Nullable;
 import androidx.core.content.res.ResourcesCompat;
 
 import com.zhayi.qookix.R;
+import net.kdt.pojavlaunch.customcontrols.ControlLayout;
 import net.kdt.pojavlaunch.customcontrols.buttons.ControlInterface;
 
 public class ControlHandleView extends View {
@@ -68,20 +69,26 @@ public class ControlHandleView extends View {
     public boolean onTouchEvent(MotionEvent event) {
         switch (event.getActionMasked()){
             case MotionEvent.ACTION_DOWN:
-                mXOffset = event.getX();
-                mYOffset = event.getY();
+                // 用屏幕坐标：本 View 自己会跟着手指 setX/setY，
+                // 局部坐标 getX() 会随位移一起变，增量互相抵消（拖一下就不跟手了）。
+                mXOffset = event.getRawX();
+                mYOffset = event.getRawY();
                 break;
             case MotionEvent.ACTION_MOVE:
-                setX(getX() + event.getX() - mXOffset);
-                setY(getY() + event.getY() - mYOffset);
+                float rawX = event.getRawX();
+                float rawY = event.getRawY();
+                setX(getX() + rawX - mXOffset);
+                setY(getY() + rawY - mYOffset);
+                mXOffset = rawX;
+                mYOffset = rawY;
+                if (mView == null) break;
 
-                System.out.println(getX() - mView.getControlView().getX());
-                System.out.println(getY() - mView.getControlView().getY());
-
-
-                mView.getProperties().setWidth(getX() - mView.getControlView().getX());
-                mView.getProperties().setHeight(getY() - mView.getControlView().getY());
+                mView.getProperties().setWidth(Math.max(1f, getX() - mView.getControlView().getX()));
+                mView.getProperties().setHeight(Math.max(1f, getY() - mView.getControlView().getY()));
                 mView.regenerateDynamicCoordinates();
+                // 改尺寸也是修改，不标脏的话退出编辑器时不提示保存（同 ControlInterface 拖动分支）
+                ControlLayout parent = mView.getControlLayoutParent();
+                if (parent != null) parent.setModified(true);
                 break;
         }
 

@@ -3,7 +3,13 @@ package com.zhayi.qookix.compose
 import com.zhayi.qookix.compose.theme.QkSpacing
 import androidx.compose.ui.res.stringResource
 import com.zhayi.qookix.R
+import android.content.Context
 import android.graphics.Bitmap
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.ui.text.style.TextOverflow
 import org.json.JSONObject
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.withFrameNanos
@@ -438,6 +444,13 @@ internal fun HomeRoute(
 ) {
     // i18n（2026-10-17）：本函数内的错误消息需要 Context
     val context = androidx.compose.ui.platform.LocalContext.current
+    val homePrefs = remember(context) {
+        context.getSharedPreferences("qookix_home_prefs", Context.MODE_PRIVATE)
+    }
+    var selectedInstanceId by remember {
+        mutableStateOf(homePrefs.getString("selected_instance_id", null))
+    }
+    var switchDialogOpen by remember { mutableStateOf(false) }
     // 初始值直接取缓存：切回首页时新闻立刻在，不再「先空着再出现」。
     var news by remember { mutableStateOf(NewsCache.items) }
     val api = remember(bridge) { QookixApi(bridge) }
@@ -496,7 +509,7 @@ internal fun HomeRoute(
         }
     }
 
-    val current = instances.firstOrNull()
+    val current = instances.firstOrNull { it.id == selectedInstanceId } ?: instances.firstOrNull()
     fun launch(inst: InstanceUi?) {
         when {
             inst == null -> notice = context.getString(R.string.no_instances_hint)
@@ -546,7 +559,7 @@ internal fun HomeRoute(
         HomePage(
             state = HomeUiState(
                 current = current,
-                recent = instances.drop(1).take(8),
+                recent = instances.filter { it.id != current?.id }.take(8),
                 pinned = instances.filter { it.id in pinnedIds },
                 tasks = tasks,
                 news = news,
@@ -556,7 +569,10 @@ internal fun HomeRoute(
             ),
             onLaunch = { launch(current) },
             onCreateInstance = { onNavigate(NavDestination.Instances) },
-            onSwitchInstance = { onNavigate(NavDestination.Instances) },
+            onSwitchInstance = {
+                if (instances.isEmpty()) onNavigate(NavDestination.Instances)
+                else switchDialogOpen = true
+            },
             onOpenInstance = ::openInstance,
             onOpenNews = { onNavigate(NavDestination.News) },
             launchStage = launchStage,
@@ -571,6 +587,95 @@ internal fun HomeRoute(
             title = context.getString(R.string.hint_title),
             body = msg,
             onDismiss = { notice = null },
+        )
+    }
+
+    if (switchDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { switchDialogOpen = false },
+            title = { Text(stringResource(R.string.home_switch_instance)) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    instances.forEach { inst ->
+                        val selected = inst.id == current?.id
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    selectedInstanceId = inst.id
+                                    homePrefs.edit().putString("selected_instance_id", inst.id).apply()
+                                    switchDialogOpen = false
+                                },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            },
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = inst.name,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.onSecondaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (inst.subtitle.isNotBlank()) {
+                                        Text(
+                                            text = inst.subtitle,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                                if (selected) {
+                                    Spacer(Modifier.width(8.dp))
+                                    Icon(
+                                        imageVector = Icons.Filled.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { switchDialogOpen = false }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        switchDialogOpen = false
+                        onNavigate(NavDestination.Instances)
+                    },
+                ) {
+                    Text("管理实例")
+                }
+            },
         )
     }
 }

@@ -235,7 +235,8 @@ void setNativeWindowSwapInterval(struct ANativeWindow* nativeWindow, int swapInt
         return;
     }
     if(nativeWindowReal->common.version != sizeof(struct ANativeWindow_real)) {
-        LOGW("ANativeWindow version does not match. Expected %i, got %i",
+        // sizeof 是 size_t（arm64 上 8 字节），用 %i 读它是变参类型不匹配（-Wformat 已经报出）
+        LOGW("ANativeWindow version does not match. Expected %zu, got %i",
                             sizeof(struct ANativeWindow_real), nativeWindowReal->common.version);
         return;
     }

@@ -81,6 +81,21 @@ pub fn list_reports(id: &str) -> Result<Value, String> {
     Ok(json!({ "reports": out }))
 }
 
+/// 读文件**开头**最多 `max` 字节。
+///
+/// 崩溃报告的结论在最前面（`Description:` + 异常类型 + 首个栈帧），后面才是大段
+/// 区块/实体转储。原来这里用的是 `read_tail_text` —— 读的是**尾部**，一份几 MB 的
+/// 报告截断后用户只看得到几千行无用转储、看不到崩在哪，切片方向反了。
+fn read_head(path: &Path, max: u64) -> Result<String, String> {
+    use std::io::Read;
+    let file = std::fs::File::open(path).map_err(|e| format!("打开报告失败: {e}"))?;
+    let mut buf = Vec::new();
+    file.take(max)
+        .read_to_end(&mut buf)
+        .map_err(|e| format!("读取报告失败: {e}"))?;
+    Ok(String::from_utf8_lossy(&buf).into_owned())
+}
+
 /// 读一份报告全文（超过上限只返回前 512KB 并标记 `truncated`）。
 pub fn read_report(id: &str, file_name: &str) -> Result<Value, String> {
     let file_name = checked_name(file_name)?;
@@ -95,10 +110,41 @@ pub fn read_report(id: &str, file_name: &str) -> Result<Value, String> {
         return Err(format!("报告不存在：{file_name}"));
     }
     let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-    let mut text = crate::servers::read_tail_text(&path, MAX_READ_BYTES)?;
+    let mut text = read_head(&path, MAX_READ_BYTES)?;
     let truncated = size > MAX_READ_BYTES;
     if truncated {
-        text = format!("（报告共 {} 字节，以下为最后 {} 字节）\n{text}", size, MAX_READ_BYTES);
+        text = format!("（报告共 {} 字节，以下为前 {} 字节）\n{text}", size, MAX_READ_BYTES);
     }
     Ok(json!({ "fileName": file_name, "text": text, "truncated": truncated }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 截断必须保留**开头**：异常类型和首个栈帧都在前面。
+    /// 原来读的是尾部，大报告只剩区块/实体转储，用户看不到崩在哪。
+    #[test]
+    fn truncation_keeps_the_exception_at_the_top() {
+        let dir = std::env::temp_dir().join(format!("qookix-crash-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("crash-2026-11-30_12.00.00-server.txt");
+
+        let mut body = String::from(
+            "---- Minecraft Crash Report ----\nDescription: Watching Server\n\
+             java.lang.OutOfMemoryError: Java heap space\n",
+        );
+        while (body.len() as u64) < MAX_READ_BYTES * 2 {
+            body.push_str("at net.minecraft.server.MinecraftServer.tick(MinecraftServer.java:1)\n");
+        }
+        std::fs::write(&path, &body).unwrap();
+
+        let text = read_head(&path, MAX_READ_BYTES).unwrap();
+        assert!(text.starts_with("---- Minecraft Crash Report ----"), "头部被切掉了");
+        assert!(text.contains("java.lang.OutOfMemoryError"), "异常类型必须可见");
+        assert!((text.len() as u64) <= MAX_READ_BYTES, "读超了上限");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

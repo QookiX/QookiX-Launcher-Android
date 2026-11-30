@@ -137,7 +137,10 @@ fun ContentInstallHost(
                                 versions = list
                                 version = pickVersion(list)
                             }
-                            r2.onFailure { e -> error = context.getString(R.string.version_load_failed, e.message) }
+                            r2.onFailure { e ->
+                                // e.message 为 null 时 getString 会把字面量 "null" 拼进文案
+                                error = context.getString(R.string.version_load_failed, friendlyError(context, e))
+                            }
                             loadingVersions = false
                         }
                         return@fold
@@ -156,7 +159,8 @@ fun ContentInstallHost(
                 },
                 onFailure = { e ->
                     loadingVersions = false
-                    error = context.getString(R.string.version_load_failed, e.message)
+                    // 同上：e.message 可能是 null（会显示成「…：null」）
+                    error = context.getString(R.string.version_load_failed, friendlyError(context, e))
                 },
             )
         }

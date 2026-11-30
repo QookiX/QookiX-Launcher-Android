@@ -75,6 +75,53 @@ pub(crate) fn clamp_memory_limits(
     (max_mb, min_mb)
 }
 
+/// 全局内存模式是否「手动指定」。
+///
+/// ⚠️ 设置页写进去的值是 **`custom`**（`MemoryMode.Custom("custom")`），
+/// 以前只认 `manual` —— 那个字面量全仓库没有任何一处会写入，
+/// 于是「设置 → 游戏 → 自定义内存」永远不生效，启动时一律按设备默认值分配。
+/// `manual` 保留兼容手改 / 旧版本写入的文件。
+pub(crate) fn is_manual_memory_mode(mode: &str) -> bool {
+    matches!(
+        mode.trim().to_ascii_lowercase().as_str(),
+        "custom" | "manual"
+    )
+}
+
+/// 按「实例内存模式 → 全局内存模式 → 设备物理内存」三级解析 `-Xmx` / `-Xms`。
+///
+/// 实例级三态（与前端 `MemoryMode2` 一致）：
+/// - `global` / 空：跟随全局（全局是 `custom` 才用手动值，`auto` 用设备默认）
+/// - `auto`：按设备内存自动算，**不理**全局手动值
+/// - `custom`：用实例自己的 `max_memory_mb`，`-Xms` 退回默认
+///
+/// 以前只看 `instance.max_memory_mb`：实例设成「跟随全局」后仍用它创建时的旧值，
+/// 全局设置也进不来。
+pub(crate) fn pick_memory_limits(
+    instance_mode: Option<&str>,
+    instance_max: Option<i32>,
+    global_mode: &str,
+    global_max: Option<i32>,
+    global_min: Option<i32>,
+    device_total_mb: Option<i32>,
+) -> (i32, i32) {
+    let mode = instance_mode.unwrap_or("").trim().to_ascii_lowercase();
+    let (instance_max, follow_global) = match mode.as_str() {
+        "custom" => (instance_max, false),
+        "auto" => (None, false),
+        _ => (None, true),
+    };
+    let global_max = if follow_global && is_manual_memory_mode(global_mode) {
+        global_max
+    } else {
+        None
+    };
+    // 非「跟随全局」时不继承全局 `-Xms`：实例自定义 1024M 却套上全局的 2048M，
+    // 会被夹成 `-Xms1024M -Xmx1024M`，等于开局就把整个堆提交掉。
+    let global_min = if follow_global { global_min } else { None };
+    clamp_memory_limits(instance_max, global_max, global_min, device_total_mb)
+}
+
 /// 支持单/双引号与反斜杠转义的参数切分器，替代朴素 `split_whitespace()`。
 pub(crate) fn split_shell_args(input: &str) -> Vec<String> {
     let mut out = Vec::new();
@@ -788,6 +835,55 @@ mod tests {
         assert_eq!(clamp_memory_limits(None, None, None, Some(12000)), (4096, 512));
         assert_eq!(clamp_memory_limits(None, Some(2048), Some(3072), Some(8000)), (2048, 2048));
         assert_eq!(clamp_memory_limits(None, None, None, None), (2048, 512));
+    }
+
+    #[test]
+    fn manual_memory_mode_accepts_the_value_the_settings_page_writes() {
+        // 设置页写的是 custom（不是 manual）
+        assert!(is_manual_memory_mode("custom"));
+        assert!(is_manual_memory_mode(" CUSTOM "));
+        assert!(is_manual_memory_mode("manual"));
+        assert!(!is_manual_memory_mode("auto"));
+        assert!(!is_manual_memory_mode(""));
+    }
+
+    #[test]
+    fn global_custom_memory_takes_effect() {
+        // 全局「自定义」4096M 必须真的用上（以前只认 manual，永远走设备默认）。
+        // 8GB 设备的硬上限是 3584M，所以最终被夹到 3584 —— 关键是**不再是设备默认 3072**
+        assert_eq!(
+            pick_memory_limits(None, None, "custom", Some(4096), Some(1024), Some(8000)),
+            (3584, 1024)
+        );
+        assert_eq!(
+            pick_memory_limits(Some("global"), None, "custom", Some(4096), Some(1024), Some(8000)),
+            (3584, 1024)
+        );
+        // 全局 auto：`-Xmx` 走设备默认（全局手动上限不参与），
+        // 但「内存预分配」滑杆是独立设置，跟随全局时仍然生效
+        assert_eq!(
+            pick_memory_limits(Some("global"), Some(4096), "auto", Some(4096), Some(2048), Some(8000)),
+            (3072, 2048)
+        );
+    }
+
+    #[test]
+    fn instance_memory_modes_follow_their_own_semantics() {
+        // 实例 custom：用自己的值 + 默认 -Xms，不让全局手动值/最小值串进来
+        assert_eq!(
+            pick_memory_limits(Some("custom"), Some(1024), "custom", Some(4096), Some(2048), Some(8000)),
+            (1024, 512)
+        );
+        // 实例 auto：按设备内存算，不理实例旧值与全局手动值
+        assert_eq!(
+            pick_memory_limits(Some("auto"), Some(4096), "custom", Some(4096), Some(2048), Some(8000)),
+            (3072, 512)
+        );
+        // 实例跟随全局（global）：用全局的值
+        assert_eq!(
+            pick_memory_limits(Some("global"), Some(4096), "custom", Some(2048), None, Some(8000)),
+            (2048, 512)
+        );
     }
 
     #[test]

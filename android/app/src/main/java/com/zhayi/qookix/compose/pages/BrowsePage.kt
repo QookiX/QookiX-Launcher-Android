@@ -26,8 +26,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -61,25 +60,37 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.State
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.Constraints
+import kotlin.math.roundToInt
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import com.zhayi.qookix.compose.motion.SharedHero
+import com.zhayi.qookix.compose.motion.estimatedContentLanding
+import com.zhayi.qookix.compose.motion.unclippedBoundsInWindow
 import androidx.compose.ui.res.stringResource
-import com.zhayi.qookix.compose.motion.QkMotionPolicy
 import com.zhayi.qookix.compose.motion.QookiX
-import com.zhayi.qookix.compose.motion.qkExpandVertically
 import com.zhayi.qookix.compose.motion.qkFadeThrough
-import com.zhayi.qookix.compose.motion.qkShrinkVertically
 import com.zhayi.qookix.compose.ui.QkCompactSearchField
 import com.zhayi.qookix.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.zhayi.qookix.compose.ui.QkImageWithSkeleton
 import com.zhayi.qookix.compose.ui.QkStateCrossfade
@@ -196,14 +207,31 @@ fun BrowsePage(
                             if (total <= 0 || last < 0) false else last >= total - 3
                         }
                     }
-                    LaunchedEffect(gridState, hasMore, loadingMore) {
+                    // ⚠️ hasMore / loadingMore **不能**放进 LaunchedEffect 的 key：
+                    // 它们每翻完一页都会变 → effect 重启 → `snapshotFlow` 重新发出**当前值**
+                    //（此时用户仍在底部 = true，而 distinctUntilChanged 的记忆已丢）
+                    // → 立刻又调一次 onLoadMore → 一页接一页**自动翻完整个结果集**，
+                    // 用户根本没滚动（对 Modrinth 还容易撞限流）。
+                    // 用 rememberUpdatedState 只更新读取到的值，collector 存活期不变。
+                    val hasMoreNow = rememberUpdatedState(hasMore)
+                    val loadingMoreNow = rememberUpdatedState(loadingMore)
+                    LaunchedEffect(gridState) {
                         snapshotFlow { paging }
                             .distinctUntilChanged()
                             .filter { it }
                             .collect {
-                                if (hasMore && !loadingMore) onLoadMore()
+                                if (hasMoreNow.value && !loadingMoreNow.value) onLoadMore()
                             }
                     }
+
+                    // 整页只跑一个进度；卡片图标靠 graphicsLayer 读它缩放（绘制阶段），
+                    // 不再让每张卡各跑 3 个 animateDpAsState —— 那会让 Coil 按每一帧的
+                    // 新尺寸反复解码图标，同时几十张卡一起重组/测量，切紧凑模式必卡。
+                    val compactProgress = animateFloatAsState(
+                        targetValue = if (state.compact) 1f else 0f,
+                        animationSpec = QookiX.layoutSpec(),
+                        label = "browseCompact",
+                    )
 
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = if (state.compact) 320.dp else 220.dp),
@@ -217,11 +245,12 @@ fun BrowsePage(
                             ProjectItem(
                                 p = p,
                                 compact = state.compact,
+                                compactProgress = compactProgress,
                                 onClick = { onOpenProject(p) },
-                                onInstall = { onInstall(p) },
-                                modifier = Modifier.animateItem(
-                                    fadeInSpec = QookiX.fastEffectsSpec(),
-                                    placementSpec = QookiX.defaultSpatialSpec(),
+                                    onInstall = { onInstall(p) },
+                                    modifier = Modifier.animateItem(
+                                        fadeInSpec = QookiX.fastEffectsSpec(),
+                                        placementSpec = QookiX.defaultSpatialSpec(),
                                     fadeOutSpec = QookiX.fastEffectsSpec(),
                                 ),
                             )
@@ -269,38 +298,61 @@ internal fun ContentProjectIcon(iconUrl: String, modifier: Modifier) {
 /**
  * 一个内容项：卡片 ↔ 紧凑行。
  *
- * 共享同一个 Card 与图标节点，只对图标尺寸、内边距、圆角做 `animateDpAsState`，
- * 底部扩展区用 `AnimatedVisibility` 收起/展开；配合 LazyVerticalGrid 的 `animateItem()`
- * 处理列数与位置变化，避免 `SharedTransitionLayout` 在 Lazy 列表中引起的卡顿与回收崩溃。
+ * 共享同一个 Card 与图标节点；图标用固定 48dp 解码、只缩放 graphicsLayer，
+ * 内边距/圆角/描述区瞬时切换，位置变化交给 LazyVerticalGrid 的 `animateItem()`。
+ * 避免 `SharedTransitionLayout` 在 Lazy 列表中引起的卡顿与回收崩溃。
  */
 @Composable
 private fun ProjectItem(
     p: ProjectUi,
     compact: Boolean,
+    compactProgress: State<Float>,
     onClick: () -> Unit,
     onInstall: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val dpSpec = remember(QkMotionPolicy.animationsEnabled) { QookiX.layoutSpec<Dp>() }
-    val iconSize by animateDpAsState(
-        targetValue = if (compact) 40.dp else 48.dp,
-        animationSpec = dpSpec,
-        label = "browseIconSize",
-    )
-    val verticalPadding by animateDpAsState(
-        targetValue = if (compact) 8.dp else QkSpacing.sm,
-        animationSpec = dpSpec,
-        label = "browsePadV",
-    )
-    val cornerRadius by animateDpAsState(
-        targetValue = if (compact) 8.dp else 12.dp,
-        animationSpec = dpSpec,
-        label = "browseCorner",
-    )
+    // 这些值只随 compact 翻转一次，不做逐帧动画；真正的视觉过渡交给图标缩放
+    // 和 LazyVerticalGrid 的 animateItem，避免每张卡每帧都触发测量。
+    val cornerRadius = if (compact) 8.dp else 12.dp
 
+    val density = LocalDensity.current
+    var iconRect by remember { mutableStateOf<Rect?>(null) }
+    val iconBg = MaterialTheme.colorScheme.primaryContainer
+    val iconFg = MaterialTheme.colorScheme.onPrimaryContainer
+    // 固定 48dp 解码尺寸，紧凑模式只缩放图层：Coil 不会因为每帧尺寸变化反复解码。
+    val iconModifier = Modifier
+        .size(48.dp)
+        .graphicsLayer {
+            val s = 1f - 0.1666667f * compactProgress.value
+            scaleX = s
+            scaleY = s
+            // 内容详情返回时，先隐藏目标卡片自己的图标，等浮层落回来再显示。
+            alpha = if (SharedHero.returning &&
+                SharedHero.pending?.ownerId == p.contentKey
+            ) 0f else 1f
+        }
+        .onGloballyPositioned { iconRect = it.unclippedBoundsInWindow() }
     val pressSource = remember { MutableInteractionSource() }
     Card(
-        onClick = onClick,
+        onClick = {
+            // 内容卡片 → 详情顶栏图标：和实例卡片共用飞行浮层。
+            // 起点在点击同帧交给浮层，终点由顶栏图标布局后上报。
+            iconRect?.let { r ->
+                SharedHero.start(
+                    from = r,
+                    label = p.title.trim().take(1).uppercase().ifEmpty { "?" },
+                    background = iconBg,
+                    foreground = iconFg,
+                    estimate = estimatedContentLanding(density),
+                    iconUrl = p.iconUrl.takeIf { it.isNotBlank() },
+                    fromCornerDp = 8.dp,
+                    toCornerDp = 8.dp,
+                    // 返回飞行时靠它找到目标卡片，先隐藏自己的图标再落地。
+                    ownerId = p.contentKey,
+                )
+            }
+            onClick()
+        },
         interactionSource = pressSource,
         modifier = modifier
             .fillMaxWidth()
@@ -310,109 +362,180 @@ private fun ProjectItem(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = QkSpacing.sm, vertical = verticalPadding),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else QkSpacing.xs),
-            ) {
-                ContentProjectIcon(p.iconUrl, Modifier.size(iconSize))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = p.title,
-                        style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleSmall,
-                        fontWeight = if (compact) FontWeight.SemiBold else FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (compact) {
-                        Text(
-                            text = p.description,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "${p.author} · ",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            Text(
-                                text = fmtCount(p.downloads),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline,
-                                maxLines = 1,
-                            )
-                        }
-                    } else {
-                        Text(
-                            text = p.author,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.outline,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                if (compact) {
-                    IconButton(
-                        onClick = onInstall,
-                        modifier = Modifier.size(36.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Add,
-                            contentDescription = stringResource(R.string.browse_install),
-                            modifier = Modifier.size(20.dp),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
-            }
+        Layout(
+            content = {
+                // 0: 图标（固定 48dp 解码 + graphicsLayer 缩放 + SharedHero）
+                ContentProjectIcon(p.iconUrl, iconModifier)
+                // 1: 标题
+                Text(
+                    text = p.title,
+                    style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleSmall,
+                    fontWeight = if (compact) FontWeight.SemiBold else FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                // 2: 作者
+                Text(
+                    text = p.author,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                // 3: 紧凑态分隔点「·」
+                Text(
+                    text = "·",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline,
+                    maxLines = 1,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = compactProgress.value.coerceIn(0f, 1f)
+                    },
+                )
+                // 4: 下载量（随 compactProgress 在左下角与作者右侧之间平滑飞行）
+                Text(
+                    text = fmtCount(p.downloads),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline,
+                    maxLines = 1,
+                )
+                // 5: 描述（随 compactProgress 在图标下方与标题下方之间平滑飞行）
+                Text(
+                    text = p.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    minLines = if (compact) 1 else 2,
+                    maxLines = if (compact) 1 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                // 6: 安装/+ 变形按钮
+                MorphInstallButton(compactProgress = compactProgress, onClick = onInstall)
+            },
+        ) { measurables, constraints ->
+            val t = compactProgress.value.coerceIn(0f, 1f)
+            fun lerpInt(a: Int, b: Int, f: Float): Int = (a + (b - a) * f).roundToInt()
 
-            AnimatedVisibility(
-                visible = !compact,
-                enter = qkExpandVertically(),
-                exit = qkShrinkVertically(),
-            ) {
-                Column {
-                    Spacer(Modifier.height(QkSpacing.xs))
-                    Text(
-                        text = p.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        minLines = 2,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(QkSpacing.xs))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = fmtCount(p.downloads),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.outline,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Button(
-                            onClick = onInstall,
-                            modifier = Modifier.height(28.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp),
-                        ) {
-                            Text(stringResource(R.string.browse_install), style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                }
+            val totalW = constraints.maxWidth.coerceAtLeast(0)
+            val padH = lerpInt(QkSpacing.sm.roundToPx(), 8.dp.roundToPx(), t)
+            val padV = lerpInt(QkSpacing.sm.roundToPx(), 6.dp.roundToPx(), t)
+            val innerW = (totalW - padH * 2).coerceAtLeast(0)
+            val xsPx = QkSpacing.xs.roundToPx()
+            val gap1Px = 1.dp.roundToPx()
+            val iconGapExp = xsPx
+            val iconGapCmp = 8.dp.roundToPx()
+            val btnGap = 8.dp.roundToPx()
+            val dotGap = 4.dp.roundToPx()
+
+            val iconP = measurables[0].measure(Constraints())
+            val btnP = measurables[6].measure(Constraints())
+            val dotP = measurables[3].measure(Constraints())
+            val dlP = measurables[4].measure(Constraints(maxWidth = (innerW / 2).coerceAtLeast(0)))
+
+            val textXExp = padH + iconP.width + iconGapExp
+            val textWExp = (innerW - iconP.width - iconGapExp - btnP.width - btnGap).coerceAtLeast(0)
+            val textXCmp = padH + iconP.width + iconGapCmp
+            val textWCmp = (innerW - iconP.width - iconGapCmp - btnP.width - btnGap).coerceAtLeast(0)
+
+            val titleP = measurables[1].measure(Constraints(maxWidth = lerpInt(textWExp, textWCmp, t).coerceAtLeast(0)))
+            val authorMaxWCmp = (textWCmp - dlP.width - dotP.width - dotGap * 2).coerceAtLeast(0)
+            val authorP = measurables[2].measure(Constraints(maxWidth = lerpInt(textWExp, authorMaxWCmp, t).coerceAtLeast(0)))
+            val descP = measurables[5].measure(Constraints(maxWidth = lerpInt(innerW, textWCmp, t).coerceAtLeast(0)))
+
+            val btnX = padH + innerW - btnP.width
+
+            // 展开态坐标 (t = 0)
+            val iconYExp = padV
+            val btnYExp = padV + (iconP.height - btnP.height) / 2
+            val titleYExp = padV + ((iconP.height - titleP.height - authorP.height) / 2).coerceAtLeast(0)
+            val authorYExp = titleYExp + titleP.height
+            val descXExp = padH
+            val descYExp = padV + iconP.height + xsPx
+            val dlXExp = padH
+            val dlYExp = descYExp + descP.height + xsPx
+            val totalHExp = dlYExp + dlP.height + padV
+
+            // 紧凑态坐标 (t = 1)
+            val metaHCmp = maxOf(authorP.height, dlP.height, dotP.height)
+            val textBlockHCmp = titleP.height + gap1Px + descP.height + gap1Px + metaHCmp
+            val contentHCmp = maxOf(iconP.height, textBlockHCmp, btnP.height)
+            val iconYCmp = padV + (contentHCmp - iconP.height) / 2
+            val btnYCmp = padV + (contentHCmp - btnP.height) / 2
+            val textTopCmp = padV + (contentHCmp - textBlockHCmp) / 2
+            val titleYCmp = textTopCmp
+            val descXCmp = textXCmp
+            val descYCmp = titleYCmp + titleP.height + gap1Px
+            val authorYCmp = descYCmp + descP.height + gap1Px + (metaHCmp - authorP.height) / 2
+            val dotXCmp = textXCmp + authorP.width + dotGap
+            val dotYCmp = descYCmp + descP.height + gap1Px + (metaHCmp - dotP.height) / 2
+            val dlXCmp = dotXCmp + dotP.width + dotGap
+            val dlYCmp = descYCmp + descP.height + gap1Px + (metaHCmp - dlP.height) / 2
+            val totalHCmp = padV * 2 + contentHCmp
+
+            val layoutH = lerpInt(totalHExp, totalHCmp, t).coerceAtLeast(0)
+            layout(totalW, layoutH) {
+                iconP.placeRelative(padH, lerpInt(iconYExp, iconYCmp, t))
+                titleP.placeRelative(lerpInt(textXExp, textXCmp, t), lerpInt(titleYExp, titleYCmp, t))
+                authorP.placeRelative(lerpInt(textXExp, textXCmp, t), lerpInt(authorYExp, authorYCmp, t))
+                dotP.placeRelative(dotXCmp, lerpInt(authorYExp, dotYCmp, t))
+                dlP.placeRelative(lerpInt(dlXExp, dlXCmp, t), lerpInt(dlYExp, dlYCmp, t))
+                descP.placeRelative(lerpInt(descXExp, descXCmp, t), lerpInt(descYExp, descYCmp, t))
+                btnP.placeRelative(btnX, lerpInt(btnYExp, btnYCmp, t))
             }
         }
     }
 }
 
+
+/**
+ * 紧凑卡片右下的 `+` 与展开卡片的「安装」共用一个固定尺寸按钮：
+ * 背景、图标、文字全部按 `compactProgress` 在绘制阶段过渡，不额外组合第二套布局。
+ */
+@Composable
+private fun MorphInstallButton(compactProgress: State<Float>, onClick: () -> Unit) {
+    val bg = MaterialTheme.colorScheme.primary
+    val fg = MaterialTheme.colorScheme.onPrimary
+    val label = stringResource(R.string.browse_install)
+    Box(
+        modifier = Modifier
+            .size(width = 64.dp, height = 32.dp)
+            .drawBehind {
+                // compactProgress: 1 = 紧凑（显示 +，无底色），0 = 展开（显示安装，实心）
+                val p = compactProgress.value.coerceIn(0f, 1f)
+                drawRoundRect(
+                    color = lerp(bg, Color.Transparent, p),
+                    cornerRadius = CornerRadius(size.height / 2f),
+                )
+            }
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Add,
+            contentDescription = null,
+            tint = bg,
+            modifier = Modifier
+                .size(18.dp)
+                .graphicsLayer {
+                    val p = compactProgress.value.coerceIn(0f, 1f)
+                    alpha = p
+                    scaleX = 0.85f + 0.15f * p
+                    scaleY = 0.85f + 0.15f * p
+                },
+        )
+        Text(
+            text = label,
+            color = fg,
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.graphicsLayer {
+                val p = compactProgress.value.coerceIn(0f, 1f)
+                alpha = 1f - p
+                scaleX = 0.85f + 0.15f * (1f - p)
+                scaleY = 0.85f + 0.15f * (1f - p)
+            },
+        )
+    }
+}
 
 /** 下载量格式化：1234 → 1.2k，1234567 → 1.2M。 */
 internal fun fmtCount(n: Long): String = when {

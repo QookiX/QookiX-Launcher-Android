@@ -10,6 +10,17 @@ use uuid::Uuid;
 
 const GROUPS_FILE: &str = "instance_groups.json";
 
+/// ⚠️ `instance_groups.json` 所有「读改写」周期的全局串行锁。
+///
+/// 与 `settings::SETTINGS_WRITE_LOCK` / `instances::INSTANCE_WRITE_LOCK` 同理：
+/// 新建、重命名、删除、重排都是「load_all_strict → 改 → save_all」，
+/// 没有互斥时两个操作并发会各自读到同一份旧表、各自写回 ——
+/// 后写者把先写者刚建好的分组整个覆盖掉（分组「建了又没了」）。
+///
+/// 加锁顺序固定为 **分组锁 → 实例锁**（`delete_group` 才需要实例锁，
+/// 反向没有调用点），避免死锁。
+static GROUPS_WRITE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 fn now_secs() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -79,6 +90,7 @@ pub async fn create_group(name: String, color: Option<String>) -> Result<Instanc
     if name.is_empty() {
         return Err("分组名称不能为空".into());
     }
+    let _guard = GROUPS_WRITE_LOCK.lock().await;
     let mut map = load_all_strict().await?;
     let group = InstanceGroup {
         id: Uuid::new_v4().to_string(),
@@ -101,6 +113,7 @@ pub async fn rename_group(
     if name.is_empty() {
         return Err("分组名称不能为空".into());
     }
+    let _guard = GROUPS_WRITE_LOCK.lock().await;
     let mut map = load_all_strict().await?;
     let group = map.get_mut(&id).ok_or_else(|| "分组不存在".to_string())?;
     group.name = name;
@@ -112,6 +125,8 @@ pub async fn rename_group(
 
 /// 删除分组，同时清空所有实例上的 group 引用
 pub async fn delete_group(id: String) -> Result<(), String> {
+    // 分组锁先拿、实例锁后拿（顺序固定，见 GROUPS_WRITE_LOCK 的说明）。
+    let _guard = GROUPS_WRITE_LOCK.lock().await;
     let mut map = load_all_strict().await?;
     if map.remove(&id).is_none() {
         return Err("分组不存在".into());
@@ -147,6 +162,7 @@ pub async fn delete_group(id: String) -> Result<(), String> {
 
 /// 按给定顺序重排分组（返回新列表）
 pub async fn reorder_groups(ids: Vec<String>) -> Result<Vec<InstanceGroup>, String> {
+    let _guard = GROUPS_WRITE_LOCK.lock().await;
     let map = load_all_strict().await?;
     let mut out = Vec::with_capacity(ids.len());
     for id in ids {

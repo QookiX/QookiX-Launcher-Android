@@ -270,12 +270,7 @@ async fn do_ping(addr: &str) -> Result<ServerStatus, String> {
     let mut buf = vec![0u8; len as usize];
     read_exact_timeout(&mut reader, &mut buf, Duration::from_secs(6)).await?;
     let elapsed = t0.elapsed();
-    let mut pos = 1usize;
-    let json_len = read_varint_at(&buf, &mut pos)? as usize;
-    if pos + json_len > buf.len() {
-        return Err("状态响应格式错误".into());
-    }
-    let json = String::from_utf8_lossy(&buf[pos..pos + json_len]).to_string();
+    let json = status_json(&buf)?;
     let v: Value = serde_json::from_str(&json).map_err(|e| format!("JSON 解析失败: {e}"))?;
 
     // 4) Ping / Pong 用于测量更精确的延迟
@@ -348,7 +343,10 @@ where
     Ok(t0.elapsed().as_millis() as i64)
 }
 
-fn write_varint(buf: &mut Vec<u8>, mut value: i32) {
+fn write_varint(buf: &mut Vec<u8>, value: i32) {
+    // 必须用 u32 做逻辑右移：i32 的 `>>` 是算术右移，负数（-1）永远右移不到 0 → 死循环。
+    // MC 协议里负数 VarInt 本来就该编成 5 字节，按 u32 位模式编码正好一致。
+    let mut value = value as u32;
     loop {
         let mut temp = (value & 0b0111_1111) as u8;
         value >>= 7;
@@ -418,6 +416,31 @@ fn read_varint_at(buf: &[u8], pos: &mut usize) -> Result<i32, String> {
     Ok(result)
 }
 
+/// 从状态响应包体里取出 JSON：`VarInt(包 id=0)` + `VarInt(JSON 长度)` + JSON。
+///
+/// ⚠️ 这两步都不能想当然：
+/// 1. 包 id 要按 VarInt 读。原来直接 `pos = 1` 跳过 1 字节，遇到非规范编码
+///    （`0x80 0x00`，两个字节表示 0）就会从半个 VarInt 处开始读长度；
+/// 2. 长度是**有符号** VarInt，对手可以发 `0x80` 编码成负数（5 个字节全 1 → -1）。
+///    原来 `as usize` 会把它变成 `usize::MAX`，紧接着的 `pos + json_len` 在 debug 下
+///    溢出 panic、release 下回绕成 0 再 `&buf[pos..0]` 仍 panic —— 服务器列表里
+///    填一个恶意域名就能让启动器闪退。现在负数与越界都在这里挡掉。
+fn status_json(buf: &[u8]) -> Result<String, String> {
+    let mut pos = 0usize;
+    if read_varint_at(buf, &mut pos)? != 0 {
+        return Err("状态响应包 id 异常".into());
+    }
+    let json_len = read_varint_at(buf, &mut pos)?;
+    if json_len < 0 {
+        return Err("状态响应格式错误（长度为负）".into());
+    }
+    let json_len = json_len as usize;
+    if json_len > buf.len().saturating_sub(pos) {
+        return Err("状态响应格式错误".into());
+    }
+    Ok(String::from_utf8_lossy(&buf[pos..pos + json_len]).to_string())
+}
+
 /// 把 MC 的聊天组件压平为带 § 颜色码的纯文本
 fn flatten_chat(v: &Value) -> String {
     match v {
@@ -480,4 +503,66 @@ fn mc_color_code(name: &str) -> Option<char> {
         "reset" => 'r',
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn body(json: &str) -> Vec<u8> {
+        let mut buf = vec![0x00]; // 包 id = 0
+        write_varint(&mut buf, json.len() as i32);
+        buf.extend_from_slice(json.as_bytes());
+        buf
+    }
+
+    #[test]
+    fn parses_a_normal_status_body() {
+        let buf = body(r#"{"version":{"name":"1.21.1"}}"#);
+        assert_eq!(status_json(&buf).unwrap(), r#"{"version":{"name":"1.21.1"}}"#);
+    }
+
+    /// 对手可以把长度编码成负数（5 个字节全 1 = -1）。以前会走到 `&buf[1..0]` 而 panic。
+    #[test]
+    fn rejects_negative_json_length_instead_of_panicking() {
+        let buf = [0x00, 0xff, 0xff, 0xff, 0xff, 0x0f];
+        assert!(status_json(&buf).is_err());
+    }
+
+    /// 声明长度比实际包体长：必须报错，不能越界切片。
+    #[test]
+    fn rejects_json_length_beyond_body() {
+        let mut buf = vec![0x00];
+        write_varint(&mut buf, 9999);
+        buf.extend_from_slice(b"{}");
+        assert!(status_json(&buf).is_err());
+
+        // 连长度字段本身都被截断
+        assert!(status_json(&[0x00]).is_err());
+    }
+
+    /// 负数 VarInt 必须编成 5 字节并能解回原值（原来 i32 算术右移 -1 永远到不了 0，死循环）。
+    #[test]
+    fn negative_varint_encodes_five_bytes_and_round_trips() {
+        let mut buf = Vec::new();
+        write_varint(&mut buf, -1);
+        assert_eq!(buf, vec![0xff, 0xff, 0xff, 0xff, 0x0f]);
+        let mut pos = 0usize;
+        assert_eq!(read_varint_at(&buf, &mut pos).unwrap(), -1);
+        assert_eq!(pos, 5);
+    }
+
+    /// 包 id 必须按 VarInt 读：`0x80 0x00` 是两个字节的 0。
+    #[test]
+    fn reads_packet_id_as_varint() {
+        let mut buf = vec![0x80u8, 0x00];
+        write_varint(&mut buf, 4);
+        buf.extend_from_slice(b"null");
+        assert_eq!(status_json(&buf).unwrap(), "null");
+
+        let mut bad = vec![0x01u8];
+        write_varint(&mut bad, 2);
+        bad.extend_from_slice(b"{}");
+        assert!(status_json(&bad).is_err());
+    }
 }

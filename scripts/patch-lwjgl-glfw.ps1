@@ -16,7 +16,10 @@
   组件 jar 所在目录，默认取 assets-components 里那份。
 #>
 param(
-    [string]$JarDir = (Join-Path $PSScriptRoot "..\src-tauri\gen\android\app\src\main\assets-components\components\lwjgl3\3.4.1")
+    # 纯 JNI 改造后 `src-tauri\gen\android` 就不再生成（那是 Tauri 的产物目录），
+    # 组件 jar 真正的家在仓库根的 `android\app\src\main`。指旧路径的后果是脚本一启动
+    # 就「找不到目标 jar」——与 make-plugin-zip.ps1 里 B37 那条是同一类问题。
+    [string]$JarDir = (Join-Path $PSScriptRoot "..\android\app\src\main\assets-components\components\lwjgl3\3.4.1")
 )
 
 $ErrorActionPreference = "Stop"

@@ -56,8 +56,12 @@ class GameService : Service() {
                 if (!portFile.exists()) return@Thread
                 val port = portFile.readText().trim().toIntOrNull() ?: return@Thread
                 val player = currentPlayerName(this)
-                // 端口会变，所以每次重新读；/autohost 幂等
-                val conn = java.net.URL("http://127.0.0.1:$port/autohost?player=$player")
+                // 端口会变，所以每次重新读；/autohost 幂等。
+                // ⚠️ 玩家名必须编码：中文名 / 带空格或 '&' 的账号名直接拼进查询串会让
+                // URL 解析失败或把参数截断，自动开房静默失效。游戏内联机面板走的是
+                // `Uri.encode(...)`，同一条链路口径必须一致。
+                val encodedPlayer = java.net.URLEncoder.encode(player, "UTF-8")
+                val conn = java.net.URL("http://127.0.0.1:$port/autohost?player=$encodedPlayer")
                     .openConnection() as java.net.HttpURLConnection
                 conn.requestMethod = "POST"
                 conn.doOutput = true
@@ -155,9 +159,11 @@ class GameService : Service() {
         val pendingIntent = PendingIntent.getActivity(
             this,
             0,
-            // 指向当前 LAUNCHER（通知点一下回启动器）
+            // 指向当前 LAUNCHER（通知点一下回启动器）。
+            // 类名统一取 GameGuardService.LAUNCHER_CLASS（const，编译期内联），
+            // 免得以后换入口时三个服务各留一份硬编码。
             Intent().apply {
-                setClassName(packageName, "com.zhayi.qookix.compose.ComposeMainActivity")
+                setClassName(packageName, GameGuardService.LAUNCHER_CLASS)
             },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )

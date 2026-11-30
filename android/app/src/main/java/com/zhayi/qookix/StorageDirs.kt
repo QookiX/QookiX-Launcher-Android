@@ -80,11 +80,21 @@ object StorageDirs {
                 put("removable", false)
             }
         )
-        externalDirs(ctx).forEachIndexed { index, dir ->
+        externalDirs(ctx).forEach { dir ->
             arr.put(
                 JSONObject().apply {
                     put("kind", "external")
-                    put("label", if (index == 0) "内置存储（应用专属）" else "外置存储（应用专属）")
+                    // 标签按**卷**判断，不按 list 下标：externalDirs() 会过滤掉未挂载的卷，
+                    // 内置存储没挂载（或被过滤）时，下标 0 其实是 SD 卡，
+                    // 下标判断会把外置卷标成「内置存储（应用专属）」，用户按标签选目录就会选错。
+                    put(
+                        "label",
+                        if (Environment.isExternalStorageEmulated(dir)) {
+                            "内置存储（应用专属）"
+                        } else {
+                            "外置存储（应用专属）"
+                        },
+                    )
                     put("path", dir.absolutePath)
                     put("free", freeBytes(dir))
                     put("total", totalBytes(dir))

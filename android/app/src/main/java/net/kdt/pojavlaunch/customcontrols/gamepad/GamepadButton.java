@@ -19,11 +19,11 @@ public class GamepadButton extends GamepadEmulatedButton {
 
     @Override
     public void resetButtonState() {
-        if (!mIsDown && mIsToggled) {
-            Gamepad.sendInput(keycodes, false);
-            mIsToggled = false;
-        } else {
-            super.resetButtonState();
-        }
+        // 复位必须把切换状态一起清掉。原来「按住不放时复位」（mIsDown && mIsToggled）走的是
+        // super 分支：键补发了抬起，但 mIsToggled 还是 true，之后第一次按下反而发 key up，
+        // 潜行要按两下才生效（换映射表时正按着摇杆就会触发）。
+        if (mIsToggled && !mIsDown) Gamepad.sendInput(keycodes, false);
+        mIsToggled = false;
+        super.resetButtonState();
     }
 }

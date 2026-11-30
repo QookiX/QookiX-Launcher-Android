@@ -213,7 +213,13 @@ class GameGuardService : Service() {
         const val LAUNCHER_CLASS = "com.zhayi.qookix.compose.ComposeMainActivity"
         private const val TAG = "GameGuard"
         private const val CHANNEL_ID = "game_guard_channel"
-        private const val NOTIFICATION_ID = 4201
+        /**
+         * ⚠️ 通知 id 只在**包级**唯一（与进程无关）：不能和 ServerService 的
+         * `NOTIF_ID = 4201` 撞号，否则「游戏已退出」和「Minecraft 服务器」会互相覆盖
+         * —— 开服的同时玩游戏，退出游戏的提示会把服务器常驻通知顶掉，反过来停服时
+         * `nm.cancel(4201)` 又会撤掉游戏退出的返回提示。
+         */
+        private const val NOTIFICATION_ID = 4203
         const val EXTRA_MAIN_PID = "main_pid"
         const val MARKER_NAME = "game_running.marker"
 

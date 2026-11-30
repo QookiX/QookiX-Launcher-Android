@@ -16,8 +16,12 @@ public class EfficientAndroidLWJGLKeycode {
     //The value its LWJGL equivalent.
     private static final int KEYCODE_COUNT = 106;
     private static final int[] sAndroidKeycodes = new int[KEYCODE_COUNT];
-    /** GLFW 键码 → 下标（SDL 路径要把 GLFW 键码翻译成 Android 键码）。 */
-    private static final int[] sLwjglKeycodesReversed = new int[LwjglGlfwKeycode.GLFW_KEY_LAST];
+    /**
+     * GLFW 键码 → 下标（SDL 路径要把 GLFW 键码翻译成 Android 键码）。
+     * 长度必须是 GLFW_KEY_LAST + 1：GLFW_KEY_LAST(=GLFW_KEY_MENU=348) 本身也是合法键码，
+     * 表长只开 348 时按下它就会数组越界（导入的布局可以带 348，见 LayoutSanitizer.MAX_KEYCODE）。
+     */
+    private static final int[] sLwjglKeycodesReversed = new int[LwjglGlfwKeycode.GLFW_KEY_LAST + 1];
     private static final short[] sLwjglKeycodes = new short[KEYCODE_COUNT];
     private static String[] androidKeyNameArray; /* = new String[androidKeycodes.length]; */
     private static int mTmpCount = 0;
@@ -226,6 +230,11 @@ public class EfficientAndroidLWJGLKeycode {
      * （GLFW 路径直接用 GLFW 键码，两者不通用）。
      */
     public static int getAndroidKeycode(int lwjglGlfwKeycode){
+        // 启动器的特殊按键是负数（-1 键盘 / -3 鼠标左键 …，见 ControlData.SPECIALBTN_*），
+        // 布局 JSON 也可能带任意键码；这里直接下标访问会越界，统一回落到 UNKNOWN。
+        if (lwjglGlfwKeycode < 0 || lwjglGlfwKeycode >= sLwjglKeycodesReversed.length) {
+            return KeyEvent.KEYCODE_UNKNOWN;
+        }
         if (lwjglGlfwKeycode == LwjglGlfwKeycode.GLFW_KEY_2) return KeyEvent.KEYCODE_2;
         if (lwjglGlfwKeycode == LwjglGlfwKeycode.GLFW_KEY_3) return KeyEvent.KEYCODE_3;
         return sAndroidKeycodes[sLwjglKeycodesReversed[lwjglGlfwKeycode]];

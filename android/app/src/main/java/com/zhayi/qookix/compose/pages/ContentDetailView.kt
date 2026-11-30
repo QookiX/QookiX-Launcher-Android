@@ -35,6 +35,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import com.mikepenz.markdown.coil3.Coil3ImageTransformerImpl
 import com.mikepenz.markdown.m3.Markdown
 import com.zhayi.qookix.R
+import com.zhayi.qookix.compose.motion.SharedHero
+import com.zhayi.qookix.compose.motion.unclippedBoundsInWindow
 import com.zhayi.qookix.compose.theme.QkSpacing
 import com.zhayi.qookix.compose.ui.QkStateCrossfade
 
@@ -66,7 +70,18 @@ internal fun ContentDetailTopBar(
     onToggleFavorite: () -> Unit,
 ) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        ContentProjectIcon(icon, Modifier.size(32.dp))
+        ContentProjectIcon(
+            icon,
+            Modifier
+                .size(32.dp)
+                // 飞行期间先隐藏真实图标，避免浮层和它重叠；落地后 pending 清空再显示。
+                .graphicsLayer { alpha = if (SharedHero.pending == null) 1f else 0f }
+                .onGloballyPositioned {
+                    val rect = it.unclippedBoundsInWindow()
+                    SharedHero.reportDetailHero(rect, 8.dp)
+                    if (SharedHero.pending != null) SharedHero.updateLanding(rect, 8.dp)
+                },
+        )
         Spacer(Modifier.width(QkSpacing.xs))
         // 名字在上、作者 + 下载量在下（不跟名字横着挤一行）
         Column(modifier = Modifier.weight(1f)) {

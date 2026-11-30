@@ -86,12 +86,15 @@ fn count_missing_assets(data_dir: &std::path::Path, version_json: &std::path::Pa
         let Some(hash) = obj["hash"].as_str() else {
             continue;
         };
-        if hash.len() < 2 {
+        // ⚠️ 分片目录取 hash 的前两个字节。`&hash[..2]` 在非 ASCII 的 hash
+        // （损坏 / 被篡改的索引文件）上会切在 UTF-8 字符中间 → **直接 panic**，
+        // 整个「补全游戏文件」命令崩掉且只留下一条无头无尾的日志。
+        let Some(shard) = hash.get(..2) else {
             continue;
-        }
+        };
         total += 1;
         let size = obj["size"].as_u64().unwrap_or(0);
-        let path = objects_dir.join(&hash[..2]).join(hash);
+        let path = objects_dir.join(shard).join(hash);
         let ok = std::fs::metadata(&path)
             .map(|m| if size > 0 { m.len() == size } else { m.len() > 0 })
             .unwrap_or(false);
@@ -542,6 +545,22 @@ fn instances_versions(instances_root: &std::path::Path) -> Vec<(String, String)>
     out
 }
 
+/// 版本目录（`<data>/versions/<mc_version>`）；`mc_version` 不合法时返回 `None`。
+///
+/// `mc_version` 来自 `instance.json`（用户可手工编辑，整合包/导入也能写进去），
+/// 而 `cleanup_instance_shared` 会**递归删除**这个目录。`mc_version` 为
+/// `/sdcard/...`（`join` 遇到绝对路径会直接替换掉前半段）或 `".."` 时，
+/// 一次「清理共享文件」就会删到版本目录之外 —— 所有拼接点统一走这里。
+fn safe_version_dir(
+    data_root: &std::path::Path,
+    mc_version: &str,
+) -> Option<std::path::PathBuf> {
+    if crate::fsutil::validate_id(mc_version, "版本").is_err() {
+        return None;
+    }
+    Some(data_root.join("versions").join(mc_version))
+}
+
 /// 共享文件占用：版本目录与 Java 运行时可归属到具体实例；`libraries/` `assets/`
 /// 是跨版本共享池，只报总量（没法说"这 194MB 是某个实例的"）。
 pub async fn shared_game_usage(instance_id: String) -> Result<Value, String> {
@@ -558,7 +577,10 @@ pub async fn shared_game_usage(instance_id: String) -> Result<Value, String> {
     let required = crate::servers::required_java_for_mc(&mc_version);
     Ok(serde_json::json!({
         "mcVersion": mc_version,
-        "versionBytes": dir_bytes(&dir.join("versions").join(&mc_version)),
+        "versionBytes": safe_version_dir(&dir, &mc_version)
+            .as_deref()
+            .map(dir_bytes)
+            .unwrap_or(0),
         "javaVersion": required,
         "javaBytes": dir_bytes(&dir.join("runtimes").join(format!("JRE-{required}"))),
         "librariesBytes": dir_bytes(&dir.join("libraries")),
@@ -593,7 +615,10 @@ pub async fn plan_instance_cleanup(instance_id: String) -> Result<Value, String>
         })
         .count();
 
-    let version_bytes = dir_bytes(&dir.join("versions").join(&mc_version));
+    let version_bytes = safe_version_dir(&dir, &mc_version)
+        .as_deref()
+        .map(dir_bytes)
+        .unwrap_or(0);
     let java_bytes = dir_bytes(&dir.join("runtimes").join(format!("JRE-{required}")));
     let can_version = others_same_version == 0 && version_bytes > 0;
     let can_java = others_same_java == 0 && java_bytes > 0;
@@ -622,8 +647,8 @@ pub async fn cleanup_instance_shared(instance_id: String) -> Result<Value, Strin
 
     if plan["canCleanVersion"].as_bool().unwrap_or(false) {
         let mc = plan["mcVersion"].as_str().unwrap_or("");
-        if !mc.is_empty() {
-            let path = dir.join("versions").join(mc);
+        // 只删「确实是 versions/ 下一层子目录」的目标（见 safe_version_dir）。
+        if let Some(path) = safe_version_dir(&dir, mc) {
             let n = dir_bytes(&path);
             if std::fs::remove_dir_all(&path).is_ok() {
                 freed += n;
@@ -643,4 +668,49 @@ pub async fn cleanup_instance_shared(instance_id: String) -> Result<Value, Strin
         }
     }
     Ok(serde_json::json!({ "freedBytes": freed }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `versions/<mc_version>` 会被递归删除：非法版本号（绝对路径 / `..`）必须解析不出来。
+    #[test]
+    fn safe_version_dir_rejects_traversal() {
+        let root = std::path::Path::new("/data/files");
+        assert_eq!(
+            safe_version_dir(root, "1.21.1"),
+            Some(root.join("versions").join("1.21.1"))
+        );
+        for bad in ["", ".", "..", "/sdcard", "../../x", "a/b", "a\\b"] {
+            assert!(safe_version_dir(root, bad).is_none(), "{bad:?} 不应通过");
+        }
+    }
+
+    /// 损坏的 assets 索引里 hash 不是 ASCII 时，`&hash[..2]` 曾会切在 UTF-8 字符中间 panic。
+    #[test]
+    fn count_missing_assets_ignores_non_ascii_hash_without_panicking() {
+        let dir = std::env::temp_dir().join("qookix_missing_assets_test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("versions/1.21.1")).unwrap();
+        std::fs::create_dir_all(dir.join("assets/indexes")).unwrap();
+        std::fs::write(
+            dir.join("versions/1.21.1/1.21.1.json"),
+            r#"{"assetIndex":{"id":"5"}}"#,
+        )
+        .unwrap();
+        // "aé" 的第 2 个字节落在 'é' 中间；"ab" 是正常缺文件的对象。
+        std::fs::write(
+            dir.join("assets/indexes/5.json"),
+            r#"{"objects":{"bad":{"hash":"aé","size":1},"ok":{"hash":"ab","size":2}}}"#,
+        )
+        .unwrap();
+
+        let version_json = dir.join("versions/1.21.1/1.21.1.json");
+        let (missing, total) = count_missing_assets(&dir, &version_json).unwrap();
+        assert_eq!(total, 1, "非 ASCII 的 hash 应被跳过而不是 panic");
+        assert_eq!(missing, 1);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

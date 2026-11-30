@@ -64,7 +64,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import com.zhayi.qookix.compose.ui.QkAppear
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.graphics.graphicsLayer
 import com.zhayi.qookix.compose.motion.SharedHero
+import com.zhayi.qookix.compose.motion.unclippedBoundsInWindow
 import androidx.compose.ui.platform.LocalDensity
 import com.zhayi.qookix.compose.motion.estimatedLanding
 
@@ -119,8 +121,11 @@ fun InstancesPage(
     var showNewGroupDialog by remember { mutableStateOf(false) }
     var renameGroup by remember { mutableStateOf<Pair<String, String>?>(null) } // (id, oldName)
     var deleteGroupId by remember { mutableStateOf<String?>(null) }
-    // 真实分组（排除 all / __ungrouped__）的 key 列表，用于判断 SectionHeader 是否显示管理按钮
-    val realGroupKeys = state.sections.map { it.key }.filter { it != "all" && it != "__ungrouped__" }
+    // 真实分组（排除 all / __ungrouped__）在 sections 里的末位下标，用于判断能否继续下移。
+    // ⚠️ 不能用 state.sections.lastIndex：有未归组实例时末尾会多一节「未分组」，
+    // 最后一个真实分组就以为自己还能下移 —— 传下去的 toIdx = groups.size 超出
+    // PageHost.onMoveGroup 的 `currentOrder.indices` 判断，被静默丢弃，按钮变成死键。
+    val lastRealGroupIndex = state.sections.indexOfLast { it.key != "all" && it.key != "__ungrouped__" }
     Column(modifier = Modifier.fillMaxSize()) {
         if (state.sections.isEmpty()) {
             // 读不到 ≠ 没有：错误与重试的区分逻辑在 InstancesEmptyState 里
@@ -176,7 +181,7 @@ fun InstancesPage(
                         count = section.items.size,
                         canManage = isRealGroup,
                         canMoveUp = isRealGroup && sIdx > 0,
-                        canMoveDown = isRealGroup && sIdx < state.sections.lastIndex,
+                        canMoveDown = isRealGroup && sIdx < lastRealGroupIndex,
                         onRename = { renameGroup = section.key to section.name },
                         onDelete = { deleteGroupId = section.key },
                         onMoveUp = { onMoveGroup(sIdx, sIdx - 1) },
@@ -438,11 +443,14 @@ private fun InstanceCard(
                     iconRect?.let { r ->
                         SharedHero.start(
                             from = r,
-                            label = inst.name.take(1).uppercase(),
+                            label = iconGlyph(inst.name),
                             background = iconBg,
                             foreground = iconFg,
                             estimate = estimatedLanding(density, compactHeight),
                             iconPath = inst.iconPath?.takeIf { it.isNotBlank() && java.io.File(it).isFile },
+                            fromCornerDp = QkRadius.medium,
+                            toCornerDp = if (compactHeight) 6.dp else QkRadius.medium,
+                            ownerId = inst.id,
                         )
                         // ⚠️ 不要在这里启动飞行循环：卡片马上会被切页销毁，
                         // `rememberCoroutineScope` 一取消循环就死，图标会永远卡住。
@@ -463,10 +471,17 @@ private fun InstanceCard(
             Box(
                 modifier = Modifier
                     .size(44.dp)
+                    // 返回飞行时先隐藏目标卡片自己的图标，等浮层落地再显示；
+                    // 否则最后几帧会看到两个图标叠在一起。
+                    .graphicsLayer {
+                        alpha = if (SharedHero.returning &&
+                            SharedHero.pending?.ownerId == inst.id
+                        ) 0f else 1f
+                    }
                     .clip(RoundedCornerShape(QkRadius.medium))
                     // 记住图标在窗口里的位置（跨页面坐标系必须用 boundsInWindow，
                     // boundsInParent 是相对直接父容器，跨层就错位）
-                    .onGloballyPositioned { iconRect = it.boundsInWindow() },
+                    .onGloballyPositioned { iconRect = it.unclippedBoundsInWindow() },
                 contentAlignment = Alignment.Center,
             ) {
                 // 有自定义图标就画图片（用户在「换图标」里选的），否则回落到首字母色块。
@@ -499,7 +514,7 @@ private fun InstanceCard(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
-                                text = inst.name.take(1).uppercase(),
+                                text = iconGlyph(inst.name),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,

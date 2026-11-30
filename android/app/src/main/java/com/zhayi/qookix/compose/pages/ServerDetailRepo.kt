@@ -202,6 +202,16 @@ class ServerDetailRepo(private val api: QookixApi, private val context: android.
         api.deleteServerPlugin(id, fileName, onResult)
 
     /**
+     * 启用 / 禁用插件（`xxx.jar` ↔ `xxx.jar.disabled`）。返回改名后的文件名。
+     *
+     * ⚠️ 失败原因一定要展示：`hangar::toggle_plugin` 在「目标文件已存在」时直接报错
+     * （用户升级插件时常会同时留下 `X.jar` 和 `X.jar.disabled`），
+     * 静默忽略的话按钮看起来就是「点了没反应」。
+     */
+    fun togglePlugin(id: String, fileName: String, onResult: (Result<String>) -> Unit = {}) =
+        api.toggleServerPlugin(id, fileName, onResult)
+
+    /**
      * 解析插件列表。
      *
      * `size` 在 Rust 侧是 `u64`，`JSONObject.optLong` 直接取即可；
@@ -215,7 +225,16 @@ class ServerDetailRepo(private val api: QookixApi, private val context: android.
             val name = o.optString("fileName").takeIf { it.isNotBlank() } ?: continue
             val size = if (o.opt("size") is Number) o.optLong("size")
                        else o.optString("size").toLongOrNull() ?: 0L
-            out.add(InstalledPlugin(fileName = name, sizeBytes = size))
+            // ⚠️ `enabled` 必须读后端字段（`hangar.rs::list_plugins` 每条都带）。
+            // 以前这里忽略它、让 data class 默认 true，于是 `.jar.disabled` 的插件
+            // 在「插件」页显示成「禁用」按钮 —— 点下去反而把它**启用**了，
+            // 用户以为在关插件，实际打开了。后端缺字段时退回按文件名判断。
+            val enabled = if (o.has("enabled")) {
+                o.optBoolean("enabled", true)
+            } else {
+                !name.endsWith(".disabled")
+            }
+            out.add(InstalledPlugin(fileName = name, sizeBytes = size, enabled = enabled))
         }
         return out.sortedBy { it.fileName.lowercase() }
     }

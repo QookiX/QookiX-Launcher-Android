@@ -80,6 +80,11 @@ static void init_glfw_bridge_env(JNIEnv *vmEnv) {
     jfieldID field_mouseDownBuffer = (*vmEnv)->GetStaticFieldID(vmEnv, pojav_environ->vmGlfwClass, "mouseDownBuffer", "Ljava/nio/ByteBuffer;");
     jobject mouseDownBufferJ = (*vmEnv)->GetStaticObjectField(vmEnv, pojav_environ->vmGlfwClass, field_mouseDownBuffer);
     pojav_environ->mouseDownBuffer = (*vmEnv)->GetDirectBufferAddress(vmEnv, mouseDownBufferJ);
+    // 与 keyDownBufferLen 同理：记住真实容量（GLFW.java 里是 allocateDirect(8)），
+    // 供 critical_send_mouse_button 写入前校验，避免 button 越界造成堆越界写。
+    pojav_environ->mouseDownBufferLen = mouseDownBufferJ == NULL
+        ? 0
+        : (*vmEnv)->GetDirectBufferCapacity(vmEnv, mouseDownBufferJ);
     LOGI("GLFW native bridge 就绪（vmGlfwClass=%p）", pojav_environ->vmGlfwClass);
 }
 
@@ -423,10 +428,22 @@ JNIEXPORT jstring JNICALL Java_org_lwjgl_glfw_CallbackBridge_nativeClipboard(JNI
     LOGD("Debug: Clipboard access is going on\n", pojav_environ->isUseStackQueueCall);
 #endif
 
-    JNIEnv *dalvikEnv;
-    (*pojav_environ->dalvikJavaVMPtr)->AttachCurrentThread(pojav_environ->dalvikJavaVMPtr, &dalvikEnv, NULL);
-    assert(dalvikEnv != NULL);
-    assert(pojav_environ->bridgeClazz != NULL);
+    /* 这里原来只写 `AttachCurrentThread(...); assert(dalvikEnv != NULL);`：
+     *   - 返回值没人看，dalvikEnv 是**未初始化**的栈变量，attach 失败后下面
+     *     `(*dalvikEnv)->NewStringUTF` 就是拿垃圾指针解引用；
+     *   - assert 在 release（NDEBUG）里被整个编译掉，等于没有任何检查。
+     * 改成显式判返回值 + 判空，失败直接放弃本次剪贴板操作（返回值 NULL，
+     * 调用方 GLFW.java 本来就把 null 当作「拿不到剪贴板内容」）。 */
+    if (pojav_environ->dalvikJavaVMPtr == NULL || pojav_environ->bridgeClazz == NULL) {
+        LOGE("clipboard: dalvik VM / CallbackBridge 尚未就绪，跳过本次剪贴板操作");
+        return NULL;
+    }
+    JNIEnv *dalvikEnv = NULL;
+    if ((*pojav_environ->dalvikJavaVMPtr)->AttachCurrentThread(pojav_environ->dalvikJavaVMPtr, &dalvikEnv, NULL) != JNI_OK
+        || dalvikEnv == NULL) {
+        LOGE("clipboard: attach 到 dalvik VM 失败，跳过本次剪贴板操作");
+        return NULL;
+    }
 
     LOGD("Clipboard: Converting string\n");
     char *copySrcC;
@@ -703,7 +720,22 @@ void noncritical_send_key(__attribute__((unused)) JNIEnv* env, __attribute__((un
 
 void critical_send_mouse_button(jint button, jint action, jint mods) {
     if (pojav_environ->GLFW_invoke_MouseButton && pojav_environ->isInputReady) {
-        pojav_environ->mouseDownBuffer[max(0, button)] = (jbyte) action;
+        /* 与 critical_send_key 的 B26 修复同类：GLFW.java 里
+           `mouseDownBuffer = ByteBuffer.allocateDirect(8)`（只有 8 字节），
+           这里原来直接 `mouseDownBuffer[max(0, button)] = action` ——
+           一没判空（GLFW 句柄未取到时为 NULL，第一次点击即 NULL 写崩），
+           二没有上界（button ≥ 8 就是堆越界写，会踩坏旁边的 direct buffer 元数据）。
+           现在按真实容量钳制：越界的按键只跳过缓冲写入，事件照常转发给游戏。 */
+        if (pojav_environ->mouseDownBuffer != NULL) {
+            jlong idx = button > 0 ? (jlong) button : 0;
+            if (pojav_environ->mouseDownBufferLen > 0 &&
+                idx < pojav_environ->mouseDownBufferLen) {
+                pojav_environ->mouseDownBuffer[idx] = (jbyte) action;
+            } else {
+                LOGW("鼠标键越界，跳过 mouseDownBuffer 写入：button=%d idx=%d cap=%d",
+                     (int) button, (int) idx, (int) pojav_environ->mouseDownBufferLen);
+            }
+        }
         if (pojav_environ->isUseStackQueueCall) {
             sendData(EVENT_TYPE_MOUSE_BUTTON, button, action, mods, 0);
         } else {

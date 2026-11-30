@@ -204,16 +204,41 @@ pub fn player_action(
     list_players(id)
 }
 
+/// 运行中要发给服务端的 `/whitelist` 子命令。
+///
+/// ⚠️ 只认 `on` / `off`：原版（以及 Paper/Spigot）的 `/whitelist` 语法是
+/// `on|off|list|add|remove|reload`，传 `true` / `false` 会被回
+/// "Unknown or incomplete command"。而 `console()` 只把命令写进 stdin、
+/// 不校验服务端回应，所以错写**不会报错**，紧接着 `list_players()` 重读
+/// `white-list` 属性还是旧值 —— 现象就是「服务器运行中，白名单开关点了
+/// 又弹回去，永远开不了 / 关不掉」。
+fn whitelist_command(on: bool) -> &'static str {
+    if on { "on" } else { "off" }
+}
+
 /// 开关白名单。
 ///
 /// 运行中走命令（服务端立即生效并回写 `server.properties`）；
 /// 停服时直接改属性文件 —— 为改一个布尔值把服务端拉起来太荒谬。
 pub fn set_whitelist(id: &str, on: bool) -> Result<Value, String> {
-    let value = if on { "true" } else { "false" };
     if crate::servers::is_hosted_server_running(id.to_string()) {
-        console(id, &format!("whitelist {value}"))?;
+        console(id, &format!("whitelist {}", whitelist_command(on)))?;
     } else {
-        crate::servers::write_server_property(id, "white-list", value)?;
+        // 属性文件是布尔值文本，这里必须是 `true` / `false`，不能复用控制台子命令。
+        crate::servers::write_server_property(id, "white-list", if on { "true" } else { "false" })?;
     }
     list_players(id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::whitelist_command;
+
+    /// 回归：曾经把 `true` / `false` 当子命令发出去，服务端拒绝（但不报错），
+    /// 表现为「运行中白名单开关点了又弹回去」。
+    #[test]
+    fn whitelist_console_subcommand_is_on_off_not_boolean() {
+        assert_eq!(whitelist_command(true), "on");
+        assert_eq!(whitelist_command(false), "off");
+    }
 }

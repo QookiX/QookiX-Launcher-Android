@@ -87,6 +87,7 @@ import com.zhayi.qookix.compose.theme.QkRadius
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
 import com.zhayi.qookix.compose.motion.SharedHero
+import com.zhayi.qookix.compose.motion.unclippedBoundsInWindow
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import com.zhayi.qookix.compose.motion.QookiX
@@ -250,6 +251,9 @@ internal fun InstanceDetailPage(
                     .size(48.dp)
                     .graphicsLayer { alpha = heroAlpha }
                     .onGloballyPositioned {
+                        val heroRect = it.unclippedBoundsInWindow()
+                        // 始终记住详情 hero 的位置：返回时浮层从这里起飞。
+                        SharedHero.reportDetailHero(heroRect, QkRadius.medium)
                         // 上报**落点**（窗口坐标）：上游的飞行浮层拿它当目标位置。
                         // 只在真有飞行任务时才写，避免平时无谓地触发重组。
                         if (SharedHero.pending != null) {
@@ -258,7 +262,7 @@ internal fun InstanceDetailPage(
                             // 组合是单线程的，详情页组合完之前任何 effect 都跑不了。
                             val dt = (System.nanoTime() - SharedHero.launchedAtNanos) / 1_000_000
                             android.util.Log.i("QkPerf", "hero 就位耗时 ${dt}ms")
-                            SharedHero.updateLanding(it.boundsInWindow())
+                            SharedHero.updateLanding(heroRect, QkRadius.medium)
                         }
                     },
                 shape = RoundedCornerShape(QkRadius.medium),
@@ -274,7 +278,7 @@ internal fun InstanceDetailPage(
                         )
                     } else {
                         Text(
-                            text = state.name.take(1).uppercase(),
+                            text = iconGlyph(state.name),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -1876,7 +1880,9 @@ fun InstanceDetailToolbar(
                     .size(26.dp)
                     .graphicsLayer { alpha = heroAlpha }
                     .onGloballyPositioned {
-                        if (SharedHero.pending != null) SharedHero.updateLanding(it.boundsInWindow())
+                        val rect = it.unclippedBoundsInWindow()
+                        SharedHero.reportDetailHero(rect, 6.dp)
+                        if (SharedHero.pending != null) SharedHero.updateLanding(rect, 6.dp)
                     },
                 shape = RoundedCornerShape(6.dp),
                 color = if (barIconFile != null) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.primaryContainer,
@@ -1891,7 +1897,7 @@ fun InstanceDetailToolbar(
                         )
                     } else {
                         Text(
-                            text = displayName.take(1).uppercase(),
+                            text = iconGlyph(displayName),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,

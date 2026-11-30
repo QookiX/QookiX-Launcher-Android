@@ -275,6 +275,34 @@ pub extern "C" fn Java_com_zhayi_qookix_tauri_TauriBridge_nativeGetGameStatus(
         .unwrap_or(std::ptr::null_mut())
 }
 
+/// `nativeSetupSurface` 持有的那份 ANativeWindow 引用。
+///
+/// ⚠️ `ANativeWindow_fromSurface` 返回的是**已经 +1 的新引用**，调用方必须配对
+/// `ANativeWindow_release`。原来这里在它之后又 `ANativeWindow_acquire` 了一次，
+/// 且 setup / release 两边都不释放 —— 每进一次游戏就泄漏一个永不归还的 Surface 引用
+/// （SurfaceView 的 buffer queue 一直挂着，反复启动后占用持续上涨）。
+/// 现在改成「setup 存一份、release 还一份」，一一配对。
+static SURFACE_WINDOW: std::sync::atomic::AtomicPtr<std::ffi::c_void> =
+    std::sync::atomic::AtomicPtr::new(std::ptr::null_mut());
+
+fn release_native_window(ptr: *mut std::ffi::c_void) {
+    if ptr.is_null() {
+        return;
+    }
+    extern "C" {
+        fn ANativeWindow_release(window: *mut std::ffi::c_void);
+    }
+    unsafe { ANativeWindow_release(ptr) };
+}
+
+/// 释放持有的 Surface 引用（Kotlin 侧 `nativeReleaseSurface` 调用）。
+fn release_surface_window() {
+    release_native_window(SURFACE_WINDOW.swap(
+        std::ptr::null_mut(),
+        std::sync::atomic::Ordering::AcqRel,
+    ));
+}
+
 #[no_mangle]
 pub extern "C" fn Java_com_zhayi_qookix_tauri_TauriBridge_nativeSetupSurface(
     env: JNIEnv,
@@ -287,7 +315,6 @@ pub extern "C" fn Java_com_zhayi_qookix_tauri_TauriBridge_nativeSetupSurface(
                 env: *mut jni::sys::JNIEnv,
                 surface: jni::sys::jobject,
             ) -> *mut std::ffi::c_void;
-            fn ANativeWindow_acquire(window: *mut std::ffi::c_void);
         }
 
         let env_ptr = env.get_raw();
@@ -296,7 +323,12 @@ pub extern "C" fn Java_com_zhayi_qookix_tauri_TauriBridge_nativeSetupSurface(
             tracing::error!("GL_CONTEXT_FAILED: ANativeWindow_fromSurface returned null");
             return;
         }
-        unsafe { ANativeWindow_acquire(window); }
+        // 换新窗口时先把上一份还掉（正常路径 Kotlin 会先调 nativeReleaseSurface，
+        // 这里只是兜住「没走释放就重建」的情况，避免又多泄漏一份）
+        release_native_window(SURFACE_WINDOW.swap(
+            window,
+            std::sync::atomic::Ordering::AcqRel,
+        ));
 
         match crate::render_bridge::setup_surface(window) {
             Ok(()) => tracing::info!("Surface setup complete"),
@@ -312,6 +344,8 @@ pub extern "C" fn Java_com_zhayi_qookix_tauri_TauriBridge_nativeReleaseSurface(
 ) {
     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         crate::render_bridge::release();
+        // EGL 的 surface 已经销毁，这里把 setup 时取得的那份窗口引用还回去
+        release_surface_window();
         tracing::info!("Surface released");
     }));
 }

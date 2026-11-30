@@ -219,11 +219,15 @@ public class EditControlSideDialog extends SideDialogView {
         mDisplayInGameCheckbox.setChecked(data.displayInGame);
         mDisplayInMenuCheckbox.setChecked(data.displayInMenu);
 
-        for (int i = 0; i < data.keycodes.length; i++) {
-            if (data.keycodes[i] < 0) {
-                mKeycodeSpinners[i].setSelection(data.keycodes[i] + mSpecialArray.size());
+        // 槽位数按实际数据和 spinner 数量取较小值：导入的布局里 keycodes 可能不足 4 个
+        // （也见过手改成 5 个以上），按下标硬取会越界崩在打开属性面板这一步。
+        int[] keycodes = data.keycodes;
+        int keycodeSlots = keycodes == null ? 0 : Math.min(keycodes.length, mKeycodeSpinners.length);
+        for (int i = 0; i < keycodeSlots; i++) {
+            if (keycodes[i] < 0) {
+                mKeycodeSpinners[i].setSelection(keycodes[i] + mSpecialArray.size());
             } else {
-                mKeycodeSpinners[i].setSelection(EfficientAndroidLWJGLKeycode.getIndexByValue(data.keycodes[i]) + mSpecialArray.size());
+                mKeycodeSpinners[i].setSelection(EfficientAndroidLWJGLKeycode.getIndexByValue(keycodes[i]) + mSpecialArray.size());
             }
         }
     }
@@ -482,15 +486,17 @@ public class EditControlSideDialog extends SideDialogView {
             mKeycodeTextviews[i].setOnClickListener(v -> mKeycodeSpinners[finalI].performClick());
 
             mKeycodeSpinners[i].setOnItemSelectedListener((SimpleItemSelectedListener) (parent, view, position, id) -> {
-                // Side note, spinner listeners are fired later than all the other ones.
+                // Side note: spinner listeners are fired later than all the other ones.
                 // Meaning the internalChanges bool is useless here.
-                int previousKey = mCurrentlyEditedButton.getProperties().keycodes[finalI];
+                int[] codes = mCurrentlyEditedButton.getProperties().keycodes;
+                if (codes == null || finalI >= codes.length) return;
+                int previousKey = codes[finalI];
                 if (position < mSpecialArray.size()) {
-                    mCurrentlyEditedButton.getProperties().keycodes[finalI] = mKeycodeSpinners[finalI].getSelectedItemPosition() - mSpecialArray.size();
+                    codes[finalI] = mKeycodeSpinners[finalI].getSelectedItemPosition() - mSpecialArray.size();
                 } else {
-                    mCurrentlyEditedButton.getProperties().keycodes[finalI] = EfficientAndroidLWJGLKeycode.getValueByIndex(mKeycodeSpinners[finalI].getSelectedItemPosition() - mSpecialArray.size());
+                    codes[finalI] = EfficientAndroidLWJGLKeycode.getValueByIndex(mKeycodeSpinners[finalI].getSelectedItemPosition() - mSpecialArray.size());
                 }
-                if (previousKey != mCurrentlyEditedButton.getProperties().keycodes[finalI])
+                if (previousKey != codes[finalI])
                     mCurrentlyEditedButton.getControlLayoutParent().setModified(true);
                 mKeycodeTextviews[finalI].setText((String) mKeycodeSpinners[finalI].getSelectedItem());
             });

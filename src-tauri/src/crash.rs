@@ -57,7 +57,9 @@ pub async fn report_crash(instance_id: &str, exit_code: i32) -> anyhow::Result<(
             }
         };
         content.push_str("\n===== 启动日志（尾部）=====\n");
-        content.push_str(&tail);
+        // 这份 crash-*.txt 会被用户直接分享出去（崩溃分析页 / 导出日志都读它），
+        // 而启动日志里可能有 `--accessToken …`。和日志导出的口径保持一致：先脱敏再落盘。
+        content.push_str(&crate::log_export::redact(&tail));
         content.push('\n');
 
         let diag = analyze_text(&content, Some(exit_code));

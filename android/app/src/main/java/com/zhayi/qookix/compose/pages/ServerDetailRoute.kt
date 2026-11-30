@@ -365,7 +365,36 @@ fun ServerDetailRoute(
         },
         onCommandSend = { sendCommand(state.commandInput.trim()) },
         onInstallCore = installCoreAction,
-        onOpenDirectory = { repo.openDirectory(serverId) { } },
+        // 「用系统文件管理器打开目录」：命令返回的是**三态码**而不是路径
+        //（servers.rs::open_hosted_server_directory：1=已交给外部应用 / 0=本机没有
+        // 能打开文件夹的应用 / -1=目录还没生成）。原来直接 `{ }` 丢掉返回值，
+        // 于是 0 和 -1 两种情况下按钮点下去毫无反应，用户只能认为功能坏了。
+        onOpenDirectory = {
+            repo.openDirectory(serverId) { r ->
+                if (!scope.active) return@openDirectory
+                r.fold(
+                    onSuccess = { raw ->
+                        when (raw.trim()) {
+                            "1" -> Unit // 已经交给外部应用，不需要额外提示
+                            "-1" -> state = state.copy(
+                                error = ctx.getString(R.string.server_detail_open_dir_missing),
+                            )
+                            else -> state = state.copy(
+                                error = ctx.getString(R.string.server_detail_open_dir_no_app),
+                            )
+                        }
+                    },
+                    onFailure = { e ->
+                        state = state.copy(
+                            error = ctx.getString(
+                                R.string.server_detail_open_dir_failed,
+                                friendlyError(ctx, e),
+                            ),
+                        )
+                    },
+                )
+            }
+        },
         onOpenFiles = onOpenFiles,
 
         // ── 缺陷 1：分享给朋友 ──────────────────────────────────────────
@@ -614,9 +643,30 @@ fun ServerDetailRoute(
         },
         // 「管理」页签（玩家 / 备份 / 崩溃）的数据层，进页签时才加载
         admin = remember(api, serverId) { ServerAdminController(api, serverId) },
-        // 插件启停：改名成功后重拉列表（禁用态文件名会多一个 .disabled）
+        // 插件启停：改名成功后重拉列表（禁用态文件名会多一个 .disabled）。
+        // 失败必须报出来 —— 后端在「目标文件已存在」时直接拒绝（同名 jar 与
+        // jar.disabled 并存很常见），静默处理会让用户以为按钮坏了。
         onTogglePlugin = { p ->
-            api.toggleServerPlugin(serverId, p.fileName) { if (it.isSuccess) refreshPlugins() }
+            if (state.togglingPlugin != null || state.deletingPlugin != null) return@ServerDetailPage
+            state = state.copy(togglingPlugin = p.fileName, error = null)
+            repo.togglePlugin(serverId, p.fileName) { r ->
+                if (!scope.active) return@togglePlugin
+                r.fold(
+                    onSuccess = {
+                        state = state.copy(togglingPlugin = null)
+                        refreshPlugins()
+                    },
+                    onFailure = { e ->
+                        state = state.copy(
+                            togglingPlugin = null,
+                            error = ctx.getString(
+                                R.string.server_detail_toggle_plugin_failed,
+                                friendlyError(ctx, e),
+                            ),
+                        )
+                    },
+                )
+            }
         },
     )
 }

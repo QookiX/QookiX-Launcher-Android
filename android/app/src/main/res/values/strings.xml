@@ -1055,6 +1055,9 @@
     <string name="server_detail_system_file_manager_title">打开目录</string>
     <string name="server_detail_system_file_manager_desc">用系统文件管理器打开，可拷入插件与存档</string>
     <string name="server_detail_open_with_file_manager">在文件管理器中查看</string>
+    <string name="server_detail_open_dir_missing">服务器目录还没生成，先安装服务端核心</string>
+    <string name="server_detail_open_dir_no_app">本机没有能打开文件夹的应用（可改用内置文件浏览）</string>
+    <string name="server_detail_open_dir_failed">打开目录失败：%1$s</string>
     <string name="server_detail_server_logs_title">服务器日志</string>
     <string name="server_detail_logs_empty">启动服务器后日志会显示在这里</string>
     <string name="server_detail_logs_recent">最近 %1$d 行（最后一行：%2$s）</string>
@@ -1342,6 +1345,7 @@
     <string name="server_detail_room_copied">房间码已复制 %1$s</string>
     <string name="server_detail_plugin_deleted">已删除「%1$s」</string>
     <string name="server_detail_delete_plugin_failed">删除插件失败：%1$s</string>
+    <string name="server_detail_toggle_plugin_failed">启用 / 禁用插件失败：%1$s</string>
     <string name="server_detail_plugin_folder_copied">已复制为「%1$s」</string>
     <string name="server_detail_plugin_folder_failed">取插件目录失败：%1$s</string>
     <string name="server_detail_logs_refreshed">日志已刷新</string>

@@ -257,7 +257,8 @@ public class ControlData {
 
     private static int[] inflateKeycodeArray(int[] keycodes) {
         int[] inflatedArray = new int[]{GLFW_KEY_UNKNOWN, GLFW_KEY_UNKNOWN, GLFW_KEY_UNKNOWN, GLFW_KEY_UNKNOWN};
-        System.arraycopy(keycodes, 0, inflatedArray, 0, keycodes.length);
+        // 槽位固定 4 个：导入的布局可能给多于 4 个键码，直接 arraycopy 会数组越界
+        if (keycodes != null) System.arraycopy(keycodes, 0, inflatedArray, 0, Math.min(keycodes.length, 4));
         return inflatedArray;
     }
 

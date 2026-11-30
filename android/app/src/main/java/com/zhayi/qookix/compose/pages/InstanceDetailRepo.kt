@@ -49,7 +49,11 @@ class InstanceDetailRepo(private val api: QookixApi, private val context: androi
                     //   · 加载器：有 loader_version 才拼上（原版没有版本号）
                     // 分隔符用「·」，和 hero 里「加载器 · MC 版本」的语义吻合。
                     val mcVer = o.optString("mc_version").ifBlank { o.optString("version_id") }
-                    val loaderVer = o.optString("loader_version")
+                    // ⚠️ 2026-11-30：`loader_version` 是 `Option<String>`，JSON null 时
+                    // `optString` 给的是字面量 "null"（非空），`isBlank` 拦不住 ——
+                    // 原版/手建实例的 hero 副标题就变成「Fabric null」。
+                    // `InstancesRepo.subtitleOf` 早就是同一个坑的修复版，这里漏了。
+                    val loaderVer = o.optText("loader_version").orEmpty()
                     val loaderText = if (loader.equals("vanilla", true) || loaderVer.isBlank()) {
                         loaderLabel(loader)
                     } else {
@@ -171,6 +175,15 @@ class InstanceDetailRepo(private val api: QookixApi, private val context: androi
                         // 元数据缺失的模组（手动丢进 mods/ 的 jar）全都中招。
                         val name = rec.optText("name")
                             ?: filename.removeSuffix(".disabled")
+                        // ⚠️ 2026-11-30：同一个坑在两处漏了 —— `InstalledContent.project_id` /
+                        // `version_id` 是 `Option<String>`，序列化成 JSON null 时
+                        // `optString` 返回**字面量 "null"**（非空）：
+                        //   · `updatable` 对每个手动丢进 mods/ 的 jar 都变 true →
+                        //     多出一个点了必然失败的「更新」按钮
+                        //   · `versionId` 变成 "null"，更新请求里带着这个假版本号
+                        // 统一走 optText（JSON null / 空白都当没有）。
+                        val provider = rec.optText("source").orEmpty()
+                        val projectId = rec.optText("project_id").orEmpty()
                         ContentUi(
                             rel = filename,
                             name = name.removeSuffix(".disabled"),
@@ -192,14 +205,14 @@ class InstanceDetailRepo(private val api: QookixApi, private val context: androi
                                 }
                             },
                             enabled = !disabled,
-                            updatable = rec.optString("project_id").isNotBlank() && exists,
+                            updatable = exists && projectId.isNotBlank(),
                             // ── apply_update 需要的三个字段 ───────────────────
                             // Rust 的 `apply_update` 要 6 个参数，其中 provider /
                             // project_id / new_version_id 只有这里能拿到。
                             // `source` 字段（modrinth/curseforge/manual）就是 provider。
-                            provider = rec.optText("source").orEmpty(),
-                            projectId = rec.optText("project_id").orEmpty(),
-                            versionId = rec.optString("version_id"),
+                            provider = provider,
+                            projectId = projectId,
+                            versionId = rec.optText("version_id").orEmpty(),
                         )
                     }
                 },

@@ -128,7 +128,11 @@ fn endpoint(root: &Url, path: &str) -> String {
     format!("{}/{}", root.as_str().trim_end_matches('/'), path)
 }
 
-async fn response_bytes(mut response: Response, limit: usize) -> Result<Vec<u8>> {
+/// 带体积上限地读完一个响应体。
+///
+/// `util::http_client` 只限**时长**（read 30s / 总 1h）不限体积，直接 `resp.bytes()`
+/// 等于让对端决定我们分配多少内存。皮肤/披风/图标那几条下载也走这里，别再各自复制一份。
+pub(crate) async fn response_bytes(mut response: Response, limit: usize) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
     while let Some(chunk) = response.chunk().await.context("无法读取响应")? {
         if chunk.len() > limit - bytes.len() {

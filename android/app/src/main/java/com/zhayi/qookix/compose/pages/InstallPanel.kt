@@ -158,8 +158,11 @@ internal fun InstallTargets(
             Spacer(Modifier.height(QkSpacing.sm))
             return@Column
         }
+        // ⚠️ 只有「模组」必须要有加载器。这里的判据原来一律要求存在非 vanilla 实例，
+        // 于是**只有原版实例的用户在资源包 / 光影上直接看到「没有可用实例」并 return**，
+        // 下面那段「资源包和光影原版就能用」的修复永远走不到（列表根本没渲染）。
         val noInstance = !state.isPlugin &&
-            state.instances.none { it.loader != "vanilla" } &&
+            state.instances.none { state.kind != "mod" || it.loader != "vanilla" } &&
             state.servers.isEmpty()
         if (noInstance) {
             Text(

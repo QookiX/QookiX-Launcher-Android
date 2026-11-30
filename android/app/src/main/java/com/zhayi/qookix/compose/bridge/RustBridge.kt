@@ -125,9 +125,36 @@ class RustBridge(@Suppress("UNUSED_PARAMETER") activity: Activity?) {
         // 只交付一次：JNI 调用无法取消，超时后那个线程迟早还会回来，
         // 不能让同一个回调跑两遍（否则界面会收到「先超时失败、又突然成功」）。
         val answered = java.util.concurrent.atomic.AtomicBoolean(false)
+        // 提前返回时把这个超时任务从消息队列摘掉，否则每条快速返回的命令都会在
+        // 主线程队列里留一个空转 Runnable（默认最长 120 秒），它闭包捕获着
+        // onResult —— 翻页/列表类页面上会堆积成一片没人要的回调对象。
+        var timeoutTask: Runnable? = null
         fun deliver(result: Result<String>) {
             if (!answered.compareAndSet(false, true)) return
+            timeoutTask?.let { main.removeCallbacks(it) }
+            timeoutTask = null
             main.post { onResult(result) }
+        }
+        // ⚠️ 先把超时任务挂进队列、再起工作线程：反过来的话，命令飞快返回时
+        // `deliver` 抢在前面执行，它看到的 timeoutTask 还是 null（摘不掉），
+        // 随后才被 postDelayed 的任务白留 120 秒 —— 正是这次要消灭的那条泄漏。
+        if (timeoutMs > 0) {
+            val task = Runnable {
+                if (answered.compareAndSet(false, true)) {
+                    Log.w(TAG, "$cmd 超时：${timeoutMs}ms 内没有返回")
+                    onResult(
+                        Result.failure(
+                            ApiError(
+                                code = ApiError.CODE_TIMEOUT,
+                                message = "命令 $cmd 超过 ${timeoutMs / 1000} 秒未返回",
+                                retryable = true,
+                            ),
+                        ),
+                    )
+                }
+            }
+            timeoutTask = task
+            main.postDelayed(task, timeoutMs)
         }
         Thread {
             val result = runCatching {
@@ -154,22 +181,6 @@ class RustBridge(@Suppress("UNUSED_PARAMETER") activity: Activity?) {
             }
             deliver(result)
         }.start()
-        if (timeoutMs > 0) {
-            main.postDelayed({
-                if (answered.compareAndSet(false, true)) {
-                    Log.w(TAG, "$cmd 超时：${timeoutMs}ms 内没有返回")
-                    onResult(
-                        Result.failure(
-                            ApiError(
-                                code = ApiError.CODE_TIMEOUT,
-                                message = "命令 $cmd 超过 ${timeoutMs / 1000} 秒未返回",
-                                retryable = true,
-                            ),
-                        ),
-                    )
-                }
-            }, timeoutMs)
-        }
     }
 
     /** 一次事件订阅的句柄。见 [listen] / [unlisten]。 */
