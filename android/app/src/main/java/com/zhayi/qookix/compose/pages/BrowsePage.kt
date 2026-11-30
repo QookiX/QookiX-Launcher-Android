@@ -26,10 +26,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -70,13 +69,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import com.zhayi.qookix.compose.motion.QkMotionPolicy
+import com.zhayi.qookix.compose.motion.QookiX
+import com.zhayi.qookix.compose.motion.qkExpandVertically
 import com.zhayi.qookix.compose.motion.qkFadeThrough
-import com.zhayi.qookix.compose.motion.qkLayoutMorph
+import com.zhayi.qookix.compose.motion.qkShrinkVertically
 import com.zhayi.qookix.compose.ui.QkCompactSearchField
 import com.zhayi.qookix.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.zhayi.qookix.compose.ui.QkImageWithSkeleton
 import com.zhayi.qookix.compose.ui.QkStateCrossfade
@@ -216,6 +219,11 @@ fun BrowsePage(
                                 compact = state.compact,
                                 onClick = { onOpenProject(p) },
                                 onInstall = { onInstall(p) },
+                                modifier = Modifier.animateItem(
+                                    fadeInSpec = QookiX.fastEffectsSpec(),
+                                    placementSpec = QookiX.defaultSpatialSpec(),
+                                    fadeOutSpec = QookiX.fastEffectsSpec(),
+                                ),
                             )
                         }
                         if (!showingFavorites) item(key = "__browse_tail__") {
@@ -259,106 +267,146 @@ internal fun ContentProjectIcon(iconUrl: String, modifier: Modifier) {
 }
 
 /**
- * 一个内容项：卡片 ↔ 紧凑行之间的过渡。
+ * 一个内容项：卡片 ↔ 紧凑行。
  *
- * 两套排版里图标、标题、简介、下载量是**同一批元素**，所以这里用 `SharedTransitionLayout`
- * 按 key 把它们配对：换排版时补间的是**位置和尺寸**，不是各自淡出再淡入。
- * 只靠 `AnimatedContent` 的透明度过渡时，看着像整页被换掉。
- *
- * 外层 `AnimatedContent` 仍保留：卡片底色/圆角/安装按钮这些确实没有对应物的部分走淡入淡出，
- * 共享元素则叠在上层一路飞过去。
+ * 共享同一个 Card 与图标节点，只对图标尺寸、内边距、圆角做 `animateDpAsState`，
+ * 底部扩展区用 `AnimatedVisibility` 收起/展开；配合 LazyVerticalGrid 的 `animateItem()`
+ * 处理列数与位置变化，避免 `SharedTransitionLayout` 在 Lazy 列表中引起的卡顿与回收崩溃。
  */
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun ProjectItem(
     p: ProjectUi,
     compact: Boolean,
     onClick: () -> Unit,
     onInstall: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    SharedTransitionLayout(modifier = Modifier.fillMaxWidth()) {
-        AnimatedContent(
-            targetState = compact,
-            transitionSpec = { qkLayoutMorph() },
-            label = "browseItemMorph",
-        ) { isCompact ->
-            if (isCompact) {
-                ProjectRowCompact(p, onClick, onInstall, this@SharedTransitionLayout, this)
-            } else {
-                ProjectCard(p, onClick, onInstall, this@SharedTransitionLayout, this)
-            }
-        }
-    }
-}
+    val dpSpec = remember(QkMotionPolicy.animationsEnabled) { QookiX.layoutSpec<Dp>() }
+    val iconSize by animateDpAsState(
+        targetValue = if (compact) 40.dp else 48.dp,
+        animationSpec = dpSpec,
+        label = "browseIconSize",
+    )
+    val verticalPadding by animateDpAsState(
+        targetValue = if (compact) 8.dp else QkSpacing.sm,
+        animationSpec = dpSpec,
+        label = "browsePadV",
+    )
+    val cornerRadius by animateDpAsState(
+        targetValue = if (compact) 8.dp else 12.dp,
+        animationSpec = dpSpec,
+        label = "browseCorner",
+    )
 
-@OptIn(ExperimentalSharedTransitionApi::class)
-@Composable
-private fun ProjectCard(
-    p: ProjectUi,
-    onClick: () -> Unit,
-    onInstall: () -> Unit,
-    shared: SharedTransitionScope,
-    anim: AnimatedVisibilityScope,
-) {
     val pressSource = remember { MutableInteractionSource() }
     Card(
         onClick = onClick,
         interactionSource = pressSource,
-        modifier = Modifier.pressScale(pressSource),
-        shape = MaterialTheme.shapes.medium,
+        modifier = modifier
+            .fillMaxWidth()
+            .pressScale(pressSource),
+        shape = RoundedCornerShape(cornerRadius),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
     ) {
-        Column(modifier = Modifier.padding(QkSpacing.sm)) {
+        Column(
+            modifier = Modifier.padding(horizontal = QkSpacing.sm, vertical = verticalPadding),
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs),
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else QkSpacing.xs),
             ) {
-                ContentProjectIcon(p.iconUrl, with(shared) { Modifier.sharedElement(rememberSharedContentState("item-icon"), anim) }.size(48.dp))
-                Column {
+                ContentProjectIcon(p.iconUrl, Modifier.size(iconSize))
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = p.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
+                        style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleSmall,
+                        fontWeight = if (compact) FontWeight.SemiBold else FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = with(shared) { Modifier.sharedElement(rememberSharedContentState("item-title"), anim) },
                     )
-                    Text(
-                        text = p.author,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (compact) {
+                        Text(
+                            text = p.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "${p.author} · ",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.outline,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            Text(
+                                text = fmtCount(p.downloads),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.outline,
+                                maxLines = 1,
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = p.author,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (compact) {
+                    IconButton(
+                        onClick = onInstall,
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = stringResource(R.string.browse_install),
+                            modifier = Modifier.size(20.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.height(QkSpacing.xs))
-            Text(
-                text = p.description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                minLines = 2,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = with(shared) { Modifier.sharedElement(rememberSharedContentState("item-desc"), anim) },
-            )
-            Spacer(Modifier.height(QkSpacing.xs))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = fmtCount(p.downloads),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.weight(1f).then(with(shared) { Modifier.sharedElement(rememberSharedContentState("item-count"), anim) }),
-                )
-                Button(
-                    onClick = onInstall,
-                    modifier = Modifier.height(28.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp),
-                ) {
-                    Text(stringResource(R.string.browse_install), style = MaterialTheme.typography.labelMedium)
+
+            AnimatedVisibility(
+                visible = !compact,
+                enter = qkExpandVertically(),
+                exit = qkShrinkVertically(),
+            ) {
+                Column {
+                    Spacer(Modifier.height(QkSpacing.xs))
+                    Text(
+                        text = p.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        minLines = 2,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(QkSpacing.xs))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = fmtCount(p.downloads),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Button(
+                            onClick = onInstall,
+                            modifier = Modifier.height(28.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                        ) {
+                            Text(stringResource(R.string.browse_install), style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
                 }
             }
         }
@@ -583,102 +631,4 @@ fun BrowseToolbar(
     }
 }
 
-/**
- * 紧凑列表行（2026-10-17 新增，用户要求「加一个更紧凑的展示方式」）。
- *
- * 每项高 72dp，显示 40dp 图标、单行简介和右侧安装按钮。
- */
-@OptIn(ExperimentalSharedTransitionApi::class)
-@Composable
-private fun ProjectRowCompact(
-    p: ProjectUi,
-    onClick: () -> Unit,
-    onInstall: () -> Unit,
-    shared: SharedTransitionScope,
-    anim: AnimatedVisibilityScope,
-) {
-    val pressSource = remember { MutableInteractionSource() }
-    Card(
-        onClick = onClick,
-        interactionSource = pressSource,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(72.dp)
-            .pressScale(pressSource),
-        shape = MaterialTheme.shapes.small,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = QkSpacing.sm, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ContentProjectIcon(
-                p.iconUrl,
-                with(shared) { Modifier.sharedElement(rememberSharedContentState("item-icon"), anim) }
-                    .size(40.dp),
-            )
 
-            Spacer(Modifier.width(10.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = p.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = with(shared) { Modifier.sharedElement(rememberSharedContentState("item-title"), anim) },
-                )
-                Text(
-                    text = p.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = with(shared) { Modifier.sharedElement(rememberSharedContentState("item-desc"), anim) },
-                )
-                // 作者与下载量拆成两个元素：作者没有对应物，跟卡片一起淡入淡出；
-                // 下载量是共享元素，从卡片左下角飞到这里。
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "${p.author} · ",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Text(
-                        text = fmtCount(p.downloads),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline,
-                        maxLines = 1,
-                        modifier = with(shared) {
-                            Modifier.sharedElement(rememberSharedContentState("item-count"), anim)
-                        },
-                    )
-                }
-            }
-
-            Spacer(Modifier.width(8.dp))
-
-            // 安装：紧凑模式下用图标按钮（省宽度给标题）
-            IconButton(
-                onClick = onInstall,
-                modifier = Modifier.size(36.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Add,
-                    contentDescription = stringResource(R.string.browse_install),
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            }
-        }
-    }
-}

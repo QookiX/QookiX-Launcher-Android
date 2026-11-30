@@ -60,9 +60,10 @@ pub(crate) fn clamp_memory_limits(
     let (default_max, ceiling) = match device_total_mb {
         Some(t) if t <= 3072 => (768, 1280),
         Some(t) if t <= 4096 => (1024, 1536),
-        Some(t) if t <= 6144 => (1536, 2560),
-        Some(t) if t <= 8192 => (2048, 3584),
-        Some(t) => (2048, ((t * 45) / 100).clamp(3584, 6144)),
+        Some(t) if t <= 6144 => (2048, 2560),
+        Some(t) if t <= 8192 => (3072, 3584),
+        Some(t) if t <= 12288 => (4096, 5120),
+        Some(t) => (4096, ((t * 45) / 100).clamp(5120, 6144)),
         None => (2048, 8192),
     };
 
@@ -783,6 +784,8 @@ mod tests {
         assert_eq!(parse_meminfo_total_mb(info), Some(3750));
         assert_eq!(clamp_memory_limits(None, None, None, Some(3750)), (1024, 512));
         assert_eq!(clamp_memory_limits(Some(4096), None, None, Some(3750)), (1536, 512));
+        assert_eq!(clamp_memory_limits(None, None, None, Some(8000)), (3072, 512));
+        assert_eq!(clamp_memory_limits(None, None, None, Some(12000)), (4096, 512));
         assert_eq!(clamp_memory_limits(None, Some(2048), Some(3072), Some(8000)), (2048, 2048));
         assert_eq!(clamp_memory_limits(None, None, None, None), (2048, 512));
     }

@@ -91,7 +91,7 @@ fun MultiplayerPage(
             labels = listOf(
                 stringResource(R.string.multiplayer_tab_servers),
                 stringResource(R.string.multiplayer_tab_tunnel),
-                stringResource(R.string.qookix_friend_rooms),
+                stringResource(R.string.qookix_room_lobby),
                 stringResource(R.string.multiplayer_tab_rooms),
             ),
             selectedIndex = state.tab.ordinal,

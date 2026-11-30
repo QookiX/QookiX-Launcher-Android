@@ -179,6 +179,7 @@ internal fun QookixFormDialog(
     extra: @Composable () -> Unit = {},
     submit: suspend (List<String>) -> Unit,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val focus = LocalFocusManager.current
     val values = remember { mutableStateListOf(*fields.map { it.initial }.toTypedArray()) }
     val input: @Composable (Int, Modifier) -> Unit = { index, modifier ->
@@ -228,7 +229,12 @@ internal fun QookixFormDialog(
             TextButton(onClick = {
                 focus.clearFocus()
                 val payload = values.toList()
-                actions.run(success) { submit(payload) }
+                actions.run(success, notify = false) {
+                    submit(payload)
+                    if (success != null) {
+                        com.zhayi.qookix.compose.ui.QkFeedback.show(context.getString(success))
+                    }
+                }
             }, enabled = !actions.busy && valid(values)) { Text(stringResource(R.string.dialog_confirm)) }
         },
         dismissButton = {

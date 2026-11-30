@@ -485,6 +485,15 @@ fun PageHost(
     var rendererIssue by remember { mutableStateOf<org.json.JSONObject?>(null) }
     // 已处理过的「实例:退出码」组合 —— 避免同一份日志反复弹
     val handledExits = remember { mutableSetOf<String>() }
+    val hintPrefs = remember(context) {
+        context.getSharedPreferences("qookix_renderer_hint_dismissed", android.content.Context.MODE_PRIVATE)
+    }
+    fun isRendererHintDismissed(o: org.json.JSONObject): Boolean {
+        val id = o.optString("instance_id")
+        val used = o.optString("used")
+        if (id.isBlank() || used.isBlank()) return false
+        return hintPrefs.getBoolean("$id:$used", false)
+    }
 
     // ── 生命周期取消闸 ─────────────────────────────────────────────────
     // checkRendererHealth 走 Handler.postDelayed（游戏退出后延迟 0.6~2.2s 才触发），
@@ -510,7 +519,7 @@ fun PageHost(
             r.onSuccess { o ->
                 // 后端返回 null 表示健康 —— 桥会把 JSON null 当成空对象，
                 // 所以判断依据是 instance_id 是否为空
-                if (o.optString("instance_id").isNotBlank()) {
+                if (o.optString("instance_id").isNotBlank() && !isRendererHintDismissed(o)) {
                     rendererIssue = o
                 }
             }
@@ -540,7 +549,7 @@ fun PageHost(
         coldRendererCheckDone = true
         QookixApi(bridge).checkRendererHealthLatest { r ->
             r.onSuccess { o ->
-                if (o.optString("instance_id").isNotBlank() && rendererIssue == null) {
+                if (o.optString("instance_id").isNotBlank() && rendererIssue == null && !isRendererHintDismissed(o)) {
                     rendererIssue = o
                 }
             }
@@ -798,6 +807,7 @@ fun PageHost(
                     bridgeReady = bridgeReady,
                     instanceId = id,
                     activity = activity,
+                    qookixAccount = qookixAccount,
                     onBack = { onNavigate(NavDestination.Instances) },
                     onOpenFiles = { SharedHero.finish(); fileBrowserTarget = FileTarget.Instance },
                     initialContentKind = instanceProjectReturn?.takeIf { it.first == id }?.second ?: "mod",
@@ -952,7 +962,17 @@ fun PageHost(
 
         NavDestination.Playtime -> PlaytimeRoute(bridge, bridgeReady)
 
-        NavDestination.QookixAccount -> QookixAccountSettings(qookixAccount, contentFavorites)
+        NavDestination.QookixAccount -> QookixAccountSettings(
+            account = qookixAccount,
+            favorites = contentFavorites,
+            bridge = bridge,
+            onJoinInvite = { code ->
+                activity?.getSystemService(android.content.ClipboardManager::class.java)
+                    ?.setPrimaryClip(android.content.ClipData.newPlainText("room_code", code))
+                QkFeedback.show("已复制房间号 $code，请在多人游戏中加入")
+                onNavigate(NavDestination.Multiplayer)
+            },
+        )
 
         NavDestination.Account -> AccountRoute(
             bridge = bridge,
@@ -1017,7 +1037,14 @@ fun PageHost(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { rendererIssue = null }) { Text(stringResource(R.string.renderer_hint_keep)) }
+                TextButton(onClick = {
+                    val id = issue.optString("instance_id")
+                    val used = issue.optString("used")
+                    if (id.isNotBlank() && used.isNotBlank()) {
+                        hintPrefs.edit().putBoolean("$id:$used", true).apply()
+                    }
+                    rendererIssue = null
+                }) { Text(stringResource(R.string.renderer_hint_keep)) }
             },
             )
             }
@@ -1079,6 +1106,7 @@ private fun InstanceDetailRoute(
     instanceId: String,
     /** 宿主 Activity：日志「另存为」与「导入文件」都要弹系统选择器。 */
     activity: ComposeMainActivity? = null,
+    qookixAccount: QookixAccount? = null,
     onBack: () -> Unit,
     onOpenFiles: () -> Unit,
     initialContentKind: String,
@@ -1763,6 +1791,7 @@ private fun InstanceDetailRoute(
         onBack = onBack,
         onLaunch = launchAction,
         onOpenFiles = onOpenFiles,
+        qookixAccount = qookixAccount,
         fileOps = remember(instanceId) { InstanceFileOps(api, instanceId) },
         // 「文件」tab 顶部的共享占用卡（见上方 sharedUsage 状态的注释）
         sharedUsage = sharedUsage,

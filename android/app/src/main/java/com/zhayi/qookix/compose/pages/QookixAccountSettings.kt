@@ -45,18 +45,30 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zhayi.qookix.R
+import com.zhayi.qookix.compose.bridge.QookixApi
+import com.zhayi.qookix.compose.bridge.RustBridge
+import com.zhayi.qookix.compose.bridge.optText
 import com.zhayi.qookix.compose.theme.QkSpacing
+import com.zhayi.qookix.compose.ui.QkFeedback
 import com.zhayi.qookix.compose.ui.QkTabRow
 import com.zhayi.qookix.compose.ui.QkTabContent
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 private enum class ProfileRefresh { Checking, Current, Unavailable }
 
 @Composable
-internal fun QookixAccountSettings(account: QookixAccount, favorites: ContentFavorites) {
+internal fun QookixAccountSettings(
+    account: QookixAccount,
+    favorites: ContentFavorites,
+    bridge: RustBridge? = null,
+    onJoinInvite: (String) -> Unit = {},
+) {
     val user by account.user.collectAsState()
     val profile = user
     if (profile == null) {
@@ -101,7 +113,9 @@ internal fun QookixAccountSettings(account: QookixAccount, favorites: ContentFav
             Surface(Modifier.fillMaxSize(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow) {
                 Column {
                     val labels = listOf(
-                        stringResource(R.string.qookix_tab_profile), stringResource(R.string.qookix_tab_security),
+                        stringResource(R.string.qookix_tab_profile),
+                        stringResource(R.string.qookix_tab_friends),
+                        stringResource(R.string.qookix_tab_security),
                         stringResource(R.string.qookix_tab_sync),
                     )
                     val selectedTab = tab.coerceIn(0, labels.lastIndex)
@@ -120,13 +134,11 @@ internal fun QookixAccountSettings(account: QookixAccount, favorites: ContentFav
                             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(QkSpacing.md),
                             verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
                         ) {
-                            actions.message?.let {
-                                Text(it, color = if (actions.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                            }
                             when (page) {
-                                0 -> QookixProfilePane(account, profile, profileRefresh, actions)
-                                1 -> QookixSecurityPane(account, actions)
-                                2 -> QookixSyncPane(account, favorites, actions)
+                                0 -> QookixProfilePane(account, profile, profileRefresh, actions, bridge)
+                                1 -> QookixFriendsPane(account, actions, onJoinInvite)
+                                2 -> QookixSecurityPane(account, actions)
+                                3 -> QookixSyncPane(account, favorites, actions)
                             }
                         }
                     }
@@ -184,9 +196,16 @@ private fun QookixIdentity(profile: QookixUser, busy: Boolean, onRefresh: () -> 
 }
 
 @Composable
-private fun QookixProfilePane(account: QookixAccount, profile: QookixUser, refresh: ProfileRefresh, actions: QookixActions) {
+private fun QookixProfilePane(
+    account: QookixAccount,
+    profile: QookixUser,
+    refresh: ProfileRefresh,
+    actions: QookixActions,
+    bridge: RustBridge? = null,
+) {
     var editNickname by remember { mutableStateOf(false) }
     var editEmail by remember { mutableStateOf(false) }
+    var confirmUnbind by remember { mutableStateOf(false) }
     val audit = when (profile.nicknameStatus) {
         "pending" -> stringResource(R.string.qookix_review_pending)
         "rejected" -> stringResource(R.string.qookix_review_rejected)
@@ -202,10 +221,52 @@ private fun QookixProfilePane(account: QookixAccount, profile: QookixUser, refre
     ) {
         TextButton(onClick = { editEmail = true }, enabled = !actions.busy) { Text(stringResource(R.string.qookix_email_change)) }
     }
+    val isBound = profile.mcVerified == true || (!profile.mcName.isNullOrBlank() && !profile.mcUuid.isNullOrBlank())
+    fun bindWithCurrentMc() {
+        val b = bridge ?: return
+        actions.run(R.string.qookix_mc_bound_ok) {
+            val token = suspendCancellableCoroutine<String> { cont ->
+                QookixApi(b).getMcAccessToken { r ->
+                    r.fold(
+                        onSuccess = { obj ->
+                            val t = obj.optText("access_token").orEmpty()
+                            if (t.isBlank()) cont.resumeWithException(IllegalStateException("mc_token_malformed"))
+                            else cont.resume(t)
+                        },
+                        onFailure = { cont.resumeWithException(it) },
+                    )
+                }
+            }
+            account.bindMinecraft(token)
+        }
+    }
     QookixSettingRow(
         R.string.qookix_minecraft_binding,
         qookixMinecraftBinding(profile, refresh),
-    )
+    ) {
+        if (bridge != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xxs)) {
+                if (isBound) {
+                    TextButton(onClick = ::bindWithCurrentMc, enabled = !actions.busy) {
+                        Text(stringResource(R.string.qookix_mc_refresh))
+                    }
+                    TextButton(onClick = { confirmUnbind = true }, enabled = !actions.busy) {
+                        Text(stringResource(R.string.qookix_mc_unbind), color = MaterialTheme.colorScheme.error)
+                    }
+                } else {
+                    TextButton(onClick = ::bindWithCurrentMc, enabled = !actions.busy) {
+                        Text(stringResource(R.string.qookix_mc_bind))
+                    }
+                }
+            }
+        }
+    }
+    if (confirmUnbind) {
+        QookixConfirm(R.string.qookix_mc_unbind, R.string.qookix_mc_unbind_confirm, { confirmUnbind = false }) {
+            confirmUnbind = false
+            actions.run(R.string.qookix_mc_unbound_ok) { account.unbindMinecraft() }
+        }
+    }
     if (editNickname) {
         QookixFormDialog(
             R.string.qookix_nickname,
@@ -270,7 +331,7 @@ private fun QookixSyncPane(account: QookixAccount, favorites: ContentFavorites, 
                 val cloud = account.cloudFavorites()
                 cloudCount = cloud.length()
                 val count = favorites.mergeFromCloud(cloud)
-                actions.message = context.getString(R.string.qookix_favorite_imported, count)
+                QkFeedback.show(context.getString(R.string.qookix_favorite_imported, count))
             }
         }, enabled = !actions.busy) { Text(stringResource(R.string.qookix_favorite_import)) }
     }
@@ -281,7 +342,7 @@ private fun QookixSyncPane(account: QookixAccount, favorites: ContentFavorites, 
                 val merged = account.syncFavorites(favorites.cloudSnapshot())
                 cloudCount = merged.length()
                 val count = favorites.mergeFromCloud(merged)
-                actions.message = context.getString(R.string.qookix_favorite_synced, count)
+                QkFeedback.show(context.getString(R.string.qookix_favorite_synced, count))
             }
         }
     }
@@ -325,7 +386,7 @@ internal class QookixActions(private val context: Context, private val scope: Co
         snapshotFlow { busy }.first { !it }
     }
 
-    fun run(@StringRes success: Int? = null, action: suspend () -> Unit) {
+    fun run(@StringRes success: Int? = null, notify: Boolean = true, action: suspend () -> Unit) {
         if (busy) return
         busy = true
         message = null
@@ -333,12 +394,18 @@ internal class QookixActions(private val context: Context, private val scope: Co
         scope.launch {
             try {
                 action()
-                if (success != null) message = context.getString(success)
+                if (success != null) {
+                    val text = context.getString(success)
+                    if (notify) QkFeedback.show(text)
+                    else message = text
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 failed = true
-                message = qookixErrorText(context, error)
+                val text = qookixErrorText(context, error)
+                if (notify) QkFeedback.showError(text)
+                else message = text
             } finally {
                 busy = false
             }

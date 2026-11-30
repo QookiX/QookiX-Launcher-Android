@@ -1,5 +1,7 @@
 package com.zhayi.qookix.compose.pages
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,11 +13,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +39,8 @@ import com.zhayi.qookix.R
 import com.zhayi.qookix.compose.theme.QkSpacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+
+private enum class QookixAuthMode { Login, Register, TwoFa, Forgot, VerifySent, ForgotSent }
 
 @Composable
 internal fun QookixSignInCard(account: QookixAccount, modifier: Modifier = Modifier) {
@@ -61,37 +68,99 @@ internal fun QookixSignInCard(account: QookixAccount, modifier: Modifier = Modif
 }
 
 @Composable
-private fun QookixLoginDialog(account: QookixAccount, onDismiss: () -> Unit) {
+internal fun QookixLoginDialog(account: QookixAccount, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
+    var mode by remember { mutableStateOf(QookixAuthMode.Login) }
     var login by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     var challenge by remember { mutableStateOf<String?>(null) }
+
+    var rUsername by remember { mutableStateOf("") }
+    var rEmail by remember { mutableStateOf("") }
+    var rPassword by remember { mutableStateOf("") }
+    var rNickname by remember { mutableStateOf("") }
+    var rInvite by remember { mutableStateOf("") }
+    var agreedTerms by remember { mutableStateOf(false) }
+    var policy by remember { mutableStateOf<QookixRegisterPolicy?>(null) }
+
+    var forgotLogin by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val canSubmit = !busy && if (challenge == null) login.isNotBlank() && password.isNotEmpty() else code.isNotBlank()
+    var errorCode by remember { mutableStateOf("") }
+    var info by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(mode) {
+        if (mode == QookixAuthMode.Register && policy == null) {
+            policy = runCatching { account.registerPolicy() }.getOrNull()
+        }
+    }
+
+    fun openUrl(url: String) {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    }
+
+    val canSubmit = !busy && when (mode) {
+        QookixAuthMode.Login -> login.isNotBlank() && password.isNotEmpty()
+        QookixAuthMode.TwoFa -> code.isNotBlank()
+        QookixAuthMode.Register -> policy?.turnstileRequired != true &&
+            rUsername.isNotBlank() && rEmail.isNotBlank() && rPassword.length >= 8 && agreedTerms &&
+            (policy?.inviteRequired != true || rInvite.isNotBlank())
+        QookixAuthMode.Forgot -> forgotLogin.isNotBlank()
+        QookixAuthMode.VerifySent, QookixAuthMode.ForgotSent -> true
+    }
 
     fun submit() {
         if (!canSubmit) return
         focusManager.clearFocus()
+        if (mode == QookixAuthMode.VerifySent || mode == QookixAuthMode.ForgotSent) {
+            mode = QookixAuthMode.Login
+            error = null
+            info = null
+            return
+        }
         busy = true
         error = null
+        errorCode = ""
+        info = null
         scope.launch {
             try {
-                val currentChallenge = challenge
-                if (currentChallenge == null) {
-                    challenge = account.login(login, password)
-                    password = ""
-                } else {
-                    account.verify(currentChallenge, code)
-                    challenge = null
+                when (mode) {
+                    QookixAuthMode.Login -> {
+                        val c = account.login(login, password)
+                        password = ""
+                        if (c == null) onDismiss() else {
+                            challenge = c
+                            mode = QookixAuthMode.TwoFa
+                        }
+                    }
+                    QookixAuthMode.TwoFa -> {
+                        account.verify(challenge.orEmpty(), code)
+                        challenge = null
+                        onDismiss()
+                    }
+                    QookixAuthMode.Register -> {
+                        val reply = account.register(rUsername, rEmail, rPassword, rNickname, rInvite, agreedTerms)
+                        rPassword = ""
+                        if (reply.emailVerificationRequired) {
+                            login = rUsername.trim()
+                            mode = QookixAuthMode.VerifySent
+                        } else {
+                            onDismiss()
+                        }
+                    }
+                    QookixAuthMode.Forgot -> {
+                        account.forgotPassword(forgotLogin)
+                        mode = QookixAuthMode.ForgotSent
+                    }
+                    else -> Unit
                 }
-                if (challenge == null) onDismiss()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failed: Exception) {
+                errorCode = (failed as? QookixServiceError)?.code.orEmpty()
                 error = qookixErrorText(context, failed)
             } finally {
                 busy = false
@@ -103,61 +172,208 @@ private fun QookixLoginDialog(account: QookixAccount, onDismiss: () -> Unit) {
         onDismissRequest = { if (!busy) onDismiss() },
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         title = {
-            Text(stringResource(if (challenge == null) R.string.qookix_account_title else R.string.qookix_2fa_title))
+            Text(
+                stringResource(
+                    when (mode) {
+                        QookixAuthMode.Register -> R.string.qookix_register_title
+                        QookixAuthMode.TwoFa -> R.string.qookix_2fa_title
+                        QookixAuthMode.Forgot, QookixAuthMode.ForgotSent -> R.string.qookix_forgot_title
+                        else -> R.string.qookix_account_title
+                    },
+                ),
+            )
         },
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
             ) {
-                if (challenge == null) {
-                    OutlinedTextField(
-                        value = login,
-                        onValueChange = { login = it },
-                        label = { Text(stringResource(R.string.qookix_account_username)) },
-                        enabled = !busy,
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text(stringResource(R.string.qookix_account_password)) },
-                        enabled = !busy,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else {
-                    OutlinedTextField(
-                        value = code,
-                        onValueChange = { code = it },
-                        label = { Text(stringResource(R.string.qookix_2fa_code)) },
-                        enabled = !busy,
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                when (mode) {
+                    QookixAuthMode.Login -> {
+                        OutlinedTextField(
+                            value = login,
+                            onValueChange = { login = it },
+                            label = { Text(stringResource(R.string.qookix_account_username)) },
+                            enabled = !busy,
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { password = it },
+                            label = { Text(stringResource(R.string.qookix_account_password)) },
+                            enabled = !busy,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            visualTransformation = PasswordVisualTransformation(),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            TextButton(enabled = !busy, onClick = {
+                                mode = QookixAuthMode.Register
+                                agreedTerms = false
+                                error = null
+                                errorCode = ""
+                            }) { Text(stringResource(R.string.qookix_register_action)) }
+                            TextButton(enabled = !busy, onClick = {
+                                mode = QookixAuthMode.Forgot
+                                forgotLogin = login
+                                error = null
+                                errorCode = ""
+                            }) { Text(stringResource(R.string.qookix_forgot_action)) }
+                        }
+                        if (errorCode == "email_not_verified" || errorCode == "email_unverified") {
+                            OutlinedButton(
+                                enabled = !busy && login.isNotBlank(),
+                                onClick = {
+                                    busy = true
+                                    error = null
+                                    scope.launch {
+                                        try {
+                                            account.resendVerification(login)
+                                            info = context.getString(R.string.qookix_resend_verify_sent)
+                                        } catch (e: Exception) {
+                                            error = qookixErrorText(context, e)
+                                        } finally {
+                                            busy = false
+                                        }
+                                    }
+                                },
+                            ) { Text(stringResource(R.string.qookix_resend_verify)) }
+                        }
+                    }
+
+                    QookixAuthMode.TwoFa -> {
+                        OutlinedTextField(
+                            value = code,
+                            onValueChange = { code = it },
+                            label = { Text(stringResource(R.string.qookix_2fa_code)) },
+                            enabled = !busy,
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    QookixAuthMode.Register -> {
+                        if (policy?.turnstileRequired == true) {
+                            Text(stringResource(R.string.qookix_register_turnstile_hint))
+                            Button(onClick = { openUrl("https://service.qookix.cn/register.html") }) {
+                                Text(stringResource(R.string.qookix_register_open_web))
+                            }
+                        } else {
+                            OutlinedTextField(
+                                value = rUsername,
+                                onValueChange = { rUsername = it },
+                                label = { Text(stringResource(R.string.qookix_account_username)) },
+                                enabled = !busy,
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            OutlinedTextField(
+                                value = rEmail,
+                                onValueChange = { rEmail = it },
+                                label = { Text(stringResource(R.string.qookix_register_email)) },
+                                enabled = !busy,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            OutlinedTextField(
+                                value = rPassword,
+                                onValueChange = { rPassword = it },
+                                label = { Text(stringResource(R.string.qookix_account_password)) },
+                                enabled = !busy,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                visualTransformation = PasswordVisualTransformation(),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            OutlinedTextField(
+                                value = rNickname,
+                                onValueChange = { rNickname = it },
+                                label = { Text(stringResource(R.string.qookix_register_nickname_opt)) },
+                                enabled = !busy,
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            if (policy?.inviteRequired == true) {
+                                OutlinedTextField(
+                                    value = rInvite,
+                                    onValueChange = { rInvite = it },
+                                    label = { Text(stringResource(R.string.qookix_register_invite_code)) },
+                                    enabled = !busy,
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = agreedTerms, onCheckedChange = { agreedTerms = it }, enabled = !busy)
+                                Text(
+                                    stringResource(R.string.qookix_register_agree_terms),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(onClick = {
+                                    openUrl(policy?.termsUrl ?: "https://docs.qookix.cn/agreement.html")
+                                }) { Text(stringResource(R.string.qookix_register_view_terms)) }
+                            }
+                        }
+                    }
+
+                    QookixAuthMode.Forgot -> {
+                        Text(stringResource(R.string.qookix_forgot_hint), style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(
+                            value = forgotLogin,
+                            onValueChange = { forgotLogin = it },
+                            label = { Text(stringResource(R.string.qookix_account_username)) },
+                            enabled = !busy,
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    QookixAuthMode.VerifySent -> Text(stringResource(R.string.qookix_verify_sent))
+                    QookixAuthMode.ForgotSent -> Text(stringResource(R.string.qookix_forgot_sent))
                 }
+                info?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
-            TextButton(onClick = ::submit, enabled = canSubmit) {
-                Text(stringResource(if (busy) R.string.qookix_account_signing_in else R.string.qookix_account_login))
+            if (mode == QookixAuthMode.Register && policy?.turnstileRequired == true) {
+                TextButton(onClick = { mode = QookixAuthMode.Login }) {
+                    Text(stringResource(R.string.qookix_back_to_login))
+                }
+            } else {
+                TextButton(onClick = ::submit, enabled = canSubmit) {
+                    Text(
+                        stringResource(
+                            when (mode) {
+                                QookixAuthMode.Register ->
+                                    if (busy) R.string.qookix_register_submitting else R.string.qookix_register_submit
+                                QookixAuthMode.Forgot -> R.string.qookix_forgot_send
+                                QookixAuthMode.VerifySent, QookixAuthMode.ForgotSent -> R.string.qookix_back_to_login
+                                else -> if (busy) R.string.qookix_account_signing_in else R.string.qookix_account_login
+                            },
+                        ),
+                    )
+                }
             }
         },
         dismissButton = {
             TextButton(enabled = !busy, onClick = {
-                if (challenge == null) {
+                if (mode == QookixAuthMode.Login) {
                     onDismiss()
                 } else {
+                    mode = QookixAuthMode.Login
                     challenge = null
                     code = ""
                     error = null
+                    errorCode = ""
+                    info = null
                 }
             }) {
-                Text(stringResource(if (challenge == null) R.string.dialog_cancel else R.string.qookix_back_to_login))
+                Text(stringResource(if (mode == QookixAuthMode.Login) R.string.dialog_cancel else R.string.qookix_back_to_login))
             }
         },
     )

@@ -85,7 +85,7 @@ public final class ControlGroupDialog {
 
         for (String id : ids) {
             ControlLayerData layer = findLayer(controls, id);
-            String label = (layer != null && layer.name != null && !layer.name.isBlank())
+            String label = (layer != null && layer.name != null && !layer.name.trim().isEmpty())
                     ? layer.name : shortName(id);
             int count = counts.getOrDefault(id, 0);
 
@@ -117,8 +117,14 @@ public final class ControlGroupDialog {
             int gap = ControlEditorUi.dp(context, 6);
             TextView up = ControlEditorUi.pillButton(context, "↑", false, v -> moveGroup(layout, controls, id, -1, column, row));
             TextView down = ControlEditorUi.pillButton(context, "↓", false, v -> moveGroup(layout, controls, id, 1, column, row));
-            ((LinearLayout.LayoutParams) up.getLayoutParams()).rightMargin = gap;
-            ((LinearLayout.LayoutParams) down.getLayoutParams()).rightMargin = gap;
+            LinearLayout.LayoutParams upLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            upLp.rightMargin = gap;
+            up.setLayoutParams(upLp);
+            LinearLayout.LayoutParams downLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            downLp.rightMargin = gap;
+            down.setLayoutParams(downLp);
 
             TextView edit = ControlEditorUi.pillButton(
                     context, context.getString(R.string.qk_control_groups_edit), false, v -> {

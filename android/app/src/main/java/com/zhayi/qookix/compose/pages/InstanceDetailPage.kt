@@ -9,7 +9,10 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableStateOf
@@ -111,12 +114,13 @@ import com.zhayi.qookix.compose.motion.QookiX
  * 不再像旧界面那样为实例文件单独写一份。
  */
 @Composable
-fun InstanceDetailPage(
+internal fun InstanceDetailPage(
     state: InstanceDetailUiState,
     onTabChange: (InstanceTab) -> Unit,
     onBack: () -> Unit,
     onLaunch: () -> Unit,
     onOpenFiles: () -> Unit,
+    qookixAccount: QookixAccount? = null,
     /** 游戏文件检查报告：非 null 表示缺文件，显示提示条 + 「补全缺失文件」按钮。 */
     fileReport: FileReportUi? = null,
     /** 触发补全缺失文件（走 repair_instance_files）。 */
@@ -550,7 +554,7 @@ fun InstanceDetailPage(
                     usage = null,
                 )
                 InstanceTab.Logs -> LogsTab(state, onLoadLog, onExportLog, onSaveLog)
-                InstanceTab.Crash -> CrashTab(state, onLoadCrashes, onAnalyzeCrash, onCopyCrashText, onViewCrashRaw)
+                InstanceTab.Crash -> CrashTab(state, onLoadCrashes, onAnalyzeCrash, onCopyCrashText, onViewCrashRaw, qookixAccount)
             }
         }
             }   // ← else（推迟一帧的 tab 内容）
@@ -953,24 +957,21 @@ private fun ContentTab(
         )
 
         if (searchOpen) {
-            OutlinedTextField(
+            com.zhayi.qookix.compose.ui.QkCompactSearchField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
+                placeholder = stringResource(R.string.instance_detail_search_placeholder),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.xxs),
-                singleLine = true,
-                placeholder = { Text(stringResource(R.string.instance_detail_search_placeholder)) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = {
-                    IconButton(onClick = {
-                        if (searchQuery.isNotEmpty()) {
-                            searchQuery = ""
-                        } else {
-                            searchOpen = false
-                        }
-                    }) {
-                        Icon(Icons.Filled.Close, contentDescription = null)
+                trailing = {
+                    IconButton(
+                        onClick = {
+                            if (searchQuery.isNotEmpty()) searchQuery = "" else searchOpen = false
+                        },
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(16.dp))
                     }
                 },
             )
@@ -1376,6 +1377,7 @@ private fun CrashTab(
     onCopyCrashText: ((String) -> Unit)? = null,
     /** 查看崩溃报告原文（2026-10-21 补：getCrashReportContent 一直没 UI）。 */
     onViewRaw: (String, (Result<String>) -> Unit) -> Unit = { _, _ -> },
+    qookixAccount: QookixAccount? = null,
 ) {
     LaunchedEffect(state.id) { onLoadCrashes() }
 
@@ -1421,6 +1423,81 @@ private fun CrashTab(
     // 查看原文对话框（2026-10-21 补）
     var rawFilename by remember { mutableStateOf<String?>(null) }
     var rawContent by remember { mutableStateOf<String?>(null) }
+    val aiContext = androidx.compose.ui.platform.LocalContext.current
+    val aiScope = rememberCoroutineScope()
+    val qookixUser = qookixAccount?.user?.collectAsState()?.value
+    var aiLoginOpen by remember { mutableStateOf(false) }
+    var aiConsentFile by remember { mutableStateOf<String?>(null) }
+    var aiTargetFile by remember { mutableStateOf<String?>(null) }
+    var aiLoading by remember { mutableStateOf(false) }
+    var aiError by remember { mutableStateOf<String?>(null) }
+    var aiResult by remember { mutableStateOf<CrashAiAnalysis?>(null) }
+
+    fun startAiAnalyze(fname: String) {
+        val acc = qookixAccount ?: return
+        aiTargetFile = fname
+        aiLoading = true
+        aiError = null
+        aiResult = null
+        onViewRaw(fname) { r ->
+            r.onSuccess { text ->
+                aiScope.launch {
+                    try {
+                        val parts = state.subtitle.split(" · ")
+                        val payload = buildCrashAiPayload(
+                            parts.lastOrNull().orEmpty(),
+                            parts.firstOrNull().orEmpty(),
+                            text,
+                            state.crashHint,
+                        )
+                        aiResult = acc.analyzeCrashWithAi(payload)
+                    } catch (e: Exception) {
+                        aiError = qookixErrorText(aiContext, e)
+                    } finally {
+                        aiLoading = false
+                    }
+                }
+            }
+            r.onFailure {
+                aiLoading = false
+                aiError = it.message ?: "读取失败"
+            }
+        }
+    }
+
+    if (aiLoginOpen && qookixAccount != null) {
+        QookixLoginDialog(qookixAccount) { aiLoginOpen = false }
+    }
+    aiConsentFile?.let { fname ->
+        AlertDialog(
+            onDismissRequest = { aiConsentFile = null },
+            title = { Text(stringResource(R.string.qookix_crash_ai_consent_title)) },
+            text = { Text(stringResource(R.string.qookix_crash_ai_consent_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    saveCrashAiConsent(aiContext)
+                    aiConsentFile = null
+                    startAiAnalyze(fname)
+                }) { Text(stringResource(R.string.dialog_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { aiConsentFile = null }) { Text(stringResource(R.string.dialog_cancel)) }
+            },
+        )
+    }
+    aiTargetFile?.let { fname ->
+        QookixCrashAiDialog(
+            filename = fname,
+            loading = aiLoading,
+            error = aiError,
+            analysis = aiResult,
+            onFeedback = { helpful ->
+                val hash = aiResult?.hash ?: return@QookixCrashAiDialog
+                aiScope.launch { runCatching { qookixAccount?.submitCrashAiFeedback(hash, helpful) } }
+            },
+            onDismiss = { aiTargetFile = null },
+        )
+    }
     rawFilename?.let { fname ->
         CrashReportDialog(
             title = fname,
@@ -1466,6 +1543,18 @@ private fun CrashTab(
                     }
                     FilledTonalButton(onClick = { onAnalyze(name) }) {
                         Text(stringResource(R.string.instance_detail_analyze))
+                    }
+                    if (qookixAccount != null) {
+                        Spacer(Modifier.width(8.dp))
+                        FilledTonalButton(onClick = {
+                            when {
+                                qookixUser == null -> aiLoginOpen = true
+                                !hasCrashAiConsent(aiContext) -> aiConsentFile = name
+                                else -> startAiAnalyze(name)
+                            }
+                        }) {
+                            Text(stringResource(R.string.qookix_crash_ai_btn))
+                        }
                     }
                     Spacer(Modifier.width(8.dp))
                     OutlinedButton(onClick = {

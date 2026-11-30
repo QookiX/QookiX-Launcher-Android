@@ -11,6 +11,7 @@ use super::*;
 
 pub(crate) const HANDLED: &[&str] = &[
     "list_accounts",
+    "get_mc_access_token",
     "add_account",
     "remove_account",
     "select_account",
@@ -55,6 +56,32 @@ async fn run(cmd: &str, p: &Value) -> String {
             }).collect::<Vec<_>>()),
             Err(e) => err(e),
         },
+        "get_mc_access_token" => {
+            let uuid = p.get("uuid").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty());
+            let accounts = match list_accounts().await {
+                Ok(v) => v,
+                Err(e) => return err(e),
+            };
+            let target = if let Some(u) = uuid {
+                accounts.into_iter().find(|a| a.uuid == u)
+            } else {
+                accounts.into_iter().find(|a| a.account_type == crate::models::AccountType::Microsoft)
+            };
+            let Some(account) = target else {
+                return err("mc_no_account");
+            };
+            if account.account_type != crate::models::AccountType::Microsoft {
+                return err("mc_offline_account");
+            }
+            match crate::accounts::minecraft_access_token(&account).await {
+                Ok(token) => ok(serde_json::json!({
+                    "access_token": token,
+                    "username": account.username,
+                    "uuid": account.uuid,
+                })),
+                Err(e) => err(format!("获取正版令牌失败：{e}")),
+            }
+        }
         "list_skins" => match list_skins().await {
             Ok(v) => ok(v),
             Err(e) => err(e),

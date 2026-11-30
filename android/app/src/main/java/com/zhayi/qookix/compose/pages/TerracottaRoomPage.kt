@@ -14,18 +14,26 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -38,12 +46,29 @@ import com.zhayi.qookix.compose.theme.QkSpacing
 import com.zhayi.qookix.compose.ui.QkFeedback
 
 @Composable
-internal fun TerracottaRoomPage(controls: TerracottaRoomControls) {
+internal fun TerracottaRoomPage(
+    controls: TerracottaRoomControls,
+    qookixAccount: QookixAccount? = null,
+) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val clipboard = context.getSystemService(ClipboardManager::class.java)
+    val scope = rememberCoroutineScope()
     val room = controls.state
     var roomInput by rememberSaveable { mutableStateOf("") }
+    val qookixUser = qookixAccount?.user?.collectAsState()?.value
+    val activeShare = qookixAccount?.activeShare?.collectAsState()?.value
+    var shareDialogOpen by remember { mutableStateOf(false) }
+    var shareTitle by rememberSaveable { mutableStateOf("") }
+    var shareVisibility by rememberSaveable { mutableStateOf("friends") }
+    var shareVersion by rememberSaveable { mutableStateOf("") }
+    var shareBusy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(room.hosting) {
+        if (!room.hosting && activeShare != null) {
+            qookixAccount?.stopShare()
+        }
+    }
     val code = roomInput.trim()
     val invalidCode = code.isNotEmpty() && !validTerracottaRoomCode(code)
     val canAct = controls.enabled && !controls.busy
@@ -72,6 +97,33 @@ internal fun TerracottaRoomPage(controls: TerracottaRoomControls) {
                 enabled = canAct && !room.guesting,
             ) {
                 Text(stringResource(if (room.hosting) R.string.multiplayer_tunnel_stop else R.string.multiplayer_tunnel_start))
+            }
+            if (room.hosting && room.code.isNotBlank() && qookixUser != null) {
+                if (activeShare != null) {
+                    Text(
+                        stringResource(
+                            if (activeShare.visibility == "public") R.string.qookix_room_share_active_public
+                            else R.string.qookix_room_share_active_friends,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    OutlinedButton(
+                        enabled = !shareBusy,
+                        onClick = {
+                            shareBusy = true
+                            scope.launch {
+                                runCatching { qookixAccount.stopShare() }
+                                shareBusy = false
+                            }
+                        },
+                    ) { Text(stringResource(R.string.qookix_room_share_stop)) }
+                } else {
+                    OutlinedButton(
+                        enabled = !shareBusy,
+                        onClick = { shareDialogOpen = true },
+                    ) { Text(stringResource(R.string.qookix_room_share_btn)) }
+                }
             }
         }
     }
@@ -137,7 +189,9 @@ internal fun TerracottaRoomPage(controls: TerracottaRoomControls) {
             room.phase == "exception" -> stringResource(R.string.multiplayer_join_failed)
             else -> null
         }
-        message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+        LaunchedEffect(message) {
+            if (!message.isNullOrBlank()) QkFeedback.showError(message)
+        }
         if (controls.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (maxWidth >= 560.dp) {
@@ -152,6 +206,67 @@ internal fun TerracottaRoomPage(controls: TerracottaRoomControls) {
                 }
             }
         }
+        if (shareDialogOpen && qookixAccount != null) {
+        AlertDialog(
+            onDismissRequest = { if (!shareBusy) shareDialogOpen = false },
+            title = { Text(stringResource(R.string.qookix_room_share_btn)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(QkSpacing.sm)) {
+                    OutlinedTextField(
+                        value = shareTitle,
+                        onValueChange = { shareTitle = it.take(60) },
+                        label = { Text(stringResource(R.string.qookix_room_share_title_label)) },
+                        singleLine = true,
+                        enabled = !shareBusy,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = shareVersion,
+                        onValueChange = { shareVersion = it.take(32) },
+                        label = { Text(stringResource(R.string.qookix_public_rooms_version_hint)) },
+                        singleLine = true,
+                        enabled = !shareBusy,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
+                        FilterChip(
+                            selected = shareVisibility == "friends",
+                            onClick = { shareVisibility = "friends" },
+                            label = { Text(stringResource(R.string.qookix_room_share_vis_friends)) },
+                        )
+                        FilterChip(
+                            selected = shareVisibility == "public",
+                            onClick = { shareVisibility = "public" },
+                            label = { Text(stringResource(R.string.qookix_room_share_vis_public)) },
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !shareBusy && room.code.isNotBlank(),
+                    onClick = {
+                        shareBusy = true
+                        scope.launch {
+                            try {
+                                qookixAccount.shareRoom(room.code, shareVisibility, shareTitle, shareVersion, "")
+                                shareDialogOpen = false
+                            } catch (e: Exception) {
+                                QkFeedback.showError(qookixErrorText(context, e))
+                            } finally {
+                                shareBusy = false
+                            }
+                        }
+                    },
+                ) { Text(stringResource(R.string.dialog_confirm)) }
+            },
+            dismissButton = {
+                TextButton(enabled = !shareBusy, onClick = { shareDialogOpen = false }) {
+                    Text(stringResource(R.string.dialog_cancel))
+                }
+            },
+        )
+    }
     }
 }
 

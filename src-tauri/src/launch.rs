@@ -1572,9 +1572,19 @@ fn resolve_memory_limits(
     instance: &MinecraftProfile,
     raw: &std::collections::HashMap<String, serde_json::Value>,
 ) -> (i32, i32) {
+    let memory_mode = raw
+        .get("memory_mode")
+        .or_else(|| raw.get("memoryMode"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("auto");
+    let global_max = if memory_mode == "manual" {
+        raw_i64(raw, &["max_memory_mb", "maxMemoryMb"]).map(|v| v as i32)
+    } else {
+        None
+    };
     crate::launch_compat::clamp_memory_limits(
         instance.max_memory_mb,
-        raw_i64(raw, &["max_memory_mb", "maxMemoryMb"]).map(|v| v as i32),
+        global_max,
         raw_i64(raw, &["min_memory_mb", "minMemoryMb"]).map(|v| v as i32),
         crate::launch_compat::read_device_ram_mb(),
     )

@@ -205,7 +205,15 @@ pub async fn check(instance_id: &str) -> Result<Option<RendererIssue>, String> {
         ));
     }
     let evidence = collect_evidence(&log, &used_key);
-    let recommended = crate::launch::auto_renderer_for(&instance.mc_version).to_string();
+    let has_sodium = crate::settings::instances_root()
+        .await
+        .map(|root| has_sodium_mod(&root.join(instance_id)))
+        .unwrap_or(false);
+    let recommended = if has_sodium {
+        "mobileglues".to_string()
+    } else {
+        crate::launch::auto_renderer_for(&instance.mc_version).to_string()
+    };
     crate::util::log_line(&format!(
         "[launcher] 渲染器健康检查：实例={} 版本={} 本次={} 推荐={} 证据={} 条",
         instance_id,
@@ -218,7 +226,6 @@ pub async fn check(instance_id: &str) -> Result<Option<RendererIssue>, String> {
         return Ok(None);
     }
 
-    let recommended = crate::launch::auto_renderer_for(&instance.mc_version).to_string();
     // 已经用的是推荐渲染器 → 没什么可切的，别打扰用户
     if recommended == used_key {
         return Ok(None);
@@ -324,4 +331,45 @@ async fn renderer_installed(renderer_key: &str) -> bool {
     }
     // 随包 natives 的落地目录（launch 里同样以 `files/natives` 为兜底路径）
     std::path::Path::new(&data_dir).join("natives").join(lib).exists()
+}
+
+/// 检查实例 `mods/` 下是否启用了 Sodium / Embeddium / Rubidium。
+/// 带这类模组时不能建议切回 GL4ES（GL4ES 仅支持到 OpenGL 2.1）。
+fn has_sodium_mod(instance_dir: &std::path::Path) -> bool {
+    let mods_dir = instance_dir.join("mods");
+    let Ok(entries) = std::fs::read_dir(mods_dir) else {
+        return false;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+        if !name.ends_with(".jar") {
+            continue;
+        }
+        if name.contains("sodium") || name.contains("embeddium") || name.contains("rubidium") {
+            return true;
+        }
+    }
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::has_sodium_mod;
+
+    #[test]
+    fn detects_enabled_sodium_mods_only() {
+        let dir = std::env::temp_dir().join(format!("qookix_rh_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(!has_sodium_mod(&dir));
+
+        let mods = dir.join("mods");
+        std::fs::create_dir_all(&mods).unwrap();
+        std::fs::write(mods.join("sodium-fabric-0.5.8.jar.disabled"), b"").unwrap();
+        assert!(!has_sodium_mod(&dir));
+
+        std::fs::write(mods.join("sodium-fabric-0.5.8.jar"), b"").unwrap();
+        assert!(has_sodium_mod(&dir));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

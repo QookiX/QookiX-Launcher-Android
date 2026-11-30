@@ -758,7 +758,7 @@ internal fun MultiplayerRoute(
         onOpenFrp = { onNavigate(NavDestination.Frp) },
         onOpenFrpRooms = { onNavigate(NavDestination.FrpRooms) },
         onRetry = { reload() },
-        tunnelContent = { TerracottaRoomPage(tunnel) },
+        tunnelContent = { TerracottaRoomPage(tunnel, qookixAccount) },
         friendRoomsContent = {
             QookixFriendRoomsPage(
                 qookixAccount,

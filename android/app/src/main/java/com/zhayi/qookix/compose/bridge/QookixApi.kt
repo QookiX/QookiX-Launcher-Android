@@ -248,6 +248,10 @@ class QookixApi(private val bridge: RustBridge) {
     /** 账号列表。 */
     fun listAccounts(onResult: (Result<JSONArray>) -> Unit) = callArr("list_accounts", null, onResult)
 
+    /** 获取已登录微软正版账号的 Minecraft 访问令牌（用于绑定 QookiX 账号）。 */
+    fun getMcAccessToken(uuid: String? = null, onResult: (Result<JSONObject>) -> Unit) =
+        callObj("get_mc_access_token", uuid?.let { JSONObject().put("uuid", it) }, onResult)
+
     /** 离线登录（新增离线账号）。 */
     fun addAccount(username: String, onResult: (Result<String>) -> Unit) =
         call("add_account", JSONObject().put("username", username), onResult)

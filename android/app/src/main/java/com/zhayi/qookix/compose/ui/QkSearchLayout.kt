@@ -4,7 +4,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
@@ -36,8 +36,10 @@ internal fun QkCompactSearchField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
@@ -45,6 +47,7 @@ internal fun QkCompactSearchField(
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
+        enabled = enabled,
         modifier = modifier.onFocusChanged { focused = it.isFocused }
             .semantics { contentDescription = placeholder },
         singleLine = true,
@@ -54,7 +57,7 @@ internal fun QkCompactSearchField(
         keyboardActions = keyboardActions,
         decorationBox = { input ->
             Row(
-                modifier = Modifier.heightIn(min = 40.dp)
+                modifier = Modifier.height(40.dp)
                     .border(1.dp, if (focused) colors.primary else colors.outline, MaterialTheme.shapes.extraLarge)
                     .padding(horizontal = 12.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -66,6 +69,7 @@ internal fun QkCompactSearchField(
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     input()
                 }
+                trailing?.invoke()
             }
         },
     )
