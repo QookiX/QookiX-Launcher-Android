@@ -12,7 +12,7 @@ import androidx.compose.foundation.LocalIndication
 import com.zhayi.qookix.compose.motion.pressScale
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,7 +42,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -62,6 +62,10 @@ import androidx.compose.ui.unit.dp
 import com.zhayi.qookix.R
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.zhayi.qookix.compose.ui.QkAppear
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkErrorBar
+import com.zhayi.qookix.compose.ui.QkIconButton
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -135,43 +139,29 @@ fun InstancesPage(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
+            contentPadding = PaddingValues(start = QkSpacing.md, end = QkSpacing.md, top = QkSpacing.xxs, bottom = QkSpacing.md),
             verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
         ) {
             // 写操作失败的错误条（例如删除实例失败）：不弹窗、不打断，
             // 但必须说出来 —— 以前失败是静默的，用户以为删掉了。
             if (error != null) {
                 item(key = "error-banner") {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.errorContainer,
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = error,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                            )
-                            if (onRetry != null) {
-                                TextButton(onClick = onRetry) {
-                                    Text(stringResource(R.string.first_run_retry))
-                                }
-                            }
-                        }
-                    }
+                    QkErrorBar(
+                        message = error,
+                        actionText = if (onRetry != null) stringResource(R.string.first_run_retry) else null,
+                        onAction = onRetry,
+                    )
                 }
             }
             // 新建分组按钮（2026-10-21 补）
             item(key = "new-group") {
-                TextButton(onClick = { showNewGroupDialog = true }) {
-                    Icon(Icons.Filled.Add, null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.instances_group_new))
-                }
+                QkButton(
+                    text = stringResource(R.string.instances_group_new),
+                    onClick = { showNewGroupDialog = true },
+                    tone = QkButtonTone.Text,
+                    icon = Icons.Filled.Add,
+                    compact = true,
+                )
             }
             state.sections.forEachIndexed { sIdx, section ->
                 val isRealGroup = section.key != "all" && section.key != "__ungrouped__"
@@ -190,15 +180,17 @@ fun InstancesPage(
                 }
                 itemsIndexed(section.items, key = { _, it -> it.id }) { idx, inst ->
                     // 入场动画：按位置错开 40ms（只在首次组合时播）
-                    QkAppear(index = idx, scope = "instances") {
-                        InstanceCard(
-                            inst = inst,
-                            onClick = { onOpen(inst.id) },
-                            onLongClick = { menuTarget = inst },
-                            onLaunch = { onLaunch(inst.id) },
-                            busy = inst.id in pendingIds,
-                            task = taskFor(inst.id),
-                        )
+                    Box(modifier = Modifier.animateItem()) {
+                        QkAppear(index = idx, scope = "instances") {
+                            InstanceCard(
+                                inst = inst,
+                                onClick = { onOpen(inst.id) },
+                                onLongClick = { menuTarget = inst },
+                                onLaunch = { onLaunch(inst.id) },
+                                busy = inst.id in pendingIds,
+                                task = taskFor(inst.id),
+                            )
+                        }
                     }
                 }
                 item(key = "s-${section.key}") { Spacer(Modifier.height(QkSpacing.xxs)) }
@@ -213,7 +205,7 @@ fun InstancesPage(
     //      （万一手滑长按，看到菜单可以直接点别处取消，不会直接进删除确认）
     //   2. 将来加「重命名 / 复制 / 导出」时不用改交互
     menuTarget?.let { target ->
-        AlertDialog(
+        QkDialog(
             onDismissRequest = { menuTarget = null },
             title = { Text(target.name) },
             text = {
@@ -225,29 +217,38 @@ fun InstancesPage(
                 }
             },
             confirmButton = {
-                Row {
-                    TextButton(onClick = {
-                        menuTarget = null
-                        onTogglePin(target.id)
-                    }) {
-                        Text(
-                            if (target.id in pinnedIds) stringResource(R.string.instances_unpin)
-                            else stringResource(R.string.instances_pin)
-                        )
-                    }
-                    TextButton(onClick = {
-                        menuTarget = null
-                        onOpen(target.id)
-                    }) { Text(stringResource(R.string.instances_open)) }
+                Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
+                    QkButton(
+                        text = if (target.id in pinnedIds) stringResource(R.string.instances_unpin)
+                        else stringResource(R.string.instances_pin),
+                        onClick = {
+                            menuTarget = null
+                            onTogglePin(target.id)
+                        },
+                        tone = QkButtonTone.Text,
+                        compact = true,
+                    )
+                    QkButton(
+                        text = stringResource(R.string.instances_open),
+                        onClick = {
+                            menuTarget = null
+                            onOpen(target.id)
+                        },
+                        tone = QkButtonTone.Tonal,
+                        compact = true,
+                    )
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    menuTarget = null
-                    deleteTarget = target
-                }) {
-                    Text(stringResource(R.string.instances_delete), color = MaterialTheme.colorScheme.error)
-                }
+                QkButton(
+                    text = stringResource(R.string.instances_delete),
+                    onClick = {
+                        menuTarget = null
+                        deleteTarget = target
+                    },
+                    tone = QkButtonTone.Danger,
+                    compact = true,
+                )
             },
         )
     }
@@ -257,23 +258,31 @@ fun InstancesPage(
     // ⚠️ 删除实例是**不可撤销**的，而且会连同该实例的存档一起删。
     // 所以文案里必须说清楚「存档会一起删」—— 用户可能以为只删配置。
     deleteTarget?.let { target ->
-        AlertDialog(
+        QkDialog(
             onDismissRequest = { deleteTarget = null },
             title = { Text(stringResource(R.string.instances_delete_title, target.name)) },
             text = {
                 Text(stringResource(R.string.instances_delete_message))
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val t = target
-                    deleteTarget = null
-                    onDelete(t)
-                }) {
-                    Text(stringResource(R.string.instances_delete), color = MaterialTheme.colorScheme.error)
-                }
+                QkButton(
+                    text = stringResource(R.string.instances_delete),
+                    onClick = {
+                        val t = target
+                        deleteTarget = null
+                        onDelete(t)
+                    },
+                    tone = QkButtonTone.Danger,
+                    compact = true,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) { Text(stringResource(R.string.instances_cancel)) }
+                QkButton(
+                    text = stringResource(R.string.instances_cancel),
+                    onClick = { deleteTarget = null },
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             },
         )
     }
@@ -281,7 +290,7 @@ fun InstancesPage(
     // ── 分组管理对话框（2026-10-21 补）──────────────────────────────
     if (showNewGroupDialog) {
         var name by remember { mutableStateOf("") }
-        AlertDialog(
+        QkDialog(
             onDismissRequest = { showNewGroupDialog = false },
             title = { Text(stringResource(R.string.instances_group_new)) },
             text = {
@@ -293,13 +302,23 @@ fun InstancesPage(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    if (name.isNotBlank()) onCreateGroup(name.trim())
-                    showNewGroupDialog = false
-                }) { Text(stringResource(R.string.instances_group_confirm)) }
+                QkButton(
+                    text = stringResource(R.string.instances_group_confirm),
+                    onClick = {
+                        if (name.isNotBlank()) onCreateGroup(name.trim())
+                        showNewGroupDialog = false
+                    },
+                    tone = QkButtonTone.Filled,
+                    compact = true,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { showNewGroupDialog = false }) { Text(stringResource(R.string.instances_group_cancel)) }
+                QkButton(
+                    text = stringResource(R.string.instances_group_cancel),
+                    onClick = { showNewGroupDialog = false },
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             },
         )
     }
@@ -307,7 +326,7 @@ fun InstancesPage(
         val id = pair.first
         val oldName = pair.second
         var name by remember(oldName) { mutableStateOf(oldName) }
-        AlertDialog(
+        QkDialog(
             onDismissRequest = { renameGroup = null },
             title = { Text(stringResource(R.string.instances_group_rename)) },
             text = {
@@ -319,29 +338,49 @@ fun InstancesPage(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    if (name.isNotBlank()) onRenameGroup(id, name.trim())
-                    renameGroup = null
-                }) { Text(stringResource(R.string.instances_group_confirm)) }
+                QkButton(
+                    text = stringResource(R.string.instances_group_confirm),
+                    onClick = {
+                        if (name.isNotBlank()) onRenameGroup(id, name.trim())
+                        renameGroup = null
+                    },
+                    tone = QkButtonTone.Filled,
+                    compact = true,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { renameGroup = null }) { Text(stringResource(R.string.instances_group_cancel)) }
+                QkButton(
+                    text = stringResource(R.string.instances_group_cancel),
+                    onClick = { renameGroup = null },
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             },
         )
     }
     deleteGroupId?.let { id ->
-        AlertDialog(
+        QkDialog(
             onDismissRequest = { deleteGroupId = null },
             title = { Text(stringResource(R.string.instances_group_delete)) },
             text = { Text(stringResource(R.string.instances_group_delete)) },
             confirmButton = {
-                TextButton(onClick = {
-                    onDeleteGroup(id)
-                    deleteGroupId = null
-                }) { Text(stringResource(R.string.instances_group_delete), color = MaterialTheme.colorScheme.error) }
+                QkButton(
+                    text = stringResource(R.string.instances_group_delete),
+                    onClick = {
+                        onDeleteGroup(id)
+                        deleteGroupId = null
+                    },
+                    tone = QkButtonTone.Danger,
+                    compact = true,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { deleteGroupId = null }) { Text(stringResource(R.string.instances_group_cancel)) }
+                QkButton(
+                    text = stringResource(R.string.instances_group_cancel),
+                    onClick = { deleteGroupId = null },
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             },
         )
     }
@@ -370,7 +409,7 @@ private fun SectionHeader(
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(QkSpacing.xs))
         Text(
             text = count.toString(),
             style = MaterialTheme.typography.labelMedium,
@@ -379,21 +418,18 @@ private fun SectionHeader(
         if (canManage) {
             Spacer(Modifier.weight(1f))
             if (canMoveUp) {
-                IconButton(onClick = onMoveUp, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Filled.KeyboardArrowUp, null, modifier = Modifier.size(18.dp))
-                }
+                QkIconButton(icon = Icons.Filled.KeyboardArrowUp, contentDescription = null, onClick = onMoveUp)
             }
             if (canMoveDown) {
-                IconButton(onClick = onMoveDown, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Filled.KeyboardArrowDown, null, modifier = Modifier.size(18.dp))
-                }
+                QkIconButton(icon = Icons.Filled.KeyboardArrowDown, contentDescription = null, onClick = onMoveDown)
             }
-            IconButton(onClick = onRename, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Filled.Edit, null, modifier = Modifier.size(16.dp))
-            }
-            IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Filled.DeleteOutline, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
-            }
+            QkIconButton(icon = Icons.Filled.Edit, contentDescription = null, onClick = onRename)
+            QkIconButton(
+                icon = Icons.Filled.DeleteOutline,
+                contentDescription = null,
+                onClick = onDelete,
+                tint = MaterialTheme.colorScheme.error,
+            )
         }
     }
 }
@@ -524,7 +560,7 @@ private fun InstanceCard(
                 }
             }
 
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(QkSpacing.sm))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -567,18 +603,20 @@ private fun InstanceCard(
                 ) else androidx.compose.material3.CircularProgressIndicator(
                     progress = { loaderProgress.fraction }, modifier = Modifier.size(20.dp), strokeWidth = 2.dp,
                 )
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.width(QkSpacing.md))
             } else if (busy) {
                 // 写操作在飞（删除中）：转圈替代启动按钮，顺便告诉用户「在处理」
                 androidx.compose.material3.CircularProgressIndicator(
                     modifier = Modifier.size(20.dp),
                     strokeWidth = 2.dp,
                 )
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.width(QkSpacing.md))
             } else {
-                IconButton(onClick = onLaunch) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.instances_launch))
-                }
+                QkIconButton(
+                    icon = Icons.Filled.PlayArrow,
+                    contentDescription = stringResource(R.string.instances_launch),
+                    onClick = onLaunch,
+                )
             }
         }
     }

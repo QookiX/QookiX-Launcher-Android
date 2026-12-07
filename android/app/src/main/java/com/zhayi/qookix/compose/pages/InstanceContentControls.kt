@@ -46,8 +46,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.PaddingValues
 import com.zhayi.qookix.R
 import com.zhayi.qookix.compose.theme.QkSpacing
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkCard
+import com.zhayi.qookix.compose.ui.QkIconButton
 
 @Composable
 internal fun InstanceContentToolbar(
@@ -177,23 +182,35 @@ private fun ContentToolbarAction(
     busy: Boolean = false,
 ) {
     if (showLabel) {
-        TextButton(onClick = onClick, enabled = enabled) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(QkSpacing.xxs),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (busy) ContentActionIcon(icon, busy = true)
-                Text(label, maxLines = 1)
-            }
-        }
+        QkButton(
+            text = label,
+            onClick = onClick,
+            tone = QkButtonTone.Text,
+            icon = if (busy) null else icon,
+            enabled = enabled,
+            loading = busy,
+            compact = true,
+        )
     } else {
         TooltipBox(
             positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
             tooltip = { PlainTooltip { Text(label) } },
             state = rememberTooltipState(),
         ) {
-            IconButton(onClick = onClick, enabled = enabled) {
-                ContentActionIcon(icon, busy, label)
+            if (busy) {
+                Box(
+                    modifier = Modifier.size(40.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ContentActionIcon(icon, busy = true, label = label)
+                }
+            } else {
+                QkIconButton(
+                    icon = icon,
+                    contentDescription = label,
+                    onClick = onClick,
+                    enabled = enabled,
+                )
             }
         }
     }
@@ -218,15 +235,15 @@ private fun ContentActionIcon(icon: ImageVector, busy: Boolean, label: String? =
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun InstanceContentEmpty() {
-    Surface(
+    QkCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.xxs),
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentPadding = PaddingValues(horizontal = QkSpacing.md, vertical = QkSpacing.sm),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = QkSpacing.md, vertical = QkSpacing.sm),
             horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {

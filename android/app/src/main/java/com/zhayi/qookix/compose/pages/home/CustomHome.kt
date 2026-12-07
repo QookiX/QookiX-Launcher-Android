@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import com.zhayi.qookix.R
 import com.zhayi.qookix.compose.shell.NavDestination
 import com.zhayi.qookix.compose.theme.QkSpacing
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
 import com.zhayi.qookix.compose.ui.QkFeedback
 import com.zhayi.qookix.compose.ui.QkProgressBar
 import java.text.SimpleDateFormat
@@ -184,12 +186,17 @@ internal fun CustomHome(
     }
 
     dialog?.let { (title, content) ->
-        AlertDialog(
+        QkDialog(
             onDismissRequest = { dialog = null },
             title = { Text(title) },
             text = { Text(content, Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState())) },
             confirmButton = {
-                TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.dialog_confirm)) }
+                QkButton(
+                    text = stringResource(R.string.dialog_confirm),
+                    onClick = { dialog = null },
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             },
         )
     }

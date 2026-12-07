@@ -91,10 +91,12 @@ fun LanSyncScanner(
                     stringResource(R.string.lan_sync_camera_perm),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Spacer(Modifier.height(12.dp))
-                Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
-                    Text(stringResource(R.string.lan_sync_grant_perm))
-                }
+                Spacer(Modifier.height(com.zhayi.qookix.compose.theme.QkSpacing.sm))
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.lan_sync_grant_perm),
+                    onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                )
             }
         }
         return

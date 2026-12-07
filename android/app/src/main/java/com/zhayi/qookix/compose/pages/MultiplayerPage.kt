@@ -26,7 +26,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
@@ -162,11 +162,17 @@ private fun FrpRoomsEntryTab(
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(QkSpacing.lg))
-        Button(onClick = onOpenFrp) { Text(stringResource(R.string.multiplayer_frp_open_tunnel)) }
+        com.zhayi.qookix.compose.ui.QkButton(
+            text = stringResource(R.string.multiplayer_frp_open_tunnel),
+            onClick = onOpenFrp,
+            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+        )
         Spacer(Modifier.height(QkSpacing.sm))
-        OutlinedButton(onClick = onOpenRooms) {
-            Text(stringResource(R.string.multiplayer_frp_open_rooms))
-        }
+        com.zhayi.qookix.compose.ui.QkButton(
+            text = stringResource(R.string.multiplayer_frp_open_rooms),
+            onClick = onOpenRooms,
+            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Outlined,
+        )
         Spacer(Modifier.height(QkSpacing.xs))
         Text(
             text = stringResource(R.string.multiplayer_frp_rooms_desc),
@@ -198,7 +204,7 @@ private fun ServersTab(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = QkSpacing.lg, vertical = 10.dp),
+                .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             QkCompactSearchField(
@@ -207,16 +213,21 @@ private fun ServersTab(
                 modifier = Modifier.weight(1f),
                 placeholder = stringResource(R.string.multiplayer_search_servers),
             )
-            Spacer(Modifier.width(8.dp))
-            TextButton(onClick = { showDirectConnect = true }) {
-                Text(stringResource(R.string.multiplayer_direct_connect))
-            }
-            Spacer(Modifier.width(4.dp))
-            FilledTonalButton(onClick = onCreateServer) {
-                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.multiplayer_new_server))
-            }
+            Spacer(Modifier.width(QkSpacing.xs))
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.multiplayer_direct_connect),
+                onClick = { showDirectConnect = true },
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                compact = true,
+            )
+            Spacer(Modifier.width(QkSpacing.xxs))
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.multiplayer_new_server),
+                onClick = onCreateServer,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Tonal,
+                icon = Icons.Filled.Add,
+                compact = true,
+            )
         }
         if (showDirectConnect) {
             var address by remember { mutableStateOf("") }
@@ -224,7 +235,7 @@ private fun ServersTab(
             var pinging by remember { mutableStateOf(false) }
             val pingTesting = stringResource(R.string.multiplayer_ping_testing)
             val pingFail = stringResource(R.string.multiplayer_ping_fail)
-            AlertDialog(
+            QkDialog(
                 onDismissRequest = { showDirectConnect = false },
                 title = { Text(stringResource(R.string.multiplayer_direct_connect)) },
                 text = {
@@ -243,26 +254,31 @@ private fun ServersTab(
                     }
                 },
                 confirmButton = {
-                    Row {
-                        TextButton(
+                    Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
+                        com.zhayi.qookix.compose.ui.QkButton(
+                            text = stringResource(R.string.multiplayer_ping),
                             onClick = {
-                                if (address.isBlank()) return@TextButton
+                                if (address.isBlank()) return@QkButton
                                 pinging = true
                                 pingResult = pingTesting
                                 onPingServer(address.trim()) { r ->
                                     pinging = false
                                     pingResult = r.fold(
                                         onSuccess = { it },
-                                        // 后端给了具体原因（超时/协议不符）就别用通用「无法连接」盖掉
                                         onFailure = { e -> e.message?.takeIf { it.isNotBlank() } ?: pingFail },
                                     )
                                 }
                             },
+                            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
                             enabled = !pinging && address.isNotBlank(),
-                        ) { Text(stringResource(R.string.multiplayer_ping)) }
-                        TextButton(onClick = { showDirectConnect = false }) {
-                            Text(stringResource(R.string.instances_group_cancel))
-                        }
+                            compact = true,
+                        )
+                        com.zhayi.qookix.compose.ui.QkButton(
+                            text = stringResource(R.string.instances_group_cancel),
+                            onClick = { showDirectConnect = false },
+                            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                            compact = true,
+                        )
                     }
                 },
             )
@@ -290,22 +306,13 @@ internal fun ServerCard(
 ) {
     // 极窄判定（竖屏 + 大缩放）：等效宽度，算法见 ui/ScreenMetrics.kt
     val veryNarrow = com.zhayi.qookix.compose.ui.scaledScreenWidthDp().dp < 360.dp
-    val pressSource = remember { MutableInteractionSource() }
-    Card(
+    com.zhayi.qookix.compose.ui.QkCard(
         onClick = onOpen,
-        interactionSource = pressSource,
-        modifier = Modifier
-            .fillMaxWidth()
-            .pressScale(pressSource),
+        modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Row(
-            modifier = Modifier.padding(QkSpacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             // 运行状态指示点（MD3：用色点表示状态，比文字徽标更直观）
             Surface(
                 modifier = Modifier.size(10.dp),
@@ -317,7 +324,7 @@ internal fun ServerCard(
                 },
             ) {}
 
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(QkSpacing.sm))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -344,14 +351,8 @@ internal fun ServerCard(
                 )
             }
 
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(QkSpacing.sm))
 
-            // ⚠️ 极窄（竖屏 + 大缩放）用**纯图标按钮**（2026-10-17 真机实测）。
-            //
-            // 原来是「图标 + 文字」的 Button。竖屏 384dp + 150% 缩放时，
-            // 按钮占掉约一半卡片宽，左边的服务器名只剩 ~90dp →
-            // 「TestSrv」被截成「Test…」、「paper · 1.21.8」被截成「paper …」，
-            // 用户看不出是哪台服务器、什么版本。图标按钮省出约 40dp，名字就完整了。
             if (veryNarrow) {
                 if (server.running) {
                     FilledTonalIconButton(onClick = onStop) {
@@ -377,17 +378,21 @@ internal fun ServerCard(
                     }
                 }
             } else if (server.running) {
-                FilledTonalButton(onClick = onStop) {
-                    Icon(Icons.Filled.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.multiplayer_stop))
-                }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.multiplayer_stop),
+                    onClick = onStop,
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Tonal,
+                    icon = Icons.Filled.Stop,
+                    compact = true,
+                )
             } else {
-                Button(onClick = onStart) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.multiplayer_start))
-                }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.multiplayer_start),
+                    onClick = onStart,
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                    icon = Icons.Filled.PlayArrow,
+                    compact = true,
+                )
             }
         }
     }

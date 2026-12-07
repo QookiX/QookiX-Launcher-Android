@@ -134,96 +134,87 @@ internal fun LanSyncUploadSection(
         onDispose { bridge.unlisten(sub) }
     }
 
-    Surface(
+    com.zhayi.qookix.compose.ui.QkCard(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(modifier = Modifier.padding(QkSpacing.md)) {
-            Text(
-                text = stringResource(R.string.lan_sync_upload_title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = stringResource(R.string.lan_sync_upload_desc),
+        Text(
+            text = stringResource(R.string.lan_sync_upload_title),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
+            text = stringResource(R.string.lan_sync_upload_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(QkSpacing.xs))
+
+        when {
+            loading -> Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(QkSpacing.xs))
+                Text(
+                    stringResource(R.string.lan_sync_upload_loading),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+
+            error != null && instances.isEmpty() -> Column {
+                Text(
+                    error.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.common_retry),
+                    onClick = { error = null; loadInstances() },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    compact = true,
+                )
+            }
+
+            instances.isEmpty() -> Text(
+                stringResource(R.string.lan_sync_upload_no_instance),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(QkSpacing.xs))
 
-            when {
-                loading -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        stringResource(R.string.lan_sync_upload_loading),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-
-                // ⚠️ UI-06：错误必须排在空态之前 —— 以前 onFailure 只写了 error，
-                // 而这里先命中 isEmpty()，界面一直显示「本机还没有实例」，用户以为真没实例。
-                error != null && instances.isEmpty() -> Column {
-                    Text(
-                        error.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    androidx.compose.material3.TextButton(onClick = { error = null; loadInstances() }) {
-                        Text(stringResource(R.string.common_retry))
-                    }
-                }
-
-                instances.isEmpty() -> Text(
-                    stringResource(R.string.lan_sync_upload_no_instance),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            else -> {
+                val options = instances.map { (id, name) -> QkSelectOption(id, name) }
+                QkSelectField(
+                    label = stringResource(R.string.lan_sync_upload_pick),
+                    value = options.firstOrNull { it.key == selectedId }?.label.orEmpty(),
+                    options = options,
+                    onSelect = { selectedId = it },
+                    enabled = !uploading,
                 )
-
-                else -> {
-                    val options = instances.map { (id, name) -> QkSelectOption(id, name) }
-                    QkSelectField(
-                        label = stringResource(R.string.lan_sync_upload_pick),
-                        value = options.firstOrNull { it.key == selectedId }?.label.orEmpty(),
-                        options = options,
-                        onSelect = { selectedId = it },
-                        enabled = !uploading,
-                    )
-                    Spacer(Modifier.height(QkSpacing.xs))
-                    Button(
-                        onClick = {
-                            val id = selectedId ?: return@Button
-                            uploading = true
-                            phase = null
-                            error = null
-                            packedFiles = 0
-                            bytesDone = 0
-                            bytesTotal = 0
-                            api.lanUploadInstance(params.host, params.port, params.token, id) { r ->
-                                // 成功路径也走 lan://progress 的 done 事件；
-                                // 这里只兜 RPC 本身失败（参数非法 / 没启动）
-                                r.onFailure { e ->
-                                    uploading = false
-                                    phase = null
-                                    error = e.message ?: context.getString(R.string.lan_sync_upload_failed)
-                                }
+                Spacer(Modifier.height(QkSpacing.xs))
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.lan_sync_upload_send),
+                    onClick = {
+                        val id = selectedId ?: return@QkButton
+                        uploading = true
+                        phase = null
+                        error = null
+                        packedFiles = 0
+                        bytesDone = 0
+                        bytesTotal = 0
+                        api.lanUploadInstance(params.host, params.port, params.token, id) { r ->
+                            r.onFailure { e ->
+                                uploading = false
+                                phase = null
+                                error = e.message ?: context.getString(R.string.lan_sync_upload_failed)
                             }
-                        },
-                        enabled = !uploading && selectedId != null,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        if (uploading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(14.dp),
-                                strokeWidth = 2.dp,
-                            )
-                            Spacer(Modifier.width(6.dp))
                         }
-                        Icon(Icons.Filled.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.lan_sync_upload_send))
-                    }
+                    },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                    icon = Icons.Filled.Upload,
+                    enabled = !uploading && selectedId != null,
+                    loading = uploading,
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
                     // 进度 / 结果
                     when (phase) {
@@ -274,7 +265,6 @@ internal fun LanSyncUploadSection(
                 }
             }
         }
-    }
 }
 
 private fun humanSize(bytes: Long): String {

@@ -292,16 +292,15 @@ private fun ServerCreateForm(
         )
 
         state.createError?.let { err ->
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                ),
+            com.zhayi.qookix.compose.ui.QkCard(
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.errorContainer,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(QkSpacing.sm),
             ) {
                 Text(
                     text = err,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onErrorContainer,
-                    modifier = Modifier.padding(QkSpacing.sm),
                 )
             }
         }
@@ -312,9 +311,13 @@ private fun ServerCreateForm(
 
 @Composable
 private fun ServerCancelButton(enabled: Boolean, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, enabled = enabled) {
-        Text(stringResource(R.string.create_server_cancel), maxLines = 1)
-    }
+    com.zhayi.qookix.compose.ui.QkButton(
+        text = stringResource(R.string.create_server_cancel),
+        onClick = onClick,
+        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Outlined,
+        enabled = enabled,
+        compact = true,
+    )
 }
 
 @Composable
@@ -323,13 +326,14 @@ private fun ServerSubmitButton(
     creating: Boolean,
     onClick: () -> Unit,
 ) {
-    Button(onClick = onClick, enabled = enabled) {
-        if (creating) {
-            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-            Spacer(Modifier.width(8.dp))
-        }
-        Text(stringResource(R.string.create_server_create), maxLines = 1)
-    }
+    com.zhayi.qookix.compose.ui.QkButton(
+        text = stringResource(R.string.create_server_create),
+        onClick = onClick,
+        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+        enabled = enabled,
+        loading = creating,
+        compact = true,
+    )
 }
 
 /**
@@ -378,10 +382,11 @@ private fun ServerVersionPanel(
     // ⚠️ 必须是 Surface 而不是裸 Column（2026-10-18 修）。
     // 用户对比两页截图后指出「实例的更好看，服务器的不好看」：
     // 右侧版本行需要浮在一块带圆角的浅色面板上，而不是直接贴在页面背景。
-    Surface(
+    com.zhayi.qookix.compose.ui.QkCard(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
     ) {
         Column {
             QkListHeader(
@@ -412,9 +417,12 @@ private fun ServerVersionPanel(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
-                    TextButton(onClick = onRetryVersions) {
-                        Text(stringResource(R.string.common_retry))
-                    }
+                    com.zhayi.qookix.compose.ui.QkButton(
+                        text = stringResource(R.string.common_retry),
+                        onClick = onRetryVersions,
+                        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                        compact = true,
+                    )
                 }
 
                 state.versions.isEmpty() -> Box(

@@ -1,6 +1,8 @@
 package com.zhayi.qookix.compose.pages.settings
 
 import com.zhayi.qookix.compose.theme.QkSpacing
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
@@ -116,22 +118,32 @@ fun ProxySection(
                 // 「跟随系统」时给个探测按钮 —— 用户不知道系统代理是什么，
                 // 探测出来能显示实际读到的地址
                 if (mode == "system") {
-                    TextButton(onClick = onDetect, enabled = !detecting && !testing) {
-                        Text(
-                            if (detecting) stringResource(R.string.settings_proxy_detecting)
-                            else stringResource(R.string.settings_proxy_detect)
-                        )
-                    }
+                    QkButton(
+                        text = if (detecting) {
+                            stringResource(R.string.settings_proxy_detecting)
+                        } else {
+                            stringResource(R.string.settings_proxy_detect)
+                        },
+                        onClick = onDetect,
+                        tone = QkButtonTone.Text,
+                        enabled = !detecting && !testing,
+                        compact = true,
+                    )
                 }
                 // 自定义模式但没填地址：测试必然失败，直接禁用。
                 //（注释里早就写着要拦，实现里其实没有 —— 点了只会得到一句网络错误）
                 val addressMissing = mode == "custom" && address.isBlank()
-                TextButton(onClick = onTest, enabled = !testing && !detecting && !addressMissing) {
-                    Text(
-                        if (testing) stringResource(R.string.settings_proxy_testing)
-                        else stringResource(R.string.settings_proxy_test)
-                    )
-                }
+                QkButton(
+                    text = if (testing) {
+                        stringResource(R.string.settings_proxy_testing)
+                    } else {
+                        stringResource(R.string.settings_proxy_test)
+                    },
+                    onClick = onTest,
+                    tone = QkButtonTone.Text,
+                    enabled = !testing && !detecting && !addressMissing,
+                    compact = true,
+                )
             }
         }
 

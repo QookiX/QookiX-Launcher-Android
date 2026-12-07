@@ -22,6 +22,8 @@ import com.zhayi.qookix.compose.pages.home.CustomHomeConfig
 import com.zhayi.qookix.compose.pages.home.CustomHomeStore
 import com.zhayi.qookix.compose.pages.home.customHomeError
 import com.zhayi.qookix.compose.theme.QkSpacing
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
 import com.zhayi.qookix.compose.ui.QkFeedback
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -84,16 +86,27 @@ internal fun CustomHomeSettings() {
             column = true,
         ) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm)) {
-                TextButton(enabled = config != null && !busy, onClick = { open.launch(arrayOf("*/*")) }) {
-                    Text(stringResource(R.string.custom_home_import))
-                }
-                TextButton(
-                    enabled = config?.document != null && !busy,
+                QkButton(
+                    text = stringResource(R.string.custom_home_import),
+                    onClick = { open.launch(arrayOf("*/*")) },
+                    tone = QkButtonTone.Text,
+                    enabled = config != null && !busy,
+                    compact = true,
+                )
+                QkButton(
+                    text = stringResource(R.string.custom_home_reload),
                     onClick = { update(R.string.custom_home_reloaded) { store.reload() } },
-                ) { Text(stringResource(R.string.custom_home_reload)) }
-                TextButton(enabled = config != null && !busy, onClick = { export.launch("home.json") }) {
-                    Text(stringResource(if (name == null) R.string.custom_home_export_example else R.string.custom_home_export))
-                }
+                    tone = QkButtonTone.Text,
+                    enabled = config?.document != null && !busy,
+                    compact = true,
+                )
+                QkButton(
+                    text = stringResource(if (name == null) R.string.custom_home_export_example else R.string.custom_home_export),
+                    onClick = { export.launch("home.json") },
+                    tone = QkButtonTone.Text,
+                    enabled = config != null && !busy,
+                    compact = true,
+                )
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }

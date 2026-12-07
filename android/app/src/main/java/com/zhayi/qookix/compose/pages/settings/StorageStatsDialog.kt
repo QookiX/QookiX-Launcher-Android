@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +29,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zhayi.qookix.R
 import com.zhayi.qookix.compose.theme.QkSpacing
+import com.zhayi.qookix.compose.ui.QkBusy
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
 import com.zhayi.qookix.compose.ui.QkProgressBar
 import org.json.JSONObject
 
@@ -93,7 +96,7 @@ internal fun StorageStatsDialog(
     error: String?,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    QkDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_storage_usage)) },
         text = {
@@ -102,7 +105,7 @@ internal fun StorageStatsDialog(
                     modifier = Modifier.fillMaxWidth().height(120.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator()
+                    QkBusy()
                 }
 
                 error != null -> Text(
@@ -181,9 +184,11 @@ internal fun StorageStatsDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.settings_storage_done))
-            }
+            QkButton(
+                text = stringResource(R.string.settings_storage_done),
+                onClick = onDismiss,
+                tone = QkButtonTone.Text,
+            )
         },
     )
 }

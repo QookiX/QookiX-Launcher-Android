@@ -2,6 +2,8 @@ package com.zhayi.qookix.compose.pages.settings
 
 import com.zhayi.qookix.compose.bridge.optText
 import com.zhayi.qookix.compose.theme.QkSpacing
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
@@ -372,13 +374,16 @@ fun ContentServicesPane(
                 },
                 showDivider = false,
             ) {
-                TextButton(onClick = { editingKey = true }) {
-                    Text(
-                        if (state.curseforgeKey.isBlank())
-                            stringResource(R.string.content_services_set)
-                        else stringResource(R.string.content_services_modify)
-                    )
-                }
+                QkButton(
+                    text = if (state.curseforgeKey.isBlank()) {
+                        stringResource(R.string.content_services_set)
+                    } else {
+                        stringResource(R.string.content_services_modify)
+                    },
+                    onClick = { editingKey = true },
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             }
         }
 
@@ -439,13 +444,16 @@ fun ContentServicesPane(
                         stringResource(R.string.content_services_api_base_unset)
                     },
                 ) {
-                    TextButton(onClick = { editingApiBase = true }) {
-                        Text(
-                            if (state.translateApiBase.isBlank())
-                                stringResource(R.string.content_services_set)
-                            else stringResource(R.string.content_services_modify)
-                        )
-                    }
+                    QkButton(
+                        text = if (state.translateApiBase.isBlank()) {
+                            stringResource(R.string.content_services_set)
+                        } else {
+                            stringResource(R.string.content_services_modify)
+                        },
+                        onClick = { editingApiBase = true },
+                        tone = QkButtonTone.Text,
+                        compact = true,
+                    )
                 }
                 SettingsRow(
                     title = "API Key",
@@ -453,13 +461,16 @@ fun ContentServicesPane(
                         stringResource(R.string.content_services_unset)
                     },
                 ) {
-                    TextButton(onClick = { editingApiKey = true }) {
-                        Text(
-                            if (state.translateApiKey.isBlank())
-                                stringResource(R.string.content_services_set)
-                            else stringResource(R.string.content_services_modify)
-                        )
-                    }
+                    QkButton(
+                        text = if (state.translateApiKey.isBlank()) {
+                            stringResource(R.string.content_services_set)
+                        } else {
+                            stringResource(R.string.content_services_modify)
+                        },
+                        onClick = { editingApiKey = true },
+                        tone = QkButtonTone.Text,
+                        compact = true,
+                    )
                 }
                 SettingsRow(
                     title = stringResource(R.string.content_services_model),
@@ -468,13 +479,16 @@ fun ContentServicesPane(
                     },
                     showDivider = onTestTranslateApi == null,
                 ) {
-                    TextButton(onClick = { editingApiModel = true }) {
-                        Text(
-                            if (state.translateApiModel.isBlank())
-                                stringResource(R.string.content_services_set)
-                            else stringResource(R.string.content_services_modify)
-                        )
-                    }
+                    QkButton(
+                        text = if (state.translateApiModel.isBlank()) {
+                            stringResource(R.string.content_services_set)
+                        } else {
+                            stringResource(R.string.content_services_modify)
+                        },
+                        onClick = { editingApiModel = true },
+                        tone = QkButtonTone.Text,
+                        compact = true,
+                    )
                 }
                 // 连通性测试（D1）：`test_translate_api` 一直没有 UI ——
                 // 用户填完 base/key/model 无从知道能不能用。
@@ -486,10 +500,17 @@ fun ContentServicesPane(
                         showDivider = false,
                     ) {
                         // UI-11：地址都没填时点「测试」必然拿到网络错误，先禁掉
-            TextButton(onClick = onTestTranslateApi, enabled = !testingTranslate && state.translateApiBase.isNotBlank()) {
-                            Text(if (testingTranslate) stringResource(R.string.content_services_testing)
-                                 else stringResource(R.string.content_services_test))
-                        }
+                        QkButton(
+                            text = if (testingTranslate) {
+                                stringResource(R.string.content_services_testing)
+                            } else {
+                                stringResource(R.string.content_services_test)
+                            },
+                            onClick = onTestTranslateApi,
+                            tone = QkButtonTone.Text,
+                            enabled = !testingTranslate && state.translateApiBase.isNotBlank(),
+                            compact = true,
+                        )
                     }
                 }
             }
@@ -502,16 +523,17 @@ fun ContentServicesPane(
                         ?: stringResource(R.string.content_services_translate_cache_desc),
                     showDivider = false,
                 ) {
-                    TextButton(
+                    QkButton(
+                        text = if (clearingTranslation) {
+                            stringResource(R.string.content_services_clearing)
+                        } else {
+                            stringResource(R.string.content_services_clear)
+                        },
                         onClick = onClearTranslationCache,
+                        tone = QkButtonTone.Text,
                         enabled = !clearingTranslation,
-                    ) {
-                        Text(
-                            if (clearingTranslation)
-                                stringResource(R.string.content_services_clearing)
-                            else stringResource(R.string.content_services_clear)
-                        )
-                    }
+                        compact = true,
+                    )
                 }
             }
         }
@@ -522,9 +544,12 @@ fun ContentServicesPane(
                 subtitle = stringResource(R.string.content_services_plugins_platform_desc),
                 showDivider = false,
             ) {
-                TextButton(onClick = onOpenPlugins) {
-                    Text(stringResource(R.string.content_services_manage))
-                }
+                QkButton(
+                    text = stringResource(R.string.content_services_manage),
+                    onClick = onOpenPlugins,
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             }
         }
     }

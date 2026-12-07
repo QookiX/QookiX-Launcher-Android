@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -86,7 +86,7 @@ internal fun SkinServerLoginDialog(
     }
 
     val selection = pending
-    AlertDialog(
+    QkDialog(
         onDismissRequest = ::dismiss,
         title = {
             Text(stringResource(
@@ -146,9 +146,8 @@ internal fun SkinServerLoginDialog(
                     val profiles = selection.getJSONArray("profiles")
                     for (index in 0 until profiles.length()) {
                         val profile = profiles.getJSONObject(index)
-                        TextButton(
-                            enabled = !loading,
-                            modifier = Modifier.fillMaxWidth(),
+                        com.zhayi.qookix.compose.ui.QkButton(
+                            text = profile.getString("name"),
                             onClick = {
                                 loading = true
                                 val args = JSONObject()
@@ -156,7 +155,11 @@ internal fun SkinServerLoginDialog(
                                     .put("profileId", profile.getString("id"))
                                 api.callObj("yggdrasil_select_profile", args, ::complete)
                             },
-                        ) { Text(profile.getString("name")) }
+                            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                            enabled = !loading,
+                            modifier = Modifier.fillMaxWidth(),
+                            compact = true,
+                        )
                     }
                 }
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -165,8 +168,8 @@ internal fun SkinServerLoginDialog(
         },
         confirmButton = {
             if (selection == null) {
-                TextButton(
-                    enabled = !loading && root.isNotBlank() && login.isNotBlank() && password.isNotEmpty(),
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.account_skin_server_sign_in),
                     onClick = {
                         loading = true
                         error = null
@@ -174,13 +177,20 @@ internal fun SkinServerLoginDialog(
                         password = ""
                         api.callObj("yggdrasil_login", args, ::complete)
                     },
-                ) { Text(stringResource(R.string.account_skin_server_sign_in)) }
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    enabled = !loading && root.isNotBlank() && login.isNotBlank() && password.isNotEmpty(),
+                    compact = true,
+                )
             }
         },
         dismissButton = {
-            TextButton(onClick = ::dismiss, enabled = !loading) {
-                Text(stringResource(R.string.account_cancel))
-            }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.account_cancel),
+                onClick = ::dismiss,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                enabled = !loading,
+                compact = true,
+            )
         },
     )
 }

@@ -83,9 +83,11 @@ fun FileEditorPage(
             // 顶栏箭头点「放弃修改」会调 onBack() → attemptClose() → dirty 仍为 true
             // → 外层再弹一次，用户得确认两遍；系统返回键却只要一遍。
             // 现在统一交给外层，两条路径都只确认一次。
-            IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.file_back))
-            }
+            com.zhayi.qookix.compose.ui.QkIconButton(
+                icon = Icons.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.file_back),
+                onClick = onBack,
+            )
 
             Column(modifier = Modifier.weight(1f)) {
                 val unsavedLabel = stringResource(R.string.file_editor_unsaved)
@@ -110,31 +112,34 @@ fun FileEditorPage(
 
             if (state.dirty) {
                 // 放弃修改 = 把内容还原成打开时的样子（dirty 由内容比较得出，会自动归零）
-                TextButton(onClick = { onContentChange(state.originalContent) }) {
-                    Text(stringResource(R.string.file_editor_modified))
-                }
-            }
-
-            Button(
-                onClick = onSave,
-                enabled = state.dirty && !state.saving,
-            ) {
-                Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    if (state.saving) stringResource(R.string.file_editor_saving)
-                    else stringResource(R.string.file_editor_save),
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.file_editor_modified),
+                    onClick = { onContentChange(state.originalContent) },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    compact = true,
                 )
             }
+
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = if (state.saving) stringResource(R.string.file_editor_saving)
+                else stringResource(R.string.file_editor_save),
+                onClick = onSave,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                icon = Icons.Filled.Save,
+                enabled = state.dirty && !state.saving,
+                loading = state.saving,
+                compact = true,
+            )
         }
 
         // ── 编辑区 ────────────────────────────────────────────────────
-        Surface(
+        com.zhayi.qookix.compose.ui.QkCard(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = QkSpacing.sm, vertical = 8.dp),
+                .padding(horizontal = QkSpacing.sm, vertical = QkSpacing.xs),
             shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
         ) {
             when {
                 state.loading -> Column(
@@ -142,7 +147,7 @@ fun FileEditorPage(
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    CircularProgressIndicator()
+                    com.zhayi.qookix.compose.ui.QkBusy()
                 }
 
                 // 只有「根本没读出来」才整页报错。保存失败不能把正在编辑的内容换掉
@@ -174,7 +179,7 @@ fun FileEditorPage(
                             text = msg,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(horizontal = QkSpacing.md, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = QkSpacing.md, vertical = QkSpacing.xxs),
                         )
                     }
                     // 行号槽与正文**共用同一个 ScrollState**，滚动天然同步
@@ -197,7 +202,7 @@ fun FileEditorPage(
                             ),
                             modifier = Modifier
                                 .verticalScroll(scroll)
-                                .padding(start = 8.dp, top = QkSpacing.md, end = 6.dp),
+                                .padding(start = QkSpacing.xs, top = QkSpacing.md, end = 6.dp),
                         )
                         BasicTextField(
                             value = state.content,

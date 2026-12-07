@@ -3,7 +3,7 @@ package com.zhayi.qookix.compose.pages
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -83,7 +83,7 @@ internal fun ServerRenameDialog(
     val supportingText: (@Composable () -> Unit)? = if (error == null) null else {
         { Text(error) }
     }
-    AlertDialog(
+    QkDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.server_detail_rename)) },
         text = {
@@ -101,14 +101,23 @@ internal fun ServerRenameDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = onSave, enabled = canSave && !pending) {
-                Text(stringResource(if (pending) R.string.server_detail_name_saving else R.string.dialog_save))
-            }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(if (pending) R.string.server_detail_name_saving else R.string.dialog_save),
+                onClick = onSave,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                enabled = canSave && !pending,
+                loading = pending,
+                compact = true,
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !pending) {
-                Text(stringResource(R.string.server_detail_cancel))
-            }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.server_detail_cancel),
+                onClick = onDismiss,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                enabled = !pending,
+                compact = true,
+            )
         },
     )
 }

@@ -38,7 +38,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.zhayi.qookix.R
+import com.zhayi.qookix.compose.theme.qkPressable
 import com.zhayi.qookix.compose.ui.QkAppear
+import com.zhayi.qookix.compose.ui.QkCard
+import androidx.compose.foundation.layout.PaddingValues
 
 /**
  * 「更多」页。
@@ -72,7 +75,7 @@ fun MorePage(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(start = QkSpacing.md, end = 16.dp, top = 4.dp, bottom = 16.dp),
+            .padding(start = QkSpacing.md, end = QkSpacing.md, top = QkSpacing.xxs, bottom = QkSpacing.md),
     ) {
         MoreEntryList(entries)
     }
@@ -86,24 +89,23 @@ fun MorePage(
  */
 @Composable
 internal fun MoreEntryList(entries: List<MoreEntry>, modifier: Modifier = Modifier) {
-    Surface(
+    QkCard(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentPadding = PaddingValues(0.dp),
     ) {
-        Column {
-            entries.forEachIndexed { i, e ->
-                // 统一走 QkAppear（全项目唯一一套入场）。
-                // 原来这里是内联的 AnimatedVisibility + qkListItemEnter，
-                // 和实例列表/首页是另外两套实现（时长、曲线、错开间隔都不同）。
-                QkAppear(index = i, scope = "more") {
-                    MoreRow(e)
-                }
-                if (i != entries.lastIndex) {
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                    )
-                }
+        entries.forEachIndexed { i, e ->
+            // 统一走 QkAppear（全项目唯一一套入场）。
+            // 原来这里是内联的 AnimatedVisibility + qkListItemEnter，
+            // 和实例列表/首页是另外两套实现（时长、曲线、错开间隔都不同）。
+            QkAppear(index = i, scope = "more") {
+                MoreRow(e)
+            }
+            if (i != entries.lastIndex) {
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
             }
         }
     }
@@ -122,7 +124,7 @@ private fun MoreRow(e: MoreEntry) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .clickable(onClick = e.onClick)
+            .qkPressable(onClick = e.onClick)
             .padding(horizontal = QkSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -132,7 +134,7 @@ private fun MoreRow(e: MoreEntry) {
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(22.dp),
         )
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(QkSpacing.sm))
         Text(
             text = stringResource(e.labelRes),
             style = MaterialTheme.typography.bodyLarge,

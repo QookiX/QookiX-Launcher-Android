@@ -74,12 +74,15 @@ internal fun ServersListPane(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 24.dp),
-                    )
-                    Spacer(Modifier.height(QkSpacing.sm))
-                    TextButton(onClick = onRetry) {
-                        Text(stringResource(R.string.first_run_retry))
-                    }
+                    modifier = Modifier.padding(horizontal = QkSpacing.xl),
+                )
+                Spacer(Modifier.height(QkSpacing.sm))
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.first_run_retry),
+                    onClick = onRetry,
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    compact = true,
+                )
                 }
             }
 

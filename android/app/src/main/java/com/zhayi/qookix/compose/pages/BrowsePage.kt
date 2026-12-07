@@ -87,7 +87,14 @@ import androidx.compose.ui.res.stringResource
 import com.zhayi.qookix.compose.motion.QookiX
 import com.zhayi.qookix.compose.motion.qkFadeThrough
 import com.zhayi.qookix.compose.ui.QkCompactSearchField
+import androidx.compose.ui.draw.clip
 import com.zhayi.qookix.R
+import com.zhayi.qookix.compose.theme.qkPressable
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkCard
+import com.zhayi.qookix.compose.ui.QkEmpty
+import com.zhayi.qookix.compose.ui.QkIconButton
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -174,26 +181,16 @@ fun BrowsePage(
                         contentAlignment = Alignment.Center,
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
+                            QkEmpty(
                                 text = when {
                                     emptyMessage != null -> stringResource(emptyMessage)
                                     state.query.isBlank() -> stringResource(R.string.browse_search_hint)
                                     else -> stringResource(R.string.browse_no_results)
                                 },
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                hint = state.error,
+                                actionText = if (state.error != null) stringResource(R.string.common_retry) else null,
+                                onAction = if (state.error != null) onSearch else null,
                             )
-                            state.error?.let { err ->
-                                Spacer(Modifier.height(QkSpacing.xs))
-                                Text(
-                                    text = err,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                                // 搜索失败后原本只能改筛选条件才能重发请求 —— 网络恢复后没有入口
-                                Spacer(Modifier.height(QkSpacing.sm))
-                                Button(onClick = onSearch) { Text(stringResource(R.string.common_retry)) }
-                            }
                         }
                     }
                 }
@@ -332,8 +329,7 @@ private fun ProjectItem(
             ) 0f else 1f
         }
         .onGloballyPositioned { iconRect = it.unclippedBoundsInWindow() }
-    val pressSource = remember { MutableInteractionSource() }
-    Card(
+    QkCard(
         onClick = {
             // 内容卡片 → 详情顶栏图标：和实例卡片共用飞行浮层。
             // 起点在点击同帧交给浮层，终点由顶栏图标布局后上报。
@@ -353,14 +349,10 @@ private fun ProjectItem(
             }
             onClick()
         },
-        interactionSource = pressSource,
-        modifier = modifier
-            .fillMaxWidth()
-            .pressScale(pressSource),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(cornerRadius),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentPadding = PaddingValues(0.dp),
     ) {
         Layout(
             content = {
@@ -673,13 +665,11 @@ fun BrowseToolbar(
 
         // 筛选（有激活条件时显示数字徽标）
         FilterBadge(count = activeFilterCount) {
-            IconButton(onClick = onOpenFilter, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    Icons.Filled.Tune,
-                    contentDescription = stringResource(R.string.browse_filter),
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+            QkIconButton(
+                icon = Icons.Filled.Tune,
+                contentDescription = stringResource(R.string.browse_filter),
+                onClick = onOpenFilter,
+            )
         }
 
         // 整页翻译（2026-10-29：用户要求从列表第一行挪到标题栏）
@@ -692,26 +682,23 @@ fun BrowseToolbar(
                     )
                 }
             } else {
-                IconButton(onClick = onTranslatePage, enabled = translationEnabled, modifier = Modifier.size(40.dp)) {
-                    Icon(
-                        imageVector = Icons.Filled.Translate,
-                        contentDescription = stringResource(R.string.browse_translate_page),
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+                QkIconButton(
+                    icon = Icons.Filled.Translate,
+                    contentDescription = stringResource(R.string.browse_translate_page),
+                    onClick = onTranslatePage,
+                    enabled = translationEnabled,
+                )
             }
         }
 
         // 排序
         var sortOpen by remember { mutableStateOf(false) }
         Box {
-            IconButton(onClick = { sortOpen = true }, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    Icons.Filled.Sort,
-                    contentDescription = stringResource(R.string.browse_sort),
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+            QkIconButton(
+                icon = Icons.Filled.Sort,
+                contentDescription = stringResource(R.string.browse_sort),
+                onClick = { sortOpen = true },
+            )
             DropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
                 sortOptions.forEach { s ->
                     DropdownMenuItem(
@@ -735,7 +722,13 @@ fun BrowseToolbar(
         }
 
         // 紧凑模式切换（图标本身也淡入淡出，否则点了之后只有列表在动）
-        IconButton(onClick = { onCompactChange(!compact) }, modifier = Modifier.size(40.dp)) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .qkPressable { onCompactChange(!compact) },
+            contentAlignment = Alignment.Center,
+        ) {
             AnimatedContent(
                 targetState = compact,
                 transitionSpec = { qkFadeThrough() },

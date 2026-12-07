@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
@@ -45,9 +45,9 @@ private enum class QookixAuthMode { Login, Register, TwoFa, Forgot, VerifySent, 
 @Composable
 internal fun QookixSignInCard(account: QookixAccount, modifier: Modifier = Modifier) {
     var loginOpen by remember { mutableStateOf(false) }
-    Card(modifier.fillMaxWidth()) {
+    com.zhayi.qookix.compose.ui.QkCard(modifier = modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().padding(QkSpacing.md),
+            Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(QkSpacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -59,9 +59,12 @@ internal fun QookixSignInCard(account: QookixAccount, modifier: Modifier = Modif
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Button(onClick = { loginOpen = true }) {
-                Text(stringResource(R.string.qookix_account_login))
-            }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.qookix_account_login),
+                onClick = { loginOpen = true },
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                compact = true,
+            )
         }
     }
     if (loginOpen) QookixLoginDialog(account) { loginOpen = false }
@@ -168,7 +171,7 @@ internal fun QookixLoginDialog(account: QookixAccount, onDismiss: () -> Unit) {
         }
     }
 
-    AlertDialog(
+    QkDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         title = {
@@ -209,22 +212,34 @@ internal fun QookixLoginDialog(account: QookixAccount, onDismiss: () -> Unit) {
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            TextButton(enabled = !busy, onClick = {
-                                mode = QookixAuthMode.Register
-                                agreedTerms = false
-                                error = null
-                                errorCode = ""
-                            }) { Text(stringResource(R.string.qookix_register_action)) }
-                            TextButton(enabled = !busy, onClick = {
-                                mode = QookixAuthMode.Forgot
-                                forgotLogin = login
-                                error = null
-                                errorCode = ""
-                            }) { Text(stringResource(R.string.qookix_forgot_action)) }
+                            com.zhayi.qookix.compose.ui.QkButton(
+                                text = stringResource(R.string.qookix_register_action),
+                                onClick = {
+                                    mode = QookixAuthMode.Register
+                                    agreedTerms = false
+                                    error = null
+                                    errorCode = ""
+                                },
+                                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                                enabled = !busy,
+                                compact = true,
+                            )
+                            com.zhayi.qookix.compose.ui.QkButton(
+                                text = stringResource(R.string.qookix_forgot_action),
+                                onClick = {
+                                    mode = QookixAuthMode.Forgot
+                                    forgotLogin = login
+                                    error = null
+                                    errorCode = ""
+                                },
+                                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                                enabled = !busy,
+                                compact = true,
+                            )
                         }
                         if (errorCode == "email_not_verified" || errorCode == "email_unverified") {
-                            OutlinedButton(
-                                enabled = !busy && login.isNotBlank(),
+                            com.zhayi.qookix.compose.ui.QkButton(
+                                text = stringResource(R.string.qookix_resend_verify),
                                 onClick = {
                                     busy = true
                                     error = null
@@ -239,7 +254,10 @@ internal fun QookixLoginDialog(account: QookixAccount, onDismiss: () -> Unit) {
                                         }
                                     }
                                 },
-                            ) { Text(stringResource(R.string.qookix_resend_verify)) }
+                                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Outlined,
+                                enabled = !busy && login.isNotBlank(),
+                                compact = true,
+                            )
                         }
                     }
 
@@ -257,9 +275,12 @@ internal fun QookixLoginDialog(account: QookixAccount, onDismiss: () -> Unit) {
                     QookixAuthMode.Register -> {
                         if (policy?.turnstileRequired == true) {
                             Text(stringResource(R.string.qookix_register_turnstile_hint))
-                            Button(onClick = { openUrl("https://service.qookix.cn/register.html") }) {
-                                Text(stringResource(R.string.qookix_register_open_web))
-                            }
+                            com.zhayi.qookix.compose.ui.QkButton(
+                                text = stringResource(R.string.qookix_register_open_web),
+                                onClick = { openUrl("https://service.qookix.cn/register.html") },
+                                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                                compact = true,
+                            )
                         } else {
                             OutlinedTextField(
                                 value = rUsername,
@@ -313,9 +334,14 @@ internal fun QookixLoginDialog(account: QookixAccount, onDismiss: () -> Unit) {
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.weight(1f),
                                 )
-                                TextButton(onClick = {
-                                    openUrl(policy?.termsUrl ?: "https://docs.qookix.cn/agreement.html")
-                                }) { Text(stringResource(R.string.qookix_register_view_terms)) }
+                                com.zhayi.qookix.compose.ui.QkButton(
+                                    text = stringResource(R.string.qookix_register_view_terms),
+                                    onClick = {
+                                        openUrl(policy?.termsUrl ?: "https://docs.qookix.cn/agreement.html")
+                                    },
+                                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                                    compact = true,
+                                )
                             }
                         }
                     }
@@ -341,40 +367,49 @@ internal fun QookixLoginDialog(account: QookixAccount, onDismiss: () -> Unit) {
         },
         confirmButton = {
             if (mode == QookixAuthMode.Register && policy?.turnstileRequired == true) {
-                TextButton(onClick = { mode = QookixAuthMode.Login }) {
-                    Text(stringResource(R.string.qookix_back_to_login))
-                }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.qookix_back_to_login),
+                    onClick = { mode = QookixAuthMode.Login },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    compact = true,
+                )
             } else {
-                TextButton(onClick = ::submit, enabled = canSubmit) {
-                    Text(
-                        stringResource(
-                            when (mode) {
-                                QookixAuthMode.Register ->
-                                    if (busy) R.string.qookix_register_submitting else R.string.qookix_register_submit
-                                QookixAuthMode.Forgot -> R.string.qookix_forgot_send
-                                QookixAuthMode.VerifySent, QookixAuthMode.ForgotSent -> R.string.qookix_back_to_login
-                                else -> if (busy) R.string.qookix_account_signing_in else R.string.qookix_account_login
-                            },
-                        ),
-                    )
-                }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(
+                        when (mode) {
+                            QookixAuthMode.Register ->
+                                if (busy) R.string.qookix_register_submitting else R.string.qookix_register_submit
+                            QookixAuthMode.Forgot -> R.string.qookix_forgot_send
+                            QookixAuthMode.VerifySent, QookixAuthMode.ForgotSent -> R.string.qookix_back_to_login
+                            else -> if (busy) R.string.qookix_account_signing_in else R.string.qookix_account_login
+                        },
+                    ),
+                    onClick = ::submit,
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                    enabled = canSubmit,
+                    compact = true,
+                )
             }
         },
         dismissButton = {
-            TextButton(enabled = !busy, onClick = {
-                if (mode == QookixAuthMode.Login) {
-                    onDismiss()
-                } else {
-                    mode = QookixAuthMode.Login
-                    challenge = null
-                    code = ""
-                    error = null
-                    errorCode = ""
-                    info = null
-                }
-            }) {
-                Text(stringResource(if (mode == QookixAuthMode.Login) R.string.dialog_cancel else R.string.qookix_back_to_login))
-            }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(if (mode == QookixAuthMode.Login) R.string.dialog_cancel else R.string.qookix_back_to_login),
+                onClick = {
+                    if (mode == QookixAuthMode.Login) {
+                        onDismiss()
+                    } else {
+                        mode = QookixAuthMode.Login
+                        challenge = null
+                        code = ""
+                        error = null
+                        errorCode = ""
+                        info = null
+                    }
+                },
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                enabled = !busy,
+                compact = true,
+            )
         },
     )
 }

@@ -1,5 +1,7 @@
 package com.zhayi.qookix.compose.pages
 
+import com.zhayi.qookix.compose.ui.QkDialog
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -91,22 +93,27 @@ internal fun QookixFriendsPane(
             }),
             modifier = Modifier.weight(1f),
         )
-        Button(
-            enabled = !actions.busy && query.isNotBlank(),
-            modifier = Modifier.height(40.dp),
+        com.zhayi.qookix.compose.ui.QkButton(
+            text = stringResource(R.string.qookix_friends_search),
             onClick = {
                 focus.clearFocus()
                 actions.run { hits = account.searchUsers(query) }
             },
-        ) { Text(stringResource(R.string.qookix_friends_search)) }
+            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+            enabled = !actions.busy && query.isNotBlank(),
+            compact = true,
+        )
     }
 
     if (hits.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
             hits.forEach { hit ->
-                Card(Modifier.fillMaxWidth()) {
+                com.zhayi.qookix.compose.ui.QkCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(QkSpacing.sm),
+                ) {
                     Row(
-                        Modifier.fillMaxWidth().padding(QkSpacing.sm),
+                        Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm),
                     ) {
@@ -118,13 +125,19 @@ internal fun QookixFriendsPane(
                             "friend" -> Text(stringResource(R.string.qookix_friends_list), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                             "requested" -> Text(stringResource(R.string.qookix_friends_requested), style = MaterialTheme.typography.labelMedium)
                             "blocked", "blocked_by" -> Text(stringResource(R.string.qookix_friends_blocks), style = MaterialTheme.typography.labelMedium)
-                            else -> TextButton(enabled = !actions.busy, onClick = {
-                                actions.run(R.string.qookix_friends_request_sent) {
-                                    account.sendFriendRequest(hit.user.uid)
-                                    hits = hits.map { if (it.user.uid == hit.user.uid) it.copy(relation = "requested") else it }
-                                    reloadAll()
-                                }
-                            }) { Text(stringResource(R.string.qookix_friends_add)) }
+                            else -> com.zhayi.qookix.compose.ui.QkButton(
+                                text = stringResource(R.string.qookix_friends_add),
+                                onClick = {
+                                    actions.run(R.string.qookix_friends_request_sent) {
+                                        account.sendFriendRequest(hit.user.uid)
+                                        hits = hits.map { if (it.user.uid == hit.user.uid) it.copy(relation = "requested") else it }
+                                        reloadAll()
+                                    }
+                                },
+                                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                                enabled = !actions.busy,
+                                compact = true,
+                            )
                         }
                     }
                 }
@@ -136,9 +149,12 @@ internal fun QookixFriendsPane(
     if (invites.isNotEmpty()) {
         Text(stringResource(R.string.qookix_friends_invites), style = MaterialTheme.typography.titleSmall)
         invites.forEach { inv ->
-            Card(Modifier.fillMaxWidth()) {
+            com.zhayi.qookix.compose.ui.QkCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(QkSpacing.sm),
+            ) {
                 Row(
-                    Modifier.fillMaxWidth().padding(QkSpacing.sm),
+                    Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm),
                 ) {
@@ -148,19 +164,31 @@ internal fun QookixFriendsPane(
                             .filter { it.isNotBlank() }.joinToString(" · ")
                         Text(info, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    TextButton(enabled = !actions.busy, onClick = {
-                        actions.run {
-                            account.declineInvite(inv.id)
-                            invites = invites.filterNot { it.id == inv.id }
-                        }
-                    }) { Text(stringResource(R.string.qookix_friends_reject)) }
-                    Button(enabled = !actions.busy, onClick = {
-                        actions.run {
-                            val code = account.acceptInvite(inv.id)
-                            invites = invites.filterNot { it.id == inv.id }
-                            onJoinInvite(code)
-                        }
-                    }) { Text(stringResource(R.string.qookix_friends_invite_accept)) }
+                    com.zhayi.qookix.compose.ui.QkButton(
+                        text = stringResource(R.string.qookix_friends_reject),
+                        onClick = {
+                            actions.run {
+                                account.declineInvite(inv.id)
+                                invites = invites.filterNot { it.id == inv.id }
+                            }
+                        },
+                        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                        enabled = !actions.busy,
+                        compact = true,
+                    )
+                    com.zhayi.qookix.compose.ui.QkButton(
+                        text = stringResource(R.string.qookix_friends_invite_accept),
+                        onClick = {
+                            actions.run {
+                                val code = account.acceptInvite(inv.id)
+                                invites = invites.filterNot { it.id == inv.id }
+                                onJoinInvite(code)
+                            }
+                        },
+                        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                        enabled = !actions.busy,
+                        compact = true,
+                    )
                 }
             }
         }
@@ -169,9 +197,12 @@ internal fun QookixFriendsPane(
     if (incoming.isNotEmpty()) {
         Text(stringResource(R.string.qookix_friends_incoming), style = MaterialTheme.typography.titleSmall)
         incoming.forEach { req ->
-            Card(Modifier.fillMaxWidth()) {
+            com.zhayi.qookix.compose.ui.QkCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(QkSpacing.sm),
+            ) {
                 Row(
-                    Modifier.fillMaxWidth().padding(QkSpacing.sm),
+                    Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs),
                 ) {
@@ -181,18 +212,30 @@ internal fun QookixFriendsPane(
                             Text(req.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    TextButton(enabled = !actions.busy, onClick = {
-                        actions.run {
-                            account.respondFriendRequest(req.id, "reject")
-                            reloadAll()
-                        }
-                    }) { Text(stringResource(R.string.qookix_friends_reject)) }
-                    Button(enabled = !actions.busy, onClick = {
-                        actions.run {
-                            account.respondFriendRequest(req.id, "accept")
-                            reloadAll()
-                        }
-                    }) { Text(stringResource(R.string.qookix_friends_accept)) }
+                    com.zhayi.qookix.compose.ui.QkButton(
+                        text = stringResource(R.string.qookix_friends_reject),
+                        onClick = {
+                            actions.run {
+                                account.respondFriendRequest(req.id, "reject")
+                                reloadAll()
+                            }
+                        },
+                        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                        enabled = !actions.busy,
+                        compact = true,
+                    )
+                    com.zhayi.qookix.compose.ui.QkButton(
+                        text = stringResource(R.string.qookix_friends_accept),
+                        onClick = {
+                            actions.run {
+                                account.respondFriendRequest(req.id, "accept")
+                                reloadAll()
+                            }
+                        },
+                        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                        enabled = !actions.busy,
+                        compact = true,
+                    )
                 }
             }
         }
@@ -206,12 +249,18 @@ internal fun QookixFriendsPane(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(req.user.displayName, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                TextButton(enabled = !actions.busy, onClick = {
-                    actions.run {
-                        account.respondFriendRequest(req.id, "cancel")
-                        reloadAll()
-                    }
-                }) { Text(stringResource(R.string.qookix_friends_cancel)) }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.qookix_friends_cancel),
+                    onClick = {
+                        actions.run {
+                            account.respondFriendRequest(req.id, "cancel")
+                            reloadAll()
+                        }
+                    },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    enabled = !actions.busy,
+                    compact = true,
+                )
             }
         }
     }
@@ -221,9 +270,12 @@ internal fun QookixFriendsPane(
         Text(stringResource(R.string.qookix_friends_empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     } else {
         friends.forEach { f ->
-            Card(Modifier.fillMaxWidth()) {
+            com.zhayi.qookix.compose.ui.QkCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(QkSpacing.sm),
+            ) {
                 Row(
-                    Modifier.fillMaxWidth().padding(QkSpacing.sm),
+                    Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs),
                 ) {
@@ -234,55 +286,84 @@ internal fun QookixFriendsPane(
                         Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     share?.let { activeShare ->
-                        OutlinedButton(enabled = !actions.busy, onClick = {
-                            actions.run(R.string.qookix_friends_invited) {
-                                account.sendInvite(activeShare.roomId, f.user.uid)
-                            }
-                        }) { Text(stringResource(R.string.qookix_friends_invite)) }
+                        com.zhayi.qookix.compose.ui.QkButton(
+                            text = stringResource(R.string.qookix_friends_invite),
+                            onClick = {
+                                actions.run(R.string.qookix_friends_invited) {
+                                    account.sendInvite(activeShare.roomId, f.user.uid)
+                                }
+                            },
+                            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Outlined,
+                            enabled = !actions.busy,
+                            compact = true,
+                        )
                     }
-                    TextButton(enabled = !actions.busy, onClick = { removeTarget = f.user }) {
-                        Text(stringResource(R.string.qookix_friends_remove), color = MaterialTheme.colorScheme.error)
-                    }
+                    com.zhayi.qookix.compose.ui.QkButton(
+                        text = stringResource(R.string.qookix_friends_remove),
+                        onClick = { removeTarget = f.user },
+                        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                        enabled = !actions.busy,
+                        compact = true,
+                    )
                 }
             }
         }
     }
 
     if (blocks.isNotEmpty()) {
-        TextButton(onClick = { showBlocks = !showBlocks }) {
-            Text("${stringResource(R.string.qookix_friends_blocks)} (${blocks.size})")
-        }
+        com.zhayi.qookix.compose.ui.QkButton(
+            text = "${stringResource(R.string.qookix_friends_blocks)} (${blocks.size})",
+            onClick = { showBlocks = !showBlocks },
+            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+            compact = true,
+        )
         if (showBlocks) {
             blocks.forEach { b ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(b.user.displayName, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    TextButton(enabled = !actions.busy, onClick = {
-                        actions.run {
-                            account.setBlock(b.user.uid, false)
-                            reloadAll()
-                        }
-                    }) { Text(stringResource(R.string.qookix_friends_unblock)) }
+                    com.zhayi.qookix.compose.ui.QkButton(
+                        text = stringResource(R.string.qookix_friends_unblock),
+                        onClick = {
+                            actions.run {
+                                account.setBlock(b.user.uid, false)
+                                reloadAll()
+                            }
+                        },
+                        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                        enabled = !actions.busy,
+                        compact = true,
+                    )
                 }
             }
         }
     }
 
     removeTarget?.let { target ->
-        androidx.compose.material3.AlertDialog(
+        QkDialog(
             onDismissRequest = { removeTarget = null },
             title = { Text(stringResource(R.string.qookix_friends_remove)) },
             text = { Text(context.getString(R.string.qookix_friends_remove_confirm, target.displayName)) },
             confirmButton = {
-                TextButton(onClick = {
-                    removeTarget = null
-                    actions.run {
-                        account.removeFriend(target.uid)
-                        reloadAll()
-                    }
-                }) { Text(stringResource(R.string.dialog_confirm)) }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.dialog_confirm),
+                    onClick = {
+                        removeTarget = null
+                        actions.run {
+                            account.removeFriend(target.uid)
+                            reloadAll()
+                        }
+                    },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Danger,
+                    compact = true,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { removeTarget = null }) { Text(stringResource(R.string.dialog_cancel)) }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.dialog_cancel),
+                    onClick = { removeTarget = null },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    compact = true,
+                )
             },
         )
     }

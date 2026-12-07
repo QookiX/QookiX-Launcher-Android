@@ -1,5 +1,7 @@
 package com.zhayi.qookix.compose.pages
 
+import com.zhayi.qookix.compose.ui.QkDialog
+
 import com.zhayi.qookix.compose.pages.settings.SettingsRow
 import com.zhayi.qookix.compose.pages.settings.TextInputDialog
 import com.zhayi.qookix.compose.theme.QkSpacing
@@ -49,6 +51,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.annotation.StringRes
 import com.zhayi.qookix.R
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkCard
+import com.zhayi.qookix.compose.ui.QkIconButton
+import com.zhayi.qookix.compose.ui.QkSection
 
 /**
  * 实例「设置」tab。
@@ -109,24 +116,30 @@ fun InstanceSettingsTab(
         confirmDiscard = true
     }
     if (confirmDiscard) {
-        androidx.compose.material3.AlertDialog(
+        QkDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text(stringResource(R.string.file_editor_unsaved)) },
             text = { Text(stringResource(R.string.file_editor_discard_msg)) },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmDiscard = false
-                    onDiscard()
-                    @Suppress("DEPRECATION")
-                    backDispatcher?.onBackPressed()
-                }) {
-                    Text(stringResource(R.string.file_editor_modified))
-                }
+                QkButton(
+                    text = stringResource(R.string.file_editor_modified),
+                    onClick = {
+                        confirmDiscard = false
+                        onDiscard()
+                        @Suppress("DEPRECATION")
+                        backDispatcher?.onBackPressed()
+                    },
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) {
-                    Text(stringResource(R.string.common_cancel))
-                }
+                QkButton(
+                    text = stringResource(R.string.common_cancel),
+                    onClick = { confirmDiscard = false },
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             },
         )
     }
@@ -376,22 +389,15 @@ fun InstanceSettingsTab(
             ) { exportShots = it }
 
             Spacer(Modifier.height(QkSpacing.sm))
-            Button(
+            QkButton(
+                text = if (exporting) stringResource(R.string.instance_settings_exporting)
+                else stringResource(R.string.instance_settings_export),
                 onClick = { onExport(exportConfig, exportSaves, exportShots) },
+                tone = QkButtonTone.Filled,
                 enabled = !exporting && !exportPlanLoading && exportPlan != null,
-            ) {
-                if (exporting) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(14.dp),
-                        strokeWidth = 2.dp,
-                    )
-                    Spacer(Modifier.width(6.dp))
-                }
-                Text(
-                    if (exporting) stringResource(R.string.instance_settings_exporting)
-                    else stringResource(R.string.instance_settings_export),
-                )
-            }
+                loading = exporting,
+                compact = true,
+            )
 
             exportHint?.let {
                 Spacer(Modifier.height(QkSpacing.xs))
@@ -410,12 +416,14 @@ fun InstanceSettingsTab(
         ) {
             // ⚠️ 2026-11-04（审计 UI-01）：配置还没读成功时不能保存 ——
             // 原来按钮一直亮着，点下去只会弹「还没读到当前配置」，却没有任何重试入口。
-            Button(onClick = onSave, enabled = !saving && canSave) {
-                Text(
-                    if (saving) stringResource(R.string.instance_settings_saving)
-                    else stringResource(R.string.instance_settings_save),
-                )
-            }
+            QkButton(
+                text = if (saving) stringResource(R.string.instance_settings_saving)
+                else stringResource(R.string.instance_settings_save),
+                onClick = onSave,
+                tone = QkButtonTone.Filled,
+                enabled = !saving && canSave,
+                loading = saving,
+            )
             if (state.dirty && !saving) {
                 Text(
                     text = stringResource(R.string.instance_settings_dirty),
@@ -433,9 +441,12 @@ fun InstanceSettingsTab(
             )
             // 读取失败时给一个明确的重试入口（UI-01）
             if (!canSave) {
-                TextButton(onClick = onRetry) {
-                    Text(stringResource(R.string.common_retry))
-                }
+                QkButton(
+                    text = stringResource(R.string.common_retry),
+                    onClick = onRetry,
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             }
         }
         savedHint?.let {
@@ -446,9 +457,11 @@ fun InstanceSettingsTab(
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = onDismissHint) {
-                    Icon(Icons.Default.Close, contentDescription = "关闭")
-                }
+                QkIconButton(
+                    icon = Icons.Default.Close,
+                    contentDescription = "关闭",
+                    onClick = onDismissHint,
+                )
             }
         }
     }
@@ -494,23 +507,13 @@ data class ExportPlanUi(
 
 @Composable
 private fun SettingsCard(title: String, content: @Composable () -> Unit) {
-    Card(
+    QkCard(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(
-            modifier = Modifier.padding(QkSpacing.md),
-            verticalArrangement = Arrangement.spacedBy(QkSpacing.xs),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
+            QkSection(title = title)
             content()
         }
     }

@@ -23,7 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -92,111 +92,97 @@ fun FrpPage(
             //（XTCP：房主开房、客人加入，双方都要跑客户端），
             // 所以入口在这一页里，而不是丢到侧栏或「更多」。
             item {
-                Card(
+                com.zhayi.qookix.compose.ui.QkCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
-                    Column(modifier = Modifier.padding(QkSpacing.md)) {
-                        Text(
-                            text = stringResource(R.string.frp_rooms_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Spacer(Modifier.height(QkSpacing.xxs))
-                        Text(
-                            text = stringResource(R.string.frp_rooms_mode_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(QkSpacing.sm))
-                        OutlinedButton(onClick = onOpenRooms) {
-                            Text(stringResource(R.string.frp_rooms_open))
-                        }
-                    }
+                    Text(
+                        text = stringResource(R.string.frp_rooms_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.height(QkSpacing.xxs))
+                    Text(
+                        text = stringResource(R.string.frp_rooms_mode_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(QkSpacing.sm))
+                    com.zhayi.qookix.compose.ui.QkButton(
+                        text = stringResource(R.string.frp_rooms_open),
+                        onClick = onOpenRooms,
+                        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Outlined,
+                        compact = true,
+                    )
                 }
             }
 
             // ── 面板状态 ──────────────────────────────────────────────────
             item {
-                Card(
+                com.zhayi.qookix.compose.ui.QkCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
-                    Column(modifier = Modifier.padding(QkSpacing.md)) {
+                    Text(
+                        text = stringResource(R.string.frp_panel_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.height(QkSpacing.xs))
+                    Row {
                         Text(
-                            text = stringResource(R.string.frp_panel_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            text = stringResource(R.string.frp_panel_address),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.width(64.dp),
                         )
+                        Text(
+                            text = state.apiBase.ifBlank { "…" },
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Spacer(Modifier.height(QkSpacing.sm))
+                    Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
+                        com.zhayi.qookix.compose.ui.QkButton(
+                            text = if (state.probeBusy) stringResource(R.string.frp_probe_busy)
+                            else stringResource(R.string.frp_probe),
+                            onClick = onProbe,
+                            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Outlined,
+                            enabled = !state.probeBusy,
+                            loading = state.probeBusy,
+                            compact = true,
+                        )
+                        com.zhayi.qookix.compose.ui.QkButton(
+                            text = stringResource(R.string.frp_open_site),
+                            onClick = onOpenSite,
+                            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Outlined,
+                            compact = true,
+                        )
+                    }
+                    val hint = state.probeResult.ifBlank {
+                        if (!state.frpcReady) state.frpcDetail else ""
+                    }
+                    if (hint.isNotBlank()) {
                         Spacer(Modifier.height(QkSpacing.xs))
-                        Row {
-                            Text(
-                                text = stringResource(R.string.frp_panel_address),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.width(64.dp),
-                            )
-                            // 面板地址**写死在后端**（frp.rs 的 DEFAULT_API_BASE）：
-                            // 这个客户端只对接这一家面板，让用户能改只会带来
-                            //「地址填错 → 连不上 → 又不知道错在哪」的麻烦。
-                            Text(
-                                text = state.apiBase.ifBlank { "…" },
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        Spacer(Modifier.height(QkSpacing.sm))
-                        Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
-                            OutlinedButton(
-                                onClick = onProbe,
-                                enabled = !state.probeBusy,
-                            ) {
-                                if (state.probeBusy) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(14.dp),
-                                        strokeWidth = 2.dp,
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                }
-                                Text(
-                                    if (state.probeBusy) stringResource(R.string.frp_probe_busy)
-                                    else stringResource(R.string.frp_probe),
-                                )
-                            }
-                            OutlinedButton(onClick = onOpenSite) {
-                                Text(stringResource(R.string.frp_open_site))
-                            }
-                        }
-                        // 自检结果优先；否则显示 frpc 未就绪的原因
-                        val hint = state.probeResult.ifBlank {
-                            if (!state.frpcReady) state.frpcDetail else ""
-                        }
-                        if (hint.isNotBlank()) {
-                            Spacer(Modifier.height(QkSpacing.xs))
-                            Text(
-                                text = hint,
-                                style = MaterialTheme.typography.bodySmall,
-                                // 原来硬编码 startsWith("自检失败")，而资源实际是「frpc 不可用：…」→ 永不标红
-                                color = if (state.probeOk == false || !state.frpcReady) {
-                                    MaterialTheme.colorScheme.error
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            )
-                        }
+                        Text(
+                            text = hint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (state.probeOk == false || !state.frpcReady) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
                     }
                 }
             }
@@ -204,73 +190,74 @@ fun FrpPage(
             // ── 登录 / 账号 ───────────────────────────────────────────────
             if (!state.loggedIn) {
                 item {
-                    Card(
+                    com.zhayi.qookix.compose.ui.QkCard(
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.medium,
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {
-                        Column(modifier = Modifier.padding(QkSpacing.md)) {
-                            Text(
-                                text = stringResource(R.string.frp_login),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Spacer(Modifier.height(QkSpacing.xxs))
-                            Text(
-                                text = stringResource(R.string.frp_login_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.height(QkSpacing.sm))
-                            androidx.compose.material3.Button(onClick = onLogin) {
-                                Text(stringResource(R.string.frp_login))
-                            }
-                        }
+                        Text(
+                            text = stringResource(R.string.frp_login),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.height(QkSpacing.xxs))
+                        Text(
+                            text = stringResource(R.string.frp_login_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(QkSpacing.sm))
+                        com.zhayi.qookix.compose.ui.QkButton(
+                            text = stringResource(R.string.frp_login),
+                            onClick = onLogin,
+                            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                            compact = true,
+                        )
                     }
                 }
             } else {
                 item {
-                    Card(
+                    com.zhayi.qookix.compose.ui.QkCard(
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.medium,
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {
-                        Column(modifier = Modifier.padding(QkSpacing.md)) {
-                            Text(
-                                text = stringResource(R.string.frp_account_title),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
+                        Text(
+                            text = stringResource(R.string.frp_account_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.height(QkSpacing.xs))
+                        InfoRow(
+                            stringResource(R.string.frp_account_username),
+                            state.username.ifBlank { "—" },
+                        )
+                        if (state.email.isNotBlank()) {
+                            InfoRow(stringResource(R.string.frp_account_email), state.email)
+                        }
+                        if (state.balance.isNotBlank()) {
+                            InfoRow(stringResource(R.string.frp_account_balance), state.balance)
+                        }
+                        if (state.tunnelStats.isNotBlank()) {
+                            InfoRow(stringResource(R.string.frp_tunnel), state.tunnelStats)
+                        }
+                        Spacer(Modifier.height(QkSpacing.sm))
+                        Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
+                            com.zhayi.qookix.compose.ui.QkButton(
+                                text = stringResource(R.string.frp_refresh),
+                                onClick = onRefresh,
+                                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Outlined,
+                                enabled = !state.loading,
+                                compact = true,
                             )
-                            Spacer(Modifier.height(QkSpacing.xs))
-                            InfoRow(
-                                stringResource(R.string.frp_account_username),
-                                state.username.ifBlank { "—" },
+                            com.zhayi.qookix.compose.ui.QkButton(
+                                text = stringResource(R.string.frp_logout),
+                                onClick = onLogout,
+                                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Outlined,
+                                compact = true,
                             )
-                            if (state.email.isNotBlank()) {
-                                InfoRow(stringResource(R.string.frp_account_email), state.email)
-                            }
-                            if (state.balance.isNotBlank()) {
-                                InfoRow(stringResource(R.string.frp_account_balance), state.balance)
-                            }
-                            if (state.tunnelStats.isNotBlank()) {
-                                InfoRow(stringResource(R.string.frp_tunnel), state.tunnelStats)
-                            }
-                            Spacer(Modifier.height(QkSpacing.sm))
-                            Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
-                                OutlinedButton(
-                                    onClick = onRefresh,
-                                    enabled = !state.loading,
-                                ) { Text(stringResource(R.string.frp_refresh)) }
-                                OutlinedButton(onClick = onLogout) {
-                                    Text(stringResource(R.string.frp_logout))
-                                }
-                            }
                         }
                     }
                 }
@@ -353,101 +340,98 @@ private fun FrpTunnelCard(
     onOpenLog: () -> Unit,
     onCopyAddress: () -> Unit = {},
 ) {
-    Card(
+    com.zhayi.qookix.compose.ui.QkCard(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(modifier = Modifier.padding(QkSpacing.md)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = tunnel.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                StatusBadge(tunnel.status)
-            }
-
-            Spacer(Modifier.height(QkSpacing.xs))
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = buildString {
-                    append(tunnel.protocol)
-                    append(" · ")
-                    append(tunnel.localPort)
-                    append(" → ")
-                    append(tunnel.address.ifBlank { "—" })
-                    if (tunnel.nodeName.isNotBlank()) {
-                        append(" · ")
-                        append(tunnel.nodeName)
-                    }
-                },
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = tunnel.name,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
+            StatusBadge(tunnel.status)
+        }
 
-            // 运行中：把「分享给别人的地址」单独提出来（朋友要填这个）
-            if (tunnel.runningAddress.isNotBlank()) {
-                Spacer(Modifier.height(QkSpacing.xs))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(
-                            text = tunnel.runningAddress,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontFamily = FontFamily.Monospace,
-                            ),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = QkSpacing.sm, vertical = 6.dp),
-                        )
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    IconButton(onClick = onCopyAddress) {
-                        Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.frp_copy_address))
-                    }
+        Spacer(Modifier.height(QkSpacing.xs))
+        Text(
+            text = buildString {
+                append(tunnel.protocol)
+                append(" · ")
+                append(tunnel.localPort)
+                append(" → ")
+                append(tunnel.address.ifBlank { "—" })
+                if (tunnel.nodeName.isNotBlank()) {
+                    append(" · ")
+                    append(tunnel.nodeName)
                 }
-            }
+            },
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontFamily = FontFamily.Monospace,
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
 
-            // 隧道退出后（alive=false）才有退出原因；条件写反会永远不显示
-            if (!tunnel.alive && tunnel.exitNote.isNotBlank()) {
-                Spacer(Modifier.height(QkSpacing.xs))
-                Text(
-                    text = stringResource(R.string.frp_tunnel_exited, tunnel.exitNote),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-
-            Spacer(Modifier.height(QkSpacing.sm))
-            Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
-                OutlinedButton(onClick = onToggle, enabled = !busy) {
-                    if (busy) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(14.dp),
-                            strokeWidth = 2.dp,
-                        )
-                        Spacer(Modifier.width(6.dp))
-                    }
+        if (tunnel.runningAddress.isNotBlank()) {
+            Spacer(Modifier.height(QkSpacing.xs))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.weight(1f),
+                ) {
                     Text(
-                        if (tunnel.alive) stringResource(R.string.frp_stop)
-                        else stringResource(R.string.frp_start),
+                        text = tunnel.runningAddress,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = FontFamily.Monospace,
+                        ),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = QkSpacing.sm, vertical = 6.dp),
                     )
                 }
-                if (tunnel.hasRunning) {
-                    TextButton(onClick = onOpenLog) { Text(stringResource(R.string.frp_view_log)) }
-                }
+                Spacer(Modifier.width(6.dp))
+                com.zhayi.qookix.compose.ui.QkIconButton(
+                    icon = Icons.Filled.ContentCopy,
+                    contentDescription = stringResource(R.string.frp_copy_address),
+                    onClick = onCopyAddress,
+                )
+            }
+        }
+
+        if (!tunnel.alive && tunnel.exitNote.isNotBlank()) {
+            Spacer(Modifier.height(QkSpacing.xs))
+            Text(
+                text = stringResource(R.string.frp_tunnel_exited, tunnel.exitNote),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+
+        Spacer(Modifier.height(QkSpacing.sm))
+        Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = if (tunnel.alive) stringResource(R.string.frp_stop)
+                else stringResource(R.string.frp_start),
+                onClick = onToggle,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Outlined,
+                enabled = !busy,
+                loading = busy,
+                compact = true,
+            )
+            if (tunnel.hasRunning) {
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.frp_view_log),
+                    onClick = onOpenLog,
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    compact = true,
+                )
             }
         }
     }
@@ -488,7 +472,7 @@ fun FrpLoginDialog(
     onDismiss: () -> Unit,
     onOpenUri: (String) -> Unit,
 ) {
-    AlertDialog(
+    QkDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.frp_login_dialog_title)) },
         text = {
@@ -558,7 +542,12 @@ fun FrpLoginDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.frp_close)) }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.frp_close),
+                onClick = onDismiss,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                compact = true,
+            )
         },
     )
 }
@@ -571,7 +560,7 @@ fun FrpTunnelLogDialog(
     loading: Boolean,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    QkDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -581,7 +570,7 @@ fun FrpTunnelLogDialog(
                         modifier = Modifier.size(16.dp),
                         strokeWidth = 2.dp,
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(QkSpacing.xs))
                     Text(
                         stringResource(R.string.frp_log_loading),
                         style = MaterialTheme.typography.bodySmall,
@@ -601,7 +590,12 @@ fun FrpTunnelLogDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.frp_close)) }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.frp_close),
+                onClick = onDismiss,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                compact = true,
+            )
         },
     )
 }

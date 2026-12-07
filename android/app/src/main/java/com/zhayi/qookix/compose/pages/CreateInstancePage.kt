@@ -53,12 +53,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.annotation.StringRes
 import com.zhayi.qookix.R
 import com.zhayi.qookix.compose.ui.QkBannerVisibility
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkCard
+import com.zhayi.qookix.compose.ui.QkEmpty
 import com.zhayi.qookix.compose.ui.QkFieldLabel
 import com.zhayi.qookix.compose.ui.QkInlineError
 import com.zhayi.qookix.compose.ui.QkListHeader
 import com.zhayi.qookix.compose.ui.QkProgressBar
 import com.zhayi.qookix.compose.ui.QkVersionRow
 import com.zhayi.qookix.compose.ui.SkeletonList
+import androidx.compose.foundation.layout.PaddingValues
 
 /**
  * 新建实例。
@@ -136,7 +141,7 @@ fun CreateInstancePage(
         // 为什么两种模式要分开：整合包**自带** MC 版本与加载器，
         // 让用户再手填一遍只会填错（旧 UI 注释原话）。
         Row(
-            modifier = Modifier.padding(horizontal = QkSpacing.lg, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = QkSpacing.lg, vertical = QkSpacing.xxs),
             horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs),
         ) {
             FilterChip(
@@ -174,19 +179,14 @@ fun CreateInstancePage(
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(QkSpacing.lg))
-                Button(onClick = onPickModpack, enabled = !importing) {
-                    if (importing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Text(
-                        if (importing) stringResource(R.string.create_instance_importing)
-                        else stringResource(R.string.create_instance_pick_file),
-                    )
-                }
+                QkButton(
+                    text = if (importing) stringResource(R.string.create_instance_importing)
+                    else stringResource(R.string.create_instance_pick_file),
+                    onClick = onPickModpack,
+                    tone = QkButtonTone.Filled,
+                    enabled = !importing,
+                    loading = importing,
+                )
                 // 导入进度在导入页直接可见（避免大整合包无提示）
                 QkBannerVisibility(visible = importing) {
                     Column(
@@ -245,7 +245,7 @@ fun CreateInstancePage(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(start = QkSpacing.lg, end = 12.dp),
+                    .padding(start = QkSpacing.lg, end = QkSpacing.sm),
                 verticalArrangement = Arrangement.spacedBy(QkSpacing.md),
             ) {
                 OutlinedTextField(
@@ -327,38 +327,32 @@ fun CreateInstancePage(
                 // 「创建实例」固定在外层底部 —— 横屏只有 384dp 高、表单要滚两屏，
                 // 主操作不该藏在最底下（横屏优先）。条件同原来：选了版本且不在创建中，
                 // 选了加载器还必须选版本（审查 P1-14），否则后端会装出坏实例。
-                Button(
+                QkButton(
+                    text = if (state.creating) stringResource(R.string.create_instance_creating)
+                    else stringResource(R.string.create_instance_create),
                     onClick = onCreate,
+                    tone = QkButtonTone.Filled,
+                    icon = Icons.Filled.Check,
                     enabled = state.version.isNotBlank() && !state.creating &&
                         (state.loader == "vanilla" || state.loaderVersion.isNotBlank()),
+                    loading = state.creating,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.sm),
-                ) {
-                    if (state.creating) {
-                        CircularProgressIndicator(modifier = Modifier.height(16.dp).width(16.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
-                    } else {
-                        Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.height(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                    }
-                    Text(
-                        if (state.creating) stringResource(R.string.create_instance_creating)
-                        else stringResource(R.string.create_instance_create),
-                    )
-                }
+                )
             }
 
             // ── 右：版本列表 ──────────────────────────────────────────────
-            Surface(
+            QkCard(
                 modifier = Modifier
                     // ⚠️ weight(1f) 而非 fillMaxSize()：左边是固定 360dp 的表单栏，
                     // fillMaxSize() 会和它抢宽度（竖屏/大缩放时右栏被压成一条）。
                     .weight(1f)
                     .fillMaxHeight()
-                    .padding(end = QkSpacing.lg, bottom = 20.dp),
+                    .padding(end = QkSpacing.lg, bottom = QkSpacing.lg),
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
+                contentPadding = PaddingValues(0.dp),
             ) {
                 Column {
                     QkListHeader(
@@ -377,23 +371,12 @@ fun CreateInstancePage(
                             modifier = Modifier.weight(1f).fillMaxWidth(),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = stringResource(R.string.create_instance_versions_failed),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Spacer(Modifier.height(QkSpacing.xs))
-                                Text(
-                                    text = state.error ?: stringResource(R.string.create_instance_check_network),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = QkSpacing.xl),
-                                )
-                                Button(onClick = onRetryVersions, modifier = Modifier.padding(top = QkSpacing.md)) {
-                                    Text(stringResource(R.string.common_retry))
-                                }
-                            }
+                            QkEmpty(
+                                text = stringResource(R.string.create_instance_versions_failed),
+                                hint = state.error ?: stringResource(R.string.create_instance_check_network),
+                                actionText = stringResource(R.string.common_retry),
+                                onAction = onRetryVersions,
+                            )
                         }
                         // 版本清单加载中 → Android 风格波浪 + 说明文字（2026-10-17）
                         state.loadingVersions -> Box(

@@ -407,7 +407,7 @@ private fun ScannerSection(
     onScanned: (String) -> Unit,
     onSwitchToManual: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(QkSpacing.sm)) {
         // ⚠️ 2026-10-28：删掉重复的 headlineSmall「局域网同步」标题（共用顶栏已有）。
         Text(
             stringResource(R.string.lan_sync_desc),
@@ -418,16 +418,18 @@ private fun ScannerSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .clip(RoundedCornerShape(16.dp)),
+                .clip(RoundedCornerShape(com.zhayi.qookix.compose.theme.QkRadius.medium)),
         ) {
             // 无关二维码不能把 scanned 置死，否则得退出重进才能再扫
             LanSyncScanner(onScanned = onScanned, accept = { LanSyncDeepLink.parse(Uri.parse(it)) != null })
         }
-        OutlinedButton(onClick = onSwitchToManual, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.KeyboardArrowDown, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.lan_sync_manual_input))
-        }
+        com.zhayi.qookix.compose.ui.QkButton(
+            text = stringResource(R.string.lan_sync_manual_input),
+            onClick = onSwitchToManual,
+            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Outlined,
+            icon = Icons.Default.KeyboardArrowDown,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -470,16 +472,20 @@ private fun ManualInputSection(
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
     )
-    Button(
+    com.zhayi.qookix.compose.ui.QkButton(
+        text = stringResource(R.string.lan_sync_connect),
         onClick = { port.toIntOrNull()?.let { onConnect(host.trim(), it, token.trim()) } },
-        modifier = Modifier.fillMaxWidth(),
+        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
         enabled = host.isNotBlank() && token.isNotBlank() && (port.toIntOrNull() ?: 0) in 1..65535,
-    ) {
-        Text(stringResource(R.string.lan_sync_connect))
-    }
-    TextButton(onClick = onSwitchToScanner, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.lan_sync_scan))
-    }
+        modifier = Modifier.fillMaxWidth(),
+    )
+    com.zhayi.qookix.compose.ui.QkButton(
+        text = stringResource(R.string.lan_sync_scan),
+        onClick = onSwitchToScanner,
+        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+        modifier = Modifier.fillMaxWidth(),
+        compact = true,
+    )
 }
 
 // ── 实例列表区 ───────────────────────────────────────────────────────────
@@ -516,11 +522,13 @@ private fun InstanceListSection(
                     )
                 }
             }
-            TextButton(onClick = onDisconnect) {
-                Icon(Icons.Default.Refresh, contentDescription = null)
-                Spacer(Modifier.width(4.dp))
-                Text(stringResource(R.string.lan_sync_reconnect))
-            }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.lan_sync_reconnect),
+                onClick = onDisconnect,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                icon = Icons.Default.Refresh,
+                compact = true,
+            )
         }
 
         Text(
@@ -531,24 +539,20 @@ private fun InstanceListSection(
 
         when {
             instancesLoading -> {
-                Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) {
-                    CircularProgressIndicator()
+                Box(Modifier.fillMaxWidth().padding(QkSpacing.xl), Alignment.Center) {
+                    com.zhayi.qookix.compose.ui.QkBusy()
                 }
             }
             instancesError != null -> {
                 ErrorSection(message = instancesError, onRetry = onRetry, onBack = onDisconnect)
             }
             instances.isEmpty() -> {
-                Text(
-                    stringResource(R.string.lan_sync_no_instances),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                com.zhayi.qookix.compose.ui.QkEmpty(text = stringResource(R.string.lan_sync_no_instances))
             }
             else -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(QkSpacing.xs),
                 ) {
                     items(instances) { inst ->
                         InstanceCard(
@@ -558,15 +562,14 @@ private fun InstanceListSection(
                         )
                     }
                 }
-                Button(
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.lan_sync_download),
                     onClick = onDownload,
-                    modifier = Modifier.fillMaxWidth(),
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                    icon = Icons.Default.Download,
                     enabled = selectedIds.isNotEmpty(),
-                ) {
-                    Icon(Icons.Default.Download, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.lan_sync_download))
-                }
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }
@@ -579,22 +582,19 @@ private fun InstanceCard(
     selected: Boolean,
     onToggle: () -> Unit,
 ) {
-    Card(
+    com.zhayi.qookix.compose.ui.QkCard(
         onClick = onToggle,
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected)
-                MaterialTheme.colorScheme.primaryContainer
-            else
-                MaterialTheme.colorScheme.surfaceVariant,
-        ),
+        shape = MaterialTheme.shapes.medium,
+        color = if (selected)
+            MaterialTheme.colorScheme.primaryContainer
+        else
+            MaterialTheme.colorScheme.surfaceVariant,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(QkSpacing.sm),
     ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = selected, onCheckedChange = { onToggle() })
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(QkSpacing.xs))
             Column(Modifier.weight(1f)) {
                 Text(instance.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text(
@@ -729,13 +729,19 @@ private fun ErrorSection(
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = onRetry, modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.common_retry))
-        }
-        OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.lan_sync_disconnect))
-        }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
+        com.zhayi.qookix.compose.ui.QkButton(
+            text = stringResource(R.string.common_retry),
+            onClick = onRetry,
+            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+            modifier = Modifier.weight(1f),
+        )
+        com.zhayi.qookix.compose.ui.QkButton(
+            text = stringResource(R.string.lan_sync_disconnect),
+            onClick = onBack,
+            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Outlined,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 

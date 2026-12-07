@@ -1,6 +1,11 @@
 package com.zhayi.qookix.compose.pages.settings
 
+import androidx.compose.foundation.layout.PaddingValues
 import com.zhayi.qookix.compose.theme.QkSpacing
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkCard
+import com.zhayi.qookix.compose.ui.QkIconButton
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -82,90 +87,88 @@ fun PluginsPane(
         // 只能进游戏撞黑屏。现在按「还缺几个」独立显示，与略过与否无关。
         if (!state.ready || state.missingRecommended > 0) {
             val isError = !state.ready
-            Card(
+            QkCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium,
-                colors = if (isError) {
-                    CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                    )
+                color = if (isError) {
+                    MaterialTheme.colorScheme.errorContainer
                 } else {
-                    CardDefaults.cardColors()
+                    MaterialTheme.colorScheme.surfaceContainer
                 },
+                contentPadding = PaddingValues(QkSpacing.md),
             ) {
-                Column(modifier = Modifier.padding(QkSpacing.md)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (isError) {
-                            Icon(
-                                Icons.Filled.Warning,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onErrorContainer,
-                            )
-                            Spacer(Modifier.width(12.dp))
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (state.missingRecommended > 0) {
-                                    stringResource(
-                                        R.string.plugins_missing_recommended,
-                                        state.missingRecommended,
-                                    )
-                                } else {
-                                    stringResource(R.string.plugins_not_initialized)
-                                },
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isError) {
-                                    MaterialTheme.colorScheme.onErrorContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                            )
-                            Spacer(Modifier.height(QkSpacing.xxs))
-                            Text(
-                                text = if (state.missingRecommended > 0) {
-                                    stringResource(R.string.plugins_missing_recommended_desc)
-                                } else {
-                                    stringResource(R.string.plugins_not_initialized_desc)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (isError) {
-                                    MaterialTheme.colorScheme.onErrorContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            )
-                        }
-                        Spacer(Modifier.width(QkSpacing.sm))
-                        FilledTonalButton(
-                            onClick = onInstallRecommended,
-                            enabled = !state.busy,
-                        ) {
-                            Text(
-                                if (state.busy) stringResource(R.string.plugins_installing)
-                                else stringResource(R.string.plugins_install_recommended)
-                            )
-                        }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (isError) {
+                        Icon(
+                            Icons.Filled.Warning,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                        Spacer(Modifier.width(QkSpacing.md))
                     }
-                    // 安装进度（审计 H-6）：显示正在装哪个、进度多少
-                    QkBannerVisibility(
-                        visible = state.busy && (state.installMessage.isNotBlank() || state.installProgress > 0f),
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Spacer(Modifier.height(QkSpacing.sm))
-                            QkProgressBar(
-                                progress = state.installProgress.coerceIn(0f, 1f),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Spacer(Modifier.height(QkSpacing.xs))
-                            Text(
-                                text = state.installMessage.ifBlank {
-                                    stringResource(R.string.plugins_installing_progress)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (state.missingRecommended > 0) {
+                                stringResource(
+                                    R.string.plugins_missing_recommended,
+                                    state.missingRecommended,
+                                )
+                            } else {
+                                stringResource(R.string.plugins_not_initialized)
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isError) {
+                                MaterialTheme.colorScheme.onErrorContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                        )
+                        Spacer(Modifier.height(QkSpacing.xxs))
+                        Text(
+                            text = if (state.missingRecommended > 0) {
+                                stringResource(R.string.plugins_missing_recommended_desc)
+                            } else {
+                                stringResource(R.string.plugins_not_initialized_desc)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (isError) {
+                                MaterialTheme.colorScheme.onErrorContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
+                    Spacer(Modifier.width(QkSpacing.sm))
+                    QkButton(
+                        text = if (state.busy) {
+                            stringResource(R.string.plugins_installing)
+                        } else {
+                            stringResource(R.string.plugins_install_recommended)
+                        },
+                        onClick = onInstallRecommended,
+                        tone = QkButtonTone.Tonal,
+                        enabled = !state.busy,
+                        compact = true,
+                    )
+                }
+                // 安装进度（审计 H-6）：显示正在装哪个、进度多少
+                QkBannerVisibility(
+                    visible = state.busy && (state.installMessage.isNotBlank() || state.installProgress > 0f),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Spacer(Modifier.height(QkSpacing.sm))
+                        QkProgressBar(
+                            progress = state.installProgress.coerceIn(0f, 1f),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(QkSpacing.xs))
+                        Text(
+                            text = state.installMessage.ifBlank {
+                                stringResource(R.string.plugins_installing_progress)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -194,11 +197,13 @@ fun PluginsPane(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(onClick = onRefresh) {
-                            Icon(Icons.Filled.Refresh, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(stringResource(R.string.plugins_refresh))
-                        }
+                        QkButton(
+                            text = stringResource(R.string.plugins_refresh),
+                            onClick = onRefresh,
+                            tone = QkButtonTone.Text,
+                            icon = Icons.Filled.Refresh,
+                            compact = true,
+                        )
                     }
                 }
 
@@ -219,11 +224,13 @@ fun PluginsPane(
         // ── 手动刷新 ──────────────────────────────────────────────────
         if (state.plugins.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm)) {
-                FilledTonalButton(onClick = onRefresh, enabled = !state.busy) {
-                    Icon(Icons.Filled.Refresh, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.plugins_check_updates))
-                }
+                QkButton(
+                    text = stringResource(R.string.plugins_check_updates),
+                    onClick = onRefresh,
+                    tone = QkButtonTone.Tonal,
+                    icon = Icons.Filled.Refresh,
+                    enabled = !state.busy,
+                )
             }
         }
 
@@ -240,12 +247,13 @@ fun PluginsPane(
                     singleLine = true,
                 )
                 Spacer(Modifier.height(QkSpacing.xs))
-                TextButton(
+                QkButton(
+                    text = stringResource(R.string.plugins_save_manifest_url),
                     onClick = { onSaveManifestUrl(manifestUrl.trim()) },
+                    tone = QkButtonTone.Text,
                     enabled = manifestUrl.trim() != state.manifestUrl,
-                ) {
-                    Text(stringResource(R.string.plugins_save_manifest_url))
-                }
+                    compact = true,
+                )
             }
         }
 
@@ -309,14 +317,12 @@ private fun PluginRow(
             )
             Spacer(Modifier.width(4.dp))
             // 卸载按钮（2026-10-21 补：uninstall_plugin 一直没 UI）
-            IconButton(onClick = onUninstall) {
-                Icon(
-                    Icons.Filled.DeleteOutline,
-                    contentDescription = stringResource(R.string.plugins_uninstall),
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+            QkIconButton(
+                icon = Icons.Filled.DeleteOutline,
+                contentDescription = stringResource(R.string.plugins_uninstall),
+                onClick = onUninstall,
+                tint = MaterialTheme.colorScheme.error,
+            )
         }
     }
 }

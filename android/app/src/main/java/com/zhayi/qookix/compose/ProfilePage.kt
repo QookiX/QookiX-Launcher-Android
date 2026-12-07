@@ -41,13 +41,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.zhayi.qookix.R
+import androidx.compose.foundation.layout.PaddingValues
 import com.zhayi.qookix.compose.pages.AccountUi
 import com.zhayi.qookix.compose.pages.MoreEntry
+import com.zhayi.qookix.compose.theme.QkSpacing
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkCard
 import com.zhayi.qookix.compose.pages.MoreEntryList
 import com.zhayi.qookix.compose.pages.TaskCard
 import com.zhayi.qookix.compose.pages.TaskUi
 import com.zhayi.qookix.compose.shell.NavDestination
-import com.zhayi.qookix.compose.theme.QkSpacing
 
 /**
  * 「我的」页的三个展示块：身份卡 / 进行中任务 / 入口列表。
@@ -74,15 +78,15 @@ internal fun ProfileIdentityCard(
     onSelectAccount: (String) -> Unit = {},
     onAddAccount: () -> Unit = {},
 ) {
-    Surface(
+    QkCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = QkSpacing.lg, vertical = 10.dp),
-        shape = MaterialTheme.shapes.medium,
+            .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.sm),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentPadding = PaddingValues(QkSpacing.md),
     ) {
         Row(
-            modifier = Modifier.padding(QkSpacing.md),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (loading || loadFailure != null) {
@@ -99,7 +103,11 @@ internal fun ProfileIdentityCard(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
                     )
-                    TextButton(onClick = onRetry) { Text(stringResource(R.string.common_retry)) }
+                    QkButton(
+                        text = stringResource(R.string.common_retry),
+                        onClick = onRetry,
+                        tone = QkButtonTone.Text,
+                    )
                 }
                 return@Row
             }
@@ -153,19 +161,21 @@ internal fun ProfileIdentityCard(
 
             // ── 右侧账号操作（2026-10-29 从页面底部挪上来）──────────────
             if (current == null) {
-                FilledTonalButton(onClick = onAddAccount) {
-                    Icon(Icons.Filled.Add, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.profile_add_account), maxLines = 1)
-                }
+                QkButton(
+                    text = stringResource(R.string.profile_add_account),
+                    onClick = onAddAccount,
+                    tone = QkButtonTone.Tonal,
+                    icon = Icons.Filled.Add,
+                )
             } else {
                 var switchOpen by remember { mutableStateOf(false) }
                 Box {
-                    TextButton(onClick = { switchOpen = true }) {
-                        Icon(Icons.Filled.SwapHoriz, null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.profile_switch_account), maxLines = 1)
-                    }
+                    QkButton(
+                        text = stringResource(R.string.profile_switch_account),
+                        onClick = { switchOpen = true },
+                        tone = QkButtonTone.Text,
+                        icon = Icons.Filled.SwapHoriz,
+                    )
                     DropdownMenu(expanded = switchOpen, onDismissRequest = { switchOpen = false }) {
                         accounts.forEach { a ->
                             DropdownMenuItem(

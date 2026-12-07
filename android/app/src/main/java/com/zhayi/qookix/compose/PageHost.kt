@@ -1,6 +1,8 @@
 package com.zhayi.qookix.compose
 
 import com.zhayi.qookix.compose.theme.QkSpacing
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
 
 import androidx.compose.ui.res.stringResource
 import com.zhayi.qookix.R
@@ -48,7 +50,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.Text
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.filled.ArrowBack
@@ -1010,7 +1012,7 @@ fun PageHost(
         val recName = issue.optString("recommended_name").ifBlank { issue.optString("recommended") }
         val mcVersion = issue.optString("mc_version")
         val reason = issue.optString("reason")
-        androidx.compose.material3.AlertDialog(
+        QkDialog(
             onDismissRequest = { rendererIssue = null },
             title = { Text(stringResource(R.string.renderer_hint_title)) },
             text = {
@@ -1036,19 +1038,25 @@ fun PageHost(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { applyRecommendedRenderer(issue) }) {
-                    Text(stringResource(R.string.renderer_hint_switch, recName))
-                }
+                QkButton(
+                    text = stringResource(R.string.renderer_hint_switch, recName),
+                    onClick = { applyRecommendedRenderer(issue) },
+                    tone = QkButtonTone.Text,
+                )
             },
             dismissButton = {
-                TextButton(onClick = {
-                    val id = issue.optString("instance_id")
-                    val used = issue.optString("used")
-                    if (id.isNotBlank() && used.isNotBlank()) {
-                        hintPrefs.edit().putBoolean("$id:$used", true).apply()
-                    }
-                    rendererIssue = null
-                }) { Text(stringResource(R.string.renderer_hint_keep)) }
+                QkButton(
+                    text = stringResource(R.string.renderer_hint_keep),
+                    onClick = {
+                        val id = issue.optString("instance_id")
+                        val used = issue.optString("used")
+                        if (id.isNotBlank() && used.isNotBlank()) {
+                            hintPrefs.edit().putBoolean("$id:$used", true).apply()
+                        }
+                        rendererIssue = null
+                    },
+                    tone = QkButtonTone.Text,
+                )
             },
             )
             }
@@ -1557,7 +1565,7 @@ private fun InstanceDetailRoute(
     // `extract_game_icons`（从游戏素材抽图标）+ `import_instance_image`
     // （导入本地图片）两个后端能力一直零调用 —— 实例只有首字母色块。
     if (showIconPicker) {
-        androidx.compose.material3.AlertDialog(
+        QkDialog(
             onDismissRequest = { showIconPicker = false },
             title = { androidx.compose.material3.Text(context.getString(R.string.instance_detail_change_icon)) },
             text = {
@@ -1583,16 +1591,53 @@ private fun InstanceDetailRoute(
                         ) {
                             items(gameIcons.size) { i ->
                                 val ic = gameIcons[i]
-                                androidx.compose.material3.TextButton(onClick = {
-                                    val p = ic.optString("path")
-                                    if (p.isNotBlank()) {
+                                QkButton(
+                                    text = ic.optString("label").ifBlank { ic.optString("name") },
+                                    onClick = {
+                                        val p = ic.optString("path")
+                                        if (p.isNotBlank()) {
+                                            api.updateInstance(
+                                                org.json.JSONObject().put("id", instanceId).put("icon", p)
+                                            ) { r ->
+                                                r.fold(
+                                                    onSuccess = {
+                                                        showIconPicker = false
+                                                        state = state.copy(iconPath = p)
+                                                        QkFeedback.show(context.getString(R.string.instance_detail_icon_set))
+                                                        onInstanceChanged()
+                                                    },
+                                                    onFailure = { e ->
+                                                        state = state.copy(error = context.getString(R.string.instance_detail_icon_set_failed, e.message ?: ""))
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    },
+                                    tone = QkButtonTone.Text,
+                                    compact = true,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                QkButton(
+                    text = context.getString(R.string.instance_detail_icon_from_file),
+                    onClick = {
+                        // 从本地选一张图片导入
+                        activity?.pickImage { path ->
+                            if (path.isNullOrBlank()) return@pickImage
+                            api.importInstanceImage(path) { r ->
+                                r.fold(
+                                    onSuccess = { dest ->
                                         api.updateInstance(
-                                            org.json.JSONObject().put("id", instanceId).put("icon", p)
-                                        ) { r ->
-                                            r.fold(
+                                            org.json.JSONObject().put("id", instanceId).put("icon", dest)
+                                        ) { ur ->
+                                            ur.fold(
                                                 onSuccess = {
                                                     showIconPicker = false
-                                                    state = state.copy(iconPath = p)
+                                                    state = state.copy(iconPath = dest)
                                                     QkFeedback.show(context.getString(R.string.instance_detail_icon_set))
                                                     onInstanceChanged()
                                                 },
@@ -1601,56 +1646,23 @@ private fun InstanceDetailRoute(
                                                 },
                                             )
                                         }
-                                    }
-                                }) {
-                                    androidx.compose.material3.Text(
-                                        text = ic.optString("label").ifBlank { ic.optString("name") },
-                                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                                    )
-                                }
+                                    },
+                                    onFailure = { e ->
+                                        state = state.copy(error = context.getString(R.string.instance_detail_icon_set_failed, e.message ?: ""))
+                                    },
+                                )
                             }
                         }
-                    }
-                }
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    // 从本地选一张图片导入
-                    activity?.pickImage { path ->
-                        if (path.isNullOrBlank()) return@pickImage
-                        api.importInstanceImage(path) { r ->
-                            r.fold(
-                                onSuccess = { dest ->
-                                    api.updateInstance(
-                                        org.json.JSONObject().put("id", instanceId).put("icon", dest)
-                                    ) { ur ->
-                                        ur.fold(
-                                            onSuccess = {
-                                                showIconPicker = false
-                                                state = state.copy(iconPath = dest)
-                                                QkFeedback.show(context.getString(R.string.instance_detail_icon_set))
-                                                onInstanceChanged()
-                                            },
-                                            onFailure = { e ->
-                                                state = state.copy(error = context.getString(R.string.instance_detail_icon_set_failed, e.message ?: ""))
-                                            },
-                                        )
-                                    }
-                                },
-                                onFailure = { e ->
-                                    state = state.copy(error = context.getString(R.string.instance_detail_icon_set_failed, e.message ?: ""))
-                                },
-                            )
-                        }
-                    }
-                }) {
-                    androidx.compose.material3.Text(context.getString(R.string.instance_detail_icon_from_file))
-                }
+                    },
+                    tone = QkButtonTone.Text,
+                )
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showIconPicker = false }) {
-                    androidx.compose.material3.Text(context.getString(R.string.instance_detail_cancel))
-                }
+                QkButton(
+                    text = context.getString(R.string.instance_detail_cancel),
+                    onClick = { showIconPicker = false },
+                    tone = QkButtonTone.Text,
+                )
             },
         )
     }

@@ -3,6 +3,7 @@ package com.zhayi.qookix.compose.pages
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
@@ -110,7 +111,7 @@ internal fun QookixCrashAiDialog(
 ) {
     var feedbackSent by remember(analysis?.hash) { mutableStateOf(false) }
 
-    AlertDialog(
+    QkDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.widthIn(max = 620.dp).fillMaxWidth(0.94f),
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -141,11 +142,13 @@ internal fun QookixCrashAiDialog(
                     if (res.likelyCauses.isNotEmpty()) {
                         Text(stringResource(R.string.qookix_crash_ai_causes), style = MaterialTheme.typography.titleSmall)
                         res.likelyCauses.forEach { cause ->
-                            Card(
-                                Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                            com.zhayi.qookix.compose.ui.QkCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                contentPadding = PaddingValues(QkSpacing.sm),
                             ) {
-                                Column(Modifier.padding(QkSpacing.sm), verticalArrangement = Arrangement.spacedBy(QkSpacing.xxs)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(QkSpacing.xxs)) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text(cause.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                         if (cause.confidence > 0) {
@@ -185,12 +188,18 @@ internal fun QookixCrashAiDialog(
                             if (feedbackSent) {
                                 Text(stringResource(R.string.qookix_crash_ai_feedback_sent), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                             } else {
-                                OutlinedButton(onClick = { feedbackSent = true; onFeedback(true) }) {
-                                    Text(stringResource(R.string.qookix_crash_ai_helpful))
-                                }
-                                OutlinedButton(onClick = { feedbackSent = true; onFeedback(false) }) {
-                                    Text(stringResource(R.string.qookix_crash_ai_unhelpful))
-                                }
+                                com.zhayi.qookix.compose.ui.QkButton(
+                                    text = stringResource(R.string.qookix_crash_ai_helpful),
+                                    onClick = { feedbackSent = true; onFeedback(true) },
+                                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Outlined,
+                                    compact = true,
+                                )
+                                com.zhayi.qookix.compose.ui.QkButton(
+                                    text = stringResource(R.string.qookix_crash_ai_unhelpful),
+                                    onClick = { feedbackSent = true; onFeedback(false) },
+                                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Outlined,
+                                    compact = true,
+                                )
                             }
                         }
                     }
@@ -198,7 +207,12 @@ internal fun QookixCrashAiDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.qk_dialog_done)) }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.qk_dialog_done),
+                onClick = onDismiss,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                compact = true,
+            )
         },
     )
 }

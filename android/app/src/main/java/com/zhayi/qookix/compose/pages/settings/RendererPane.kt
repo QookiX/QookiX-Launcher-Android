@@ -1,6 +1,10 @@
 package com.zhayi.qookix.compose.pages.settings
 
+import androidx.compose.foundation.layout.PaddingValues
 import com.zhayi.qookix.compose.theme.QkSpacing
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkCard
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
@@ -72,15 +76,12 @@ fun RendererPane(
             .padding(QkSpacing.lg),
         verticalArrangement = Arrangement.spacedBy(QkSpacing.md),
     ) {
-        Card(
+        QkCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentPadding = PaddingValues(QkSpacing.md),
         ) {
             Column(
-                modifier = Modifier.padding(QkSpacing.md),
                 verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
             ) {
                 Text(
@@ -123,15 +124,17 @@ fun RendererPane(
                                 color = MaterialTheme.colorScheme.outline,
                             )
                         }
-                        TextButton(
+                        QkButton(
+                            text = if (current == r.id) {
+                                stringResource(R.string.settings_renderer_in_use)
+                            } else {
+                                stringResource(R.string.settings_renderer_switch)
+                            },
                             onClick = { onChange(r.id) },
+                            tone = QkButtonTone.Text,
                             enabled = current != r.id,
-                        ) {
-                            Text(
-                                if (current == r.id) stringResource(R.string.settings_renderer_in_use)
-                                else stringResource(R.string.settings_renderer_switch)
-                            )
-                        }
+                            compact = true,
+                        )
                     }
                 }
             }
@@ -141,12 +144,10 @@ fun RendererPane(
         // 否则用户会遇到「启动就崩，崩在 libXxx.so 找不到」，很难自己归因
         val selected = Renderer.entries.firstOrNull { it.id == current }
         if (selected != null && !selected.bundled) {
-            Card(
+            QkCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                ),
+                color = MaterialTheme.colorScheme.errorContainer,
+                contentPadding = PaddingValues(QkSpacing.sm),
             ) {
                 Text(
                     text = stringResource(
@@ -155,7 +156,6 @@ fun RendererPane(
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onErrorContainer,
-                    modifier = Modifier.padding(QkSpacing.sm),
                 )
             }
         }

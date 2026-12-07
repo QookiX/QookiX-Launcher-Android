@@ -16,7 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -105,11 +105,13 @@ private fun sectionLabel(section: AdminSection): Int = when (section) {
 private fun PlayersSection(admin: ServerAdminController) {
     val snap = admin.players
     if (admin.playersLoading && snap == null) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { com.zhayi.qookix.compose.ui.QkBusy() }
         return
     }
     if (snap == null) {
-        EmptyHint(admin.playersError ?: stringResource(R.string.server_admin_empty_players))
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            com.zhayi.qookix.compose.ui.QkEmpty(text = admin.playersError ?: stringResource(R.string.server_admin_empty_players))
+        }
         return
     }
 
@@ -144,15 +146,27 @@ private fun PlayersSection(admin: ServerAdminController) {
         }
         Spacer(Modifier.height(QkSpacing.xs))
         Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
-            TextButton(onClick = { askKind = "op"; nameInput = "" }, enabled = snap.running) {
-                Text(stringResource(R.string.server_admin_add_op))
-            }
-            TextButton(onClick = { askKind = "whitelist_add"; nameInput = "" }, enabled = snap.running) {
-                Text(stringResource(R.string.server_admin_add_whitelist))
-            }
-            TextButton(onClick = { askKind = "ban"; nameInput = "" }, enabled = snap.running) {
-                Text(stringResource(R.string.server_admin_add_ban))
-            }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.server_admin_add_op),
+                onClick = { askKind = "op"; nameInput = "" },
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                enabled = snap.running,
+                compact = true,
+            )
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.server_admin_add_whitelist),
+                onClick = { askKind = "whitelist_add"; nameInput = "" },
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                enabled = snap.running,
+                compact = true,
+            )
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.server_admin_add_ban),
+                onClick = { askKind = "ban"; nameInput = "" },
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                enabled = snap.running,
+                compact = true,
+            )
         }
         Spacer(Modifier.height(QkSpacing.xs))
 
@@ -199,7 +213,7 @@ private fun PlayersSection(admin: ServerAdminController) {
     }
 
     askKind?.let { kind ->
-        AlertDialog(
+        QkDialog(
             onDismissRequest = { askKind = null },
             title = { Text(stringResource(R.string.server_admin_player_name)) },
             text = {
@@ -223,19 +237,25 @@ private fun PlayersSection(admin: ServerAdminController) {
                 }
             },
             confirmButton = {
-                TextButton(
-                    enabled = nameInput.isNotBlank(),
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(android.R.string.ok),
                     onClick = {
                         val lv = levelInput.toIntOrNull()?.coerceIn(1, 4)
                         admin.playerAction(kind, nameInput, lv)
                         askKind = null
                     },
-                ) { Text(stringResource(android.R.string.ok)) }
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                    enabled = nameInput.isNotBlank(),
+                    compact = true,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { askKind = null }) {
-                    Text(stringResource(R.string.server_detail_cancel))
-                }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.server_detail_cancel),
+                    onClick = { askKind = null },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    compact = true,
+                )
             },
         )
     }
@@ -248,15 +268,13 @@ private fun PlayerRow(
     onRemove: () -> Unit,
     enabled: Boolean,
 ) {
-    Surface(
+    com.zhayi.qookix.compose.ui.QkCard(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = QkSpacing.md, vertical = QkSpacing.xs),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = QkSpacing.md, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium,
@@ -273,12 +291,13 @@ private fun PlayerRow(
                 )
                 Spacer(Modifier.width(QkSpacing.sm))
             }
-            TextButton(onClick = onRemove, enabled = enabled) {
-                Text(
-                    text = stringResource(R.string.server_admin_remove),
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.server_admin_remove),
+                onClick = onRemove,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                enabled = enabled,
+                compact = true,
+            )
         }
     }
 }
@@ -298,21 +317,31 @@ private fun BackupsSection(admin: ServerAdminController) {
         )
         Spacer(Modifier.height(QkSpacing.xs))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { admin.createBackup() }, enabled = !admin.backupsBusy) {
-                Text(stringResource(R.string.server_admin_backup_now))
-            }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.server_admin_backup_now),
+                onClick = { admin.createBackup() },
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                enabled = !admin.backupsBusy,
+                compact = true,
+            )
             Spacer(Modifier.width(QkSpacing.md))
             Text(
                 text = stringResource(R.string.server_admin_backup_keep),
                 style = MaterialTheme.typography.bodySmall,
             )
-            TextButton(
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = "−",
                 onClick = { admin.backupKeep = (admin.backupKeep - 1).coerceAtLeast(0) },
-            ) { Text("−") }
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                compact = true,
+            )
             Text("${admin.backupKeep}", style = MaterialTheme.typography.bodyMedium)
-            TextButton(
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = "+",
                 onClick = { admin.backupKeep = (admin.backupKeep + 1).coerceAtMost(20) },
-            ) { Text("+") }
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                compact = true,
+            )
             Spacer(Modifier.weight(1f))
             if (admin.backupsBusy) {
                 CircularProgressIndicator(modifier = Modifier.width(18.dp).height(18.dp))
@@ -322,24 +351,24 @@ private fun BackupsSection(admin: ServerAdminController) {
         }
 
         if (admin.backupsLoading && admin.backups.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { com.zhayi.qookix.compose.ui.QkBusy() }
             return@Column
         }
         if (admin.backups.isEmpty()) {
-            EmptyHint(stringResource(R.string.server_admin_backups_empty))
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                com.zhayi.qookix.compose.ui.QkEmpty(text = stringResource(R.string.server_admin_backups_empty))
+            }
             return@Column
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
             items(admin.backups, key = { it.fileName }) { item ->
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                com.zhayi.qookix.compose.ui.QkCard(
+                    modifier = Modifier.fillMaxWidth().animateItem(),
                     shape = MaterialTheme.shapes.small,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = QkSpacing.md, vertical = QkSpacing.xs),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = QkSpacing.md, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(
                                 text = item.fileName,
@@ -354,19 +383,20 @@ private fun BackupsSection(admin: ServerAdminController) {
                                 color = MaterialTheme.colorScheme.outline,
                             )
                         }
-                        TextButton(
+                        com.zhayi.qookix.compose.ui.QkButton(
+                            text = stringResource(R.string.server_admin_backup_restore),
                             onClick = { askRestore = item },
+                            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
                             enabled = !admin.backupsBusy,
-                        ) { Text(stringResource(R.string.server_admin_backup_restore)) }
-                        TextButton(
+                            compact = true,
+                        )
+                        com.zhayi.qookix.compose.ui.QkButton(
+                            text = stringResource(R.string.server_detail_delete),
                             onClick = { askDelete = item },
+                            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
                             enabled = !admin.backupsBusy,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.server_detail_delete),
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
+                            compact = true,
+                        )
                     }
                 }
             }
@@ -374,39 +404,48 @@ private fun BackupsSection(admin: ServerAdminController) {
     }
 
     askRestore?.let { item ->
-        AlertDialog(
+        QkDialog(
             onDismissRequest = { askRestore = null },
             title = { Text(stringResource(R.string.server_admin_restore_title)) },
             text = { Text(stringResource(R.string.server_admin_restore_message, item.fileName)) },
             confirmButton = {
-                TextButton(onClick = { admin.restoreBackup(item.fileName); askRestore = null }) {
-                    Text(stringResource(R.string.server_admin_backup_restore))
-                }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.server_admin_backup_restore),
+                    onClick = { admin.restoreBackup(item.fileName); askRestore = null },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                    compact = true,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { askRestore = null }) {
-                    Text(stringResource(R.string.server_detail_cancel))
-                }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.server_detail_cancel),
+                    onClick = { askRestore = null },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    compact = true,
+                )
             },
         )
     }
     askDelete?.let { item ->
-        AlertDialog(
+        QkDialog(
             onDismissRequest = { askDelete = null },
             title = { Text(stringResource(R.string.server_admin_delete_title)) },
             text = { Text(stringResource(R.string.server_admin_delete_message, item.fileName)) },
             confirmButton = {
-                TextButton(onClick = { admin.deleteBackup(item.fileName); askDelete = null }) {
-                    Text(
-                        text = stringResource(R.string.server_detail_delete),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.server_detail_delete),
+                    onClick = { admin.deleteBackup(item.fileName); askDelete = null },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Danger,
+                    compact = true,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { askDelete = null }) {
-                    Text(stringResource(R.string.server_detail_cancel))
-                }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.server_detail_cancel),
+                    onClick = { askDelete = null },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    compact = true,
+                )
             },
         )
     }
@@ -424,24 +463,25 @@ private fun CrashSection(admin: ServerAdminController) {
         )
         Spacer(Modifier.height(QkSpacing.xs))
         if (admin.crashLoading && admin.crashReports.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { com.zhayi.qookix.compose.ui.QkBusy() }
             return@Column
         }
         if (admin.crashReports.isEmpty()) {
-            EmptyHint(stringResource(R.string.server_admin_crash_empty))
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                com.zhayi.qookix.compose.ui.QkEmpty(text = stringResource(R.string.server_admin_crash_empty))
+            }
             return@Column
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
             items(admin.crashReports, key = { it.fileName }) { item ->
-                Surface(
-                    modifier = Modifier.fillMaxWidth().clickable { admin.openCrashReport(item.fileName) },
+                com.zhayi.qookix.compose.ui.QkCard(
+                    modifier = Modifier.fillMaxWidth().animateItem(),
+                    onClick = { admin.openCrashReport(item.fileName) },
                     shape = MaterialTheme.shapes.small,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = QkSpacing.md, vertical = QkSpacing.xs),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = QkSpacing.md, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(
                                 text = item.fileName,
@@ -466,7 +506,7 @@ private fun CrashSection(admin: ServerAdminController) {
     val title = admin.crashTitle
     val text = admin.crashText
     if (title != null && text != null) {
-        AlertDialog(
+        QkDialog(
             onDismissRequest = { admin.closeCrashReport() },
             title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             text = {
@@ -480,9 +520,12 @@ private fun CrashSection(admin: ServerAdminController) {
                 )
             },
             confirmButton = {
-                TextButton(onClick = { admin.closeCrashReport() }) {
-                    Text(stringResource(R.string.server_admin_close))
-                }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.server_admin_close),
+                    onClick = { admin.closeCrashReport() },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    compact = true,
+                )
             },
         )
     }
@@ -511,15 +554,4 @@ private fun EmptyRow(text: String) {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.outline,
     )
-}
-
-@Composable
-private fun EmptyHint(text: String) {
-    Box(Modifier.fillMaxSize().padding(QkSpacing.lg), contentAlignment = Alignment.Center) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
 }

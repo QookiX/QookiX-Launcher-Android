@@ -1,5 +1,7 @@
 package com.zhayi.qookix.compose.pages
 
+import com.zhayi.qookix.compose.ui.QkDialog
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,6 +28,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zhayi.qookix.R
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkCard
+import androidx.compose.foundation.layout.PaddingValues
 import com.zhayi.qookix.compose.theme.QkSpacing
 
 /**
@@ -63,7 +69,7 @@ fun InstallDialog(
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val shortLandscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE &&
         configuration.screenHeightDp < 340
-    androidx.compose.material3.AlertDialog(
+    QkDialog(
         // ⚠️ 安装中不允许关闭（2026-10-17 修，对照 CreateServerDialog 的正确写法）。
         // 原来点外部/返回键就能关，而下载其实在后台继续 ——
         // 用户关了对话框就再也找不到这个任务的进度，以为安装失败又装一次。
@@ -117,9 +123,13 @@ fun InstallDialog(
         dismissButton = {
             // 安装中必须和 onDismissRequest 一样禁用：下载在后台继续，
             // 关掉对话框用户就找不到这个任务的进度了（只拦了外部点击，按钮漏了）
-            OutlinedButton(onClick = onDismiss, enabled = !state.installing) {
-                Text(stringResource(R.string.install_cancel))
-            }
+            QkButton(
+                text = stringResource(R.string.install_cancel),
+                onClick = onDismiss,
+                tone = QkButtonTone.Outlined,
+                enabled = !state.installing,
+                compact = true,
+            )
         },
     )
 }
@@ -127,20 +137,16 @@ fun InstallDialog(
 /** 安装按钮（对话框的 confirmButton；详情页顶栏用的是 [ContentInstallHandle]）。 */
 @Composable
 fun InstallButton(state: InstallUiState, onInstall: () -> Unit, modifier: Modifier = Modifier) {
-    Button(
+    QkButton(
+        text = if (state.installing) stringResource(R.string.install_installing)
+        else stringResource(R.string.install_install),
         onClick = onInstall,
-        enabled = state.canInstall && !state.installing,
         modifier = modifier,
-    ) {
-        if (state.installing) {
-            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-            Spacer(Modifier.width(6.dp))
-        }
-        Text(
-            if (state.installing) stringResource(R.string.install_installing)
-            else stringResource(R.string.install_install),
-        )
-    }
+        tone = QkButtonTone.Filled,
+        enabled = state.canInstall && !state.installing,
+        loading = state.installing,
+        compact = true,
+    )
 }
 
 /** 一条可选版本。 */
@@ -151,7 +157,7 @@ internal fun VersionRowItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
+    QkCard(
         onClick = onClick,
         shape = MaterialTheme.shapes.small,
         color = if (selected) {
@@ -159,12 +165,10 @@ internal fun VersionRowItem(
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         },
+        contentPadding = PaddingValues(horizontal = QkSpacing.sm, vertical = QkSpacing.xs),
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = QkSpacing.sm, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = v.versionNumber,
                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),

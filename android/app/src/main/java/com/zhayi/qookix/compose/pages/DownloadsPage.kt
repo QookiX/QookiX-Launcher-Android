@@ -36,10 +36,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import com.zhayi.qookix.compose.theme.qkPressable
 import com.zhayi.qookix.compose.ui.QkBannerVisibility
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkCard
+import com.zhayi.qookix.compose.ui.QkEmpty
 import com.zhayi.qookix.compose.ui.QkExpandChevron
 import com.zhayi.qookix.compose.ui.QkProgressBar
 import com.zhayi.qookix.compose.ui.QkTabContent
 import com.zhayi.qookix.compose.ui.QkTabRow
+import androidx.compose.foundation.layout.PaddingValues
 
 /**
  * 下载页。
@@ -101,22 +106,18 @@ fun DownloadsPage(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = QkSpacing.md, vertical = 4.dp),
+                                .padding(horizontal = QkSpacing.md, vertical = QkSpacing.xxs),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Spacer(Modifier.weight(1f))
-                            TextButton(
+                            QkButton(
+                                text = stringResource(R.string.download_clear_finished),
                                 onClick = onClearFinished,
+                                tone = QkButtonTone.Text,
+                                icon = Icons.Filled.DeleteSweep,
                                 enabled = tabList.isNotEmpty(),
-                            ) {
-                                Icon(
-                                    Icons.Filled.DeleteSweep,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(stringResource(R.string.download_clear_finished))
-                            }
+                                compact = true,
+                            )
                         }
                     }
 
@@ -125,23 +126,21 @@ fun DownloadsPage(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(
+                            QkEmpty(
                                 text = if (tab == DownloadsTab.Active) stringResource(R.string.download_empty_active)
                                 else stringResource(R.string.download_empty_finished),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                                start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp,
+                            contentPadding = PaddingValues(
+                                start = QkSpacing.md, end = QkSpacing.md, top = QkSpacing.sm, bottom = QkSpacing.md,
                             ),
                             verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
                         ) {
                             items(tabList, key = { it.id }) { t ->
-                                TaskCard(t, onCancel = { onCancel(t.id) })
+                                TaskCard(t, modifier = Modifier.animateItem(), onCancel = { onCancel(t.id) })
                             }
                         }
                     }
@@ -152,144 +151,146 @@ fun DownloadsPage(
 }
 
 @Composable
-internal fun TaskCard(t: TaskUi, onCancel: () -> Unit) {
+internal fun TaskCard(t: TaskUi, modifier: Modifier = Modifier, onCancel: () -> Unit) {
     // 展开态（B2）：旧界面的 DownloadsView 点任务行能看分文件/分项进度，
     // 迁移时丢了 —— 下大整合包时只有一个总进度条，看不出卡在哪一步。
     // ⚠️ rememberSaveable + task id：卡片滚出可视区会 dispose，普通 remember 会丢展开态
     var expanded by androidx.compose.runtime.saveable.rememberSaveable(t.id) { mutableStateOf(false) }
     val hasDetail = t.stage.isNotBlank() || t.bytesTotal > 0 || t.fileTotal > 0 || t.stepTotal > 0
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
+    QkCard(
+        modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(modifier = Modifier.padding(QkSpacing.md)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = t.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-                if (!t.finished) {
-                    TextButton(onClick = onCancel) { Text(stringResource(R.string.download_cancel)) }
-                }
-                if (hasDetail) {
-                    // ⚠️ 2026-10-28（用户反馈「箭头突出去」）：
-                    // IconButton 的最小触摸区是 48dp，比左边「取消」文字按钮宽得多，
-                    // 贴在 Row 右端时视觉上凸出卡片内容区。
-                    // 改成 32dp 的紧凑点击区（图标仍 20dp，触摸范围 32dp 够用）。
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .qkPressable { expanded = !expanded },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        QkExpandChevron(
-                            expanded = expanded,
-                            contentDescription = stringResource(R.string.download_detail_toggle),
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-            }
-
-            if (t.message.isNotBlank()) {
-                Spacer(Modifier.height(QkSpacing.xxs))
-                Text(
-                    text = t.message,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            Spacer(Modifier.height(QkSpacing.sm))
-            QkProgressBar(
-                progress = t.displayFraction,
-                modifier = Modifier.height(6.dp),
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = t.title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
             )
-
-            // ── 停滞提示 ────────────────────────────────────────────────
-            // 速度归零超过阈值时明确告知 + 给出可操作建议。
-            QkBannerVisibility(visible = !t.finished && t.stalled) {
-                Column {
-                    Spacer(Modifier.height(QkSpacing.xs))
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.errorContainer,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.download_stalled_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.padding(horizontal = QkSpacing.sm, vertical = 6.dp),
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(QkSpacing.xs))
-            Row {
-                Text(
-                    text = t.progressText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.weight(1f),
+            if (!t.finished) {
+                QkButton(
+                    text = stringResource(R.string.download_cancel),
+                    onClick = onCancel,
+                    tone = QkButtonTone.Text,
+                    compact = true,
                 )
-                if (!t.finished && t.speedText.isNotBlank()) {
-                    Text(
-                        text = t.speedText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline,
+            }
+            if (hasDetail) {
+                // ⚠️ 2026-10-28（用户反馈「箭头突出去」）：
+                // IconButton 的最小触摸区是 48dp，比左边「取消」文字按钮宽得多，
+                // 贴在 Row 右端时视觉上凸出卡片内容区。
+                // 改成 32dp 的紧凑点击区（图标仍 20dp，触摸范围 32dp 够用）。
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .qkPressable { expanded = !expanded },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    QkExpandChevron(
+                        expanded = expanded,
+                        contentDescription = stringResource(R.string.download_detail_toggle),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
+        }
 
-            // ── 展开明细 ────────────────────────────────────────────────
-            QkBannerVisibility(visible = expanded) {
-                Column {
-                    Spacer(Modifier.height(QkSpacing.xs))
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        if (t.message.isNotBlank()) {
+            Spacer(Modifier.height(QkSpacing.xxs))
+            Text(
+                text = t.message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        Spacer(Modifier.height(QkSpacing.sm))
+        QkProgressBar(
+            progress = t.displayFraction,
+            modifier = Modifier.height(6.dp),
+        )
+
+        // ── 停滞提示 ────────────────────────────────────────────────
+        // 速度归零超过阈值时明确告知 + 给出可操作建议。
+        QkBannerVisibility(visible = !t.finished && t.stalled) {
+            Column {
+                Spacer(Modifier.height(QkSpacing.xs))
+                QkCard(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    contentPadding = PaddingValues(horizontal = QkSpacing.sm, vertical = 6.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.download_stalled_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(QkSpacing.xs))
+        Row {
+            Text(
+                text = t.progressText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.outline,
+                modifier = Modifier.weight(1f),
+            )
+            if (!t.finished && t.speedText.isNotBlank()) {
+                Text(
+                    text = t.speedText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline,
+                )
+            }
+        }
+
+        // ── 展开明细 ────────────────────────────────────────────────
+        QkBannerVisibility(visible = expanded) {
+            Column {
+                Spacer(Modifier.height(QkSpacing.xs))
+                QkCard(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentPadding = PaddingValues(QkSpacing.sm),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(QkSpacing.xxs),
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(QkSpacing.sm),
-                            verticalArrangement = Arrangement.spacedBy(QkSpacing.xxs),
-                        ) {
-                            if (t.stage.isNotBlank()) {
-                                TaskDetailLine(
-                                    stringResource(R.string.download_detail_stage),
-                                    t.stage,
-                                )
-                            }
-                            if (t.bytesTotal > 0) {
-                                TaskDetailLine(
-                                    stringResource(R.string.download_detail_bytes),
-                                    "${fmtBytes(t.bytesDone)} / ${fmtBytes(t.bytesTotal)}",
-                                )
-                            }
-                            if (t.fileTotal > 0) {
-                                TaskDetailLine(
-                                    stringResource(R.string.download_detail_files),
-                                    "${t.fileDone} / ${t.fileTotal}",
-                                )
-                            }
-                            if (t.stepTotal > 0) {
-                                TaskDetailLine(
-                                    stringResource(R.string.download_detail_steps),
-                                    "${t.stepDone} / ${t.stepTotal}",
-                                )
-                            }
-                            if (t.message.isNotBlank()) {
-                                TaskDetailLine(
-                                    stringResource(R.string.download_detail_current),
-                                    t.message,
-                                )
-                            }
+                        if (t.stage.isNotBlank()) {
+                            TaskDetailLine(
+                                stringResource(R.string.download_detail_stage),
+                                t.stage,
+                            )
+                        }
+                        if (t.bytesTotal > 0) {
+                            TaskDetailLine(
+                                stringResource(R.string.download_detail_bytes),
+                                "${fmtBytes(t.bytesDone)} / ${fmtBytes(t.bytesTotal)}",
+                            )
+                        }
+                        if (t.fileTotal > 0) {
+                            TaskDetailLine(
+                                stringResource(R.string.download_detail_files),
+                                "${t.fileDone} / ${t.fileTotal}",
+                            )
+                        }
+                        if (t.stepTotal > 0) {
+                            TaskDetailLine(
+                                stringResource(R.string.download_detail_steps),
+                                "${t.stepDone} / ${t.stepTotal}",
+                            )
+                        }
+                        if (t.message.isNotBlank()) {
+                            TaskDetailLine(
+                                stringResource(R.string.download_detail_current),
+                                t.message,
+                            )
                         }
                     }
                 }

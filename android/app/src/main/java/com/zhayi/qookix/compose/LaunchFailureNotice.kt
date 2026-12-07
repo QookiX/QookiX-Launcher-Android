@@ -2,7 +2,7 @@ package com.zhayi.qookix.compose
 
 import android.content.Context
 import android.util.Log
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -13,6 +13,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.zhayi.qookix.R
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
 import org.json.JSONObject
 import java.io.File
 
@@ -156,7 +158,7 @@ internal fun LaunchFailureNoticeHost() {
     }
 
     val f = failure ?: return
-    AlertDialog(
+    QkDialog(
         onDismissRequest = {
             clearLastLaunchFailure(context)
             failure = null
@@ -181,12 +183,14 @@ internal fun LaunchFailureNoticeHost() {
             )
         },
         confirmButton = {
-            TextButton(onClick = {
-                clearLastLaunchFailure(context)
-                failure = null
-            }) {
-                Text(stringResource(R.string.common_close))
-            }
+            QkButton(
+                text = stringResource(R.string.common_close),
+                onClick = {
+                    clearLastLaunchFailure(context)
+                    failure = null
+                },
+                tone = QkButtonTone.Text,
+            )
         },
     )
 }

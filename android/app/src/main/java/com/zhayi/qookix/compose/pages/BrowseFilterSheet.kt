@@ -29,6 +29,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.zhayi.qookix.R
 import com.zhayi.qookix.compose.ui.QkBottomSheetDialog
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
 
 /**
  * 内容中心的**筛选面板**（底部弹出）。
@@ -99,7 +101,12 @@ fun BrowseFilterSheet(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onReset) { Text(stringResource(R.string.browse_reset)) }
+            QkButton(
+                text = stringResource(R.string.browse_reset),
+                onClick = onReset,
+                tone = QkButtonTone.Text,
+                compact = true,
+            )
         }
 
         Spacer(Modifier.height(QkSpacing.sm))
@@ -156,10 +163,12 @@ fun BrowseFilterSheet(
         }
 
         Spacer(Modifier.height(QkSpacing.xl))
-        Button(
+        QkButton(
+            text = stringResource(R.string.browse_done),
             onClick = onDismiss,
+            tone = QkButtonTone.Filled,
             modifier = Modifier.fillMaxWidth(),
-        ) { Text(stringResource(R.string.browse_done)) }
+        )
         Spacer(Modifier.height(QkSpacing.xs))
     }
 }

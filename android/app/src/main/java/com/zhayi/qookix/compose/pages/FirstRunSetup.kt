@@ -7,8 +7,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import com.zhayi.qookix.compose.motion.QookiX
 import com.zhayi.qookix.compose.ui.QkBannerVisibility
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkCard
 import com.zhayi.qookix.compose.ui.QkProgressBar
 import com.zhayi.qookix.compose.ui.QkStateCrossfade
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.rememberScrollState
@@ -145,14 +149,13 @@ fun FirstRunSetup(
                 .pointerInput(Unit) { detectTapGestures { } },
             contentAlignment = Alignment.Center,
         ) {
-            Card(
+            QkCard(
                 modifier = Modifier
                     .fillMaxWidth(0.82f)
                     .padding(QkSpacing.xl),
                 shape = MaterialTheme.shapes.extraLarge,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentPadding = PaddingValues(0.dp),
             ) {
                 Column(
                     modifier = Modifier
@@ -220,7 +223,7 @@ fun FirstRunSetup(
                                             )
                                         }
                                     }
-                                    Spacer(Modifier.width(10.dp))
+                                    Spacer(Modifier.width(QkSpacing.sm))
                                     Text(
                                         text = name,
                                         style = MaterialTheme.typography.bodyMedium,
@@ -281,19 +284,26 @@ fun FirstRunSetup(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // 「稍后」：dismiss 后 7 天内不再打扰（后端记 dismissed）
-                        TextButton(onClick = onDismiss, enabled = !state.running) {
-                            Text(
-                                if (state.running) {
-                                    stringResource(R.string.first_run_downloading)
-                                } else {
-                                    stringResource(R.string.first_run_later)
-                                },
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
+                        QkButton(
+                            text = if (state.running) {
+                                stringResource(R.string.first_run_downloading)
+                            } else {
+                                stringResource(R.string.first_run_later)
+                            },
+                            onClick = onDismiss,
+                            tone = QkButtonTone.Text,
+                            enabled = !state.running,
+                            compact = true,
+                        )
+                        Spacer(Modifier.width(QkSpacing.xs))
                         // 有失败项、或清单根本拉不到（离线）：给「重试」而不是关掉
                         if (!state.running && (state.failedIds.isNotEmpty() || state.error != null)) {
-                            Button(onClick = onStart) { Text(stringResource(R.string.first_run_retry)) }
+                            QkButton(
+                                text = stringResource(R.string.first_run_retry),
+                                onClick = onStart,
+                                tone = QkButtonTone.Filled,
+                                compact = true,
+                            )
                         }
                     }
                 }

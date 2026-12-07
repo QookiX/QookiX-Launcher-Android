@@ -38,7 +38,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Card
@@ -202,7 +202,7 @@ fun ServerDetailPage(
     //
     // 删除是不可撤销的，必须二次确认（旧 Vue 用 app-sheet 做确认）。
     if (state.confirmDeletePlugin != null) {
-        AlertDialog(
+        QkDialog(
             onDismissRequest = { onAskDeletePlugin(null) },
             title = { Text(stringResource(R.string.server_detail_delete_plugin_title)) },
             text = {
@@ -214,12 +214,20 @@ fun ServerDetailPage(
                 )
             },
             confirmButton = {
-                TextButton(onClick = { onDeletePlugin(state.confirmDeletePlugin) }) {
-                    Text(stringResource(R.string.server_detail_delete), color = MaterialTheme.colorScheme.error)
-                }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.server_detail_delete),
+                    onClick = { onDeletePlugin(state.confirmDeletePlugin) },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Danger,
+                    compact = true,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { onAskDeletePlugin(null) }) { Text(stringResource(R.string.server_detail_cancel)) }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.server_detail_cancel),
+                    onClick = { onAskDeletePlugin(null) },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    compact = true,
+                )
             },
         )
     }
@@ -266,28 +274,29 @@ private fun ConsoleTab(
         // ── 开服辅助（2026-10-21 补：suggestServerMemory/requestBatteryUnrestricted 一直没 UI）───
         // 横屏及运行时隐藏辅助信息，为控制台日志留出空间。
         if (!landscape && !state.running && state.suggestedMemMax > 0) {
-            Card(
+            com.zhayi.qookix.compose.ui.QkCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = QkSpacing.sm, vertical = 4.dp),
+                    .padding(horizontal = QkSpacing.sm, vertical = QkSpacing.xxs),
                 shape = MaterialTheme.shapes.medium,
             ) {
-                Column(modifier = Modifier.padding(QkSpacing.md)) {
-                    Text(
-                        text = stringResource(R.string.server_detail_setup_help),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    Spacer(Modifier.height(QkSpacing.xxs))
-                    Text(
-                        text = stringResource(R.string.server_detail_suggested_memory, state.suggestedMemMin, state.suggestedMemMax),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(QkSpacing.xs))
-                    TextButton(onClick = onRequestBatteryUnrestricted) {
-                        Text(stringResource(R.string.server_detail_request_battery))
-                    }
-                }
+                Text(
+                    text = stringResource(R.string.server_detail_setup_help),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Spacer(Modifier.height(QkSpacing.xxs))
+                Text(
+                    text = stringResource(R.string.server_detail_suggested_memory, state.suggestedMemMin, state.suggestedMemMax),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(QkSpacing.xs))
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.server_detail_request_battery),
+                    onClick = onRequestBatteryUnrestricted,
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    compact = true,
+                )
             }
         }
 
@@ -384,13 +393,13 @@ private fun ConsoleTab(
                     }
                 },
             )
-            Spacer(Modifier.width(8.dp))
-            IconButton(
+            Spacer(Modifier.width(QkSpacing.xs))
+            com.zhayi.qookix.compose.ui.QkIconButton(
+                icon = Icons.Filled.Send,
+                contentDescription = stringResource(R.string.server_detail_send_cd),
                 onClick = onSend,
                 enabled = ready && !state.commandPending && state.commandInput.isNotBlank(),
-            ) {
-                Icon(Icons.Filled.Send, contentDescription = stringResource(R.string.server_detail_send_cd))
-            }
+            )
         }
     }
 }
@@ -408,9 +417,13 @@ private fun SettingsTab(
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val rename: @Composable () -> Unit = {
         if (onRename != null) {
-            TextButton(onClick = onRename, modifier = Modifier.padding(horizontal = QkSpacing.sm)) {
-                Text(stringResource(R.string.server_detail_rename))
-            }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.server_detail_rename),
+                onClick = onRename,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                compact = true,
+                modifier = Modifier.padding(horizontal = QkSpacing.sm),
+            )
         }
     }
     if (!landscape) {
@@ -433,9 +446,12 @@ private fun SettingsTab(
                     Column(Modifier.padding(horizontal = QkSpacing.md)) {
                         Text(stringResource(R.string.server_detail_suggested_memory, state.suggestedMemMin, state.suggestedMemMax),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        TextButton(onClick = onRequestBatteryUnrestricted) {
-                            Text(stringResource(R.string.server_detail_request_battery))
-                        }
+                        com.zhayi.qookix.compose.ui.QkButton(
+                            text = stringResource(R.string.server_detail_request_battery),
+                            onClick = onRequestBatteryUnrestricted,
+                            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                            compact = true,
+                        )
                     }
                 }
             }
@@ -457,64 +473,52 @@ private fun SettingsTab(
 
 @Composable
 private fun ServerEulaCard(state: ServerDetailUiState, onSetEula: (Boolean) -> Unit) {
-        Card(
+    com.zhayi.qookix.compose.ui.QkCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = QkSpacing.sm),
+        shape = MaterialTheme.shapes.medium,
+        color = if (state.eulaAgreed) {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        } else {
+            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
+        },
+    ) {
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = QkSpacing.sm),
-            shape = MaterialTheme.shapes.medium,
-            colors = CardDefaults.cardColors(
-                containerColor = if (state.eulaAgreed) {
-                    MaterialTheme.colorScheme.surfaceContainerLow
-                } else {
-                    // 未同意时用警示色：这是启动的前置阻塞项
-                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
-                },
-            ),
+                .toggleable(
+                    value = state.eulaAgreed,
+                    onValueChange = onSetEula,
+                    role = Role.Switch,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.padding(QkSpacing.md)) {
-                // ⚠️ 2026-10-20 真机反馈修：整行都要能点。
-                //
-                // 原来只有最右侧那个 `Switch` 可点，卡片主体（标题和说明文字）
-                // 完全不可交互 —— 用户反馈「EULA 那玩意无法打开」，
-                // 因为绝大多数人第一反应是点那行字，而不是去精确命中开关。
-                // 现在整行 `toggleable`，点哪儿都能切换（无障碍语义也对齐）。
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .toggleable(
-                            value = state.eulaAgreed,
-                            onValueChange = onSetEula,
-                            role = Role.Switch,
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.server_settings_eula_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Spacer(Modifier.height(QkSpacing.xxs))
-                        Text(
-                            text = if (state.eulaAgreed) {
-                                stringResource(R.string.server_settings_eula_agreed)
-                            } else {
-                                stringResource(R.string.server_settings_eula_pending)
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Switch(
-                        checked = state.eulaAgreed,
-                        // 开关自身不再持有回调：点击已被整行吞掉，避免重复触发
-                        onCheckedChange = null,
-                    )
-                }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.server_settings_eula_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(QkSpacing.xxs))
+                Text(
+                    text = if (state.eulaAgreed) {
+                        stringResource(R.string.server_settings_eula_agreed)
+                    } else {
+                        stringResource(R.string.server_settings_eula_pending)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
+            Spacer(Modifier.width(QkSpacing.sm))
+            Switch(
+                checked = state.eulaAgreed,
+                onCheckedChange = null,
+            )
         }
+    }
 }
 
 @Composable
@@ -523,67 +527,63 @@ private fun ShareCard(
     onToggleShare: (Boolean) -> Unit,
     onCopyRoom: (String) -> Unit,
 ) {
-    Card(
+    com.zhayi.qookix.compose.ui.QkCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = QkSpacing.sm),
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = if (state.shareRoom.isNotBlank()) {
-                MaterialTheme.colorScheme.tertiaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            },
-        ),
+        color = if (state.shareRoom.isNotBlank()) {
+            MaterialTheme.colorScheme.tertiaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
     ) {
-        Column(modifier = Modifier.padding(QkSpacing.md)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.server_detail_share_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.height(QkSpacing.xxs))
-                    // 文案优先级与旧 Vue 一致：房间码 > 错误 > 等待 > 说明
-                    Text(
-                        text = when {
-                            state.shareRoom.isNotBlank() ->
-                                stringResource(R.string.server_detail_share_room_code, state.shareRoom)
-                            state.shareMessage.isNotBlank() -> state.shareMessage
-                            state.shareOn -> stringResource(R.string.server_detail_share_waiting)
-                            else -> stringResource(R.string.server_detail_share_desc)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Switch(
-                    checked = state.shareOn,
-                    onCheckedChange = onToggleShare,
-                    // 服务器没跑就别开房（旧 Vue 会警告「需要先开服」）——
-                    // 没有进程在监听时，广播出去的端口谁也连不上
-                    enabled = !state.shareBusy && (state.running || state.shareOn),
-                )
-            }
-
-            if (state.shareBusy) {
-                Spacer(Modifier.height(QkSpacing.xs))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.server_detail_share_busy),
+                    text = stringResource(R.string.server_detail_share_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(QkSpacing.xxs))
+                Text(
+                    text = when {
+                        state.shareRoom.isNotBlank() ->
+                            stringResource(R.string.server_detail_share_room_code, state.shareRoom)
+                        state.shareMessage.isNotBlank() -> state.shareMessage
+                        state.shareOn -> stringResource(R.string.server_detail_share_waiting)
+                        else -> stringResource(R.string.server_detail_share_desc)
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            Spacer(Modifier.width(QkSpacing.sm))
+            Switch(
+                checked = state.shareOn,
+                onCheckedChange = onToggleShare,
+                enabled = !state.shareBusy && (state.running || state.shareOn),
+            )
+        }
 
-            if (state.shareRoom.isNotBlank()) {
-                Spacer(Modifier.height(QkSpacing.xs))
-                FilledTonalButton(onClick = { onCopyRoom(state.shareRoom) }) {
-                    Text(stringResource(R.string.server_detail_copy_room))
-                }
-            }
+        if (state.shareBusy) {
+            Spacer(Modifier.height(QkSpacing.xs))
+            Text(
+                text = stringResource(R.string.server_detail_share_busy),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+
+        if (state.shareRoom.isNotBlank()) {
+            Spacer(Modifier.height(QkSpacing.xs))
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.server_detail_copy_room),
+                onClick = { onCopyRoom(state.shareRoom) },
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Tonal,
+                compact = true,
+            )
         }
     }
 }
@@ -622,39 +622,38 @@ private fun FilesTab(
 
         // ── 服务器日志（缺陷 3）────────────────────────────────────────
         item {
-            Card(
+            com.zhayi.qookix.compose.ui.QkCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.medium,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
-                Column(modifier = Modifier.padding(QkSpacing.md)) {
-                    Text(
-                        text = stringResource(R.string.server_detail_server_logs_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.height(QkSpacing.xxs))
-                    Text(
-                        text = if (state.logs.isEmpty()) {
-                            stringResource(R.string.server_detail_logs_empty)
-                        } else {
-                            stringResource(
-                                R.string.server_detail_logs_recent,
-                                state.logs.size,
-                                state.logs.last().take(80),
-                            )
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(QkSpacing.sm))
-                    FilledTonalButton(onClick = onRefreshLogs) {
-                        Text(stringResource(R.string.server_detail_refresh_logs))
-                    }
-                }
+                Text(
+                    text = stringResource(R.string.server_detail_server_logs_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(QkSpacing.xxs))
+                Text(
+                    text = if (state.logs.isEmpty()) {
+                        stringResource(R.string.server_detail_logs_empty)
+                    } else {
+                        stringResource(
+                            R.string.server_detail_logs_recent,
+                            state.logs.size,
+                            state.logs.last().take(80),
+                        )
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(QkSpacing.sm))
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.server_detail_refresh_logs),
+                    onClick = onRefreshLogs,
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Tonal,
+                    compact = true,
+                )
             }
         }
 
@@ -665,54 +664,45 @@ private fun FilesTab(
 
         // ── 删除服务器（缺陷 3）────────────────────────────────────────
         item {
-            Card(
+            com.zhayi.qookix.compose.ui.QkCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.medium,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                ),
+                color = MaterialTheme.colorScheme.errorContainer,
             ) {
-                Column(modifier = Modifier.padding(QkSpacing.md)) {
-                    Text(
-                        text = stringResource(R.string.server_detail_delete_server_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                    )
-                    Spacer(Modifier.height(QkSpacing.xxs))
-                    Text(
-                        text = stringResource(R.string.server_detail_delete_server_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                    )
-                    Spacer(Modifier.height(QkSpacing.sm))
-                    Button(
-                        // 确认框在页面级统一渲染（设置 tab 也有同一个入口）
-                        onClick = onDeleteServer,
-                        // 服务器还在跑就别删：文件被 JVM 占着，
-                        // 删到一半会留下半截目录（后端也会拒绝）
-                        enabled = !state.running,
-                    ) {
-                        Text(stringResource(R.string.server_detail_delete_this_server))
-                    }
-                }
+                Text(
+                    text = stringResource(R.string.server_detail_delete_server_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+                Spacer(Modifier.height(QkSpacing.xxs))
+                Text(
+                    text = stringResource(R.string.server_detail_delete_server_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+                Spacer(Modifier.height(QkSpacing.sm))
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.server_detail_delete_this_server),
+                    onClick = onDeleteServer,
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Danger,
+                    enabled = !state.running,
+                    compact = true,
+                )
             }
         }
 
         if (state.running) {
             item {
-                Card(
+                com.zhayi.qookix.compose.ui.QkCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    ),
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
                 ) {
                     Text(
                         text = stringResource(R.string.server_detail_running_warning),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.padding(QkSpacing.md),
                     )
                 }
             }
@@ -724,32 +714,38 @@ private fun FilesTab(
 @Composable
 private fun FileEntryCard(onOpen: () -> Unit, modifier: Modifier, builtIn: Boolean) {
     val colors = MaterialTheme.colorScheme
-    Card(
+    com.zhayi.qookix.compose.ui.QkCard(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = if (builtIn) colors.primaryContainer else colors.surfaceContainerLow,
-        ),
+        color = if (builtIn) colors.primaryContainer else colors.surfaceContainerLow,
     ) {
-        Column(Modifier.padding(QkSpacing.md)) {
-            Text(
-                text = stringResource(if (builtIn) R.string.server_detail_browse_files_title else R.string.server_detail_system_file_manager_title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = if (builtIn) colors.onPrimaryContainer else colors.onSurface,
+        Text(
+            text = stringResource(if (builtIn) R.string.server_detail_browse_files_title else R.string.server_detail_system_file_manager_title),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = if (builtIn) colors.onPrimaryContainer else colors.onSurface,
+        )
+        Spacer(Modifier.height(QkSpacing.xxs))
+        Text(
+            text = stringResource(if (builtIn) R.string.server_detail_browse_files_desc else R.string.server_detail_system_file_manager_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (builtIn) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(QkSpacing.sm))
+        if (builtIn) {
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.server_detail_open_file_browser),
+                onClick = onOpen,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                compact = true,
             )
-            Spacer(Modifier.height(QkSpacing.xxs))
-            Text(
-                text = stringResource(if (builtIn) R.string.server_detail_browse_files_desc else R.string.server_detail_system_file_manager_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = if (builtIn) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        } else {
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.server_detail_open_with_file_manager),
+                onClick = onOpen,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Tonal,
+                compact = true,
             )
-            Spacer(Modifier.height(QkSpacing.sm))
-            if (builtIn) {
-                Button(onClick = onOpen) { Text(stringResource(R.string.server_detail_open_file_browser)) }
-            } else {
-                FilledTonalButton(onClick = onOpen) { Text(stringResource(R.string.server_detail_open_with_file_manager)) }
-            }
         }
     }
 }
@@ -775,72 +771,75 @@ private fun MemoryCard(
     val hardMin = 256
     val hardMax = 8192
 
-    Card(
+    com.zhayi.qookix.compose.ui.QkCard(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(modifier = Modifier.padding(QkSpacing.md)) {
+        Text(
+            text = stringResource(R.string.server_detail_memory_title),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(QkSpacing.xxs))
+        Text(
+            text = stringResource(R.string.server_detail_memory_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        state.effectiveMaxMemoryMb?.let { effective ->
             Text(
-                text = stringResource(R.string.server_detail_memory_title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(QkSpacing.xxs))
-            Text(
-                text = stringResource(R.string.server_detail_memory_desc),
+                text = stringResource(R.string.server_detail_memory_effective, effective),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.tertiary,
             )
-            state.effectiveMaxMemoryMb?.let { effective ->
-                Text(
-                    text = stringResource(R.string.server_detail_memory_effective, effective),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.tertiary,
-                )
-            }
-            Spacer(Modifier.height(QkSpacing.sm))
+        }
+        Spacer(Modifier.height(QkSpacing.sm))
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.server_detail_memory_max, state.maxMemoryMb),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    onClick = { onSetMemory(state.maxMemoryMb - step, state.minMemoryMb) },
-                    enabled = state.maxMemoryMb - step >= hardMin,
-                    contentPadding = PaddingValues(horizontal = 10.dp),
-                ) { Text("−") }
-                TextButton(
-                    onClick = { onSetMemory(state.maxMemoryMb + step, state.minMemoryMb) },
-                    enabled = state.maxMemoryMb + step <= hardMax,
-                    contentPadding = PaddingValues(horizontal = 10.dp),
-                ) { Text("+") }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.server_detail_memory_min, state.minMemoryMb),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    onClick = { onSetMemory(state.maxMemoryMb, state.minMemoryMb - step) },
-                    enabled = state.minMemoryMb - step >= 128,
-                    contentPadding = PaddingValues(horizontal = 10.dp),
-                ) { Text("−") }
-                TextButton(
-                    onClick = { onSetMemory(state.maxMemoryMb, state.minMemoryMb + step) },
-                    // 不允许超过最大内存 —— 后端会钳，但让用户根本点不到更好
-                    enabled = state.minMemoryMb + step <= state.maxMemoryMb,
-                    contentPadding = PaddingValues(horizontal = 10.dp),
-                ) { Text("+") }
-            }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.server_detail_memory_max, state.maxMemoryMb),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f),
+            )
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = "−",
+                onClick = { onSetMemory(state.maxMemoryMb - step, state.minMemoryMb) },
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                enabled = state.maxMemoryMb - step >= hardMin,
+                compact = true,
+            )
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = "+",
+                onClick = { onSetMemory(state.maxMemoryMb + step, state.minMemoryMb) },
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                enabled = state.maxMemoryMb + step <= hardMax,
+                compact = true,
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.server_detail_memory_min, state.minMemoryMb),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = "−",
+                onClick = { onSetMemory(state.maxMemoryMb, state.minMemoryMb - step) },
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                enabled = state.minMemoryMb - step >= 128,
+                compact = true,
+            )
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = "+",
+                onClick = { onSetMemory(state.maxMemoryMb, state.minMemoryMb + step) },
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                enabled = state.minMemoryMb + step <= state.maxMemoryMb,
+                compact = true,
+            )
         }
     }
 }
@@ -886,7 +885,12 @@ private fun PluginsTab(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            TextButton(onClick = onOpenPluginFolder) { Text(stringResource(R.string.server_detail_plugins_folder)) }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.server_detail_plugins_folder),
+                onClick = onOpenPluginFolder,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                compact = true,
+            )
         }
 
         if (state.loadingPlugins) {
@@ -899,27 +903,20 @@ private fun PluginsTab(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = stringResource(R.string.server_detail_plugins_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
+                com.zhayi.qookix.compose.ui.QkEmpty(text = stringResource(R.string.server_detail_plugins_empty))
             }
             return@Column
         }
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
             items(state.plugins, key = { it.fileName }) { p ->
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                com.zhayi.qookix.compose.ui.QkCard(
+                    modifier = Modifier.fillMaxWidth().animateItem(),
                     shape = MaterialTheme.shapes.small,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentPadding = PaddingValues(horizontal = QkSpacing.md, vertical = QkSpacing.xs),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = QkSpacing.md, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = p.fileName,
@@ -935,28 +932,25 @@ private fun PluginsTab(
                                 color = MaterialTheme.colorScheme.outline,
                             )
                         }
-                        TextButton(
+                        com.zhayi.qookix.compose.ui.QkButton(
+                            text = stringResource(
+                                if (p.enabled) R.string.server_admin_plugin_disable
+                                else R.string.server_admin_plugin_enable
+                            ),
                             onClick = { onTogglePlugin(p) },
+                            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
                             enabled = state.deletingPlugin == null && state.togglingPlugin == null,
-                        ) {
-                            Text(
-                                stringResource(
-                                    if (p.enabled) R.string.server_admin_plugin_disable
-                                    else R.string.server_admin_plugin_enable
-                                )
-                            )
-                        }
-                        TextButton(
+                            compact = true,
+                        )
+                        com.zhayi.qookix.compose.ui.QkButton(
+                            text = if (state.deletingPlugin == p.fileName)
+                                stringResource(R.string.server_detail_plugin_deleting)
+                            else stringResource(R.string.server_detail_delete),
                             onClick = { onAskDeletePlugin(p) },
+                            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
                             enabled = state.deletingPlugin == null && state.togglingPlugin == null,
-                        ) {
-                            Text(
-                                text = if (state.deletingPlugin == p.fileName)
-                                    stringResource(R.string.server_detail_plugin_deleting)
-                                else stringResource(R.string.server_detail_delete),
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
+                            compact = true,
+                        )
                     }
                 }
             }
@@ -994,14 +988,15 @@ private fun ConfigTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(20.dp),
+        contentPadding = PaddingValues(QkSpacing.lg),
         verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
     ) {
         items(state.properties, key = { it.key }) { p ->
-            Surface(
+            com.zhayi.qookix.compose.ui.QkCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.small,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
+                contentPadding = PaddingValues(0.dp),
             ) {
                 // ── 窄屏纵向堆叠，宽屏左右并排（2026-10-16 修）────────────
                 //
@@ -1105,27 +1100,29 @@ private fun PropertyIntStepper(p: PropertyUi, onSetProperty: (String, String) ->
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.primary,
         )
-        Spacer(Modifier.width(8.dp))
-        // 用 ± 按钮而不是输入框：值域窄（3–32 / 1–100），
-        // 点两下比调键盘快，也不会输入非法值。
-        TextButton(
+        Spacer(Modifier.width(QkSpacing.xs))
+        com.zhayi.qookix.compose.ui.QkButton(
+            text = "−",
             onClick = {
                 val cur = p.value.toIntOrNull() ?: p.min
                 val next = (cur - 1).coerceAtLeast(p.min)
                 onSetProperty(p.key, next.toString())
             },
+            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
             enabled = (p.value.toIntOrNull() ?: p.min) > p.min,
-            contentPadding = PaddingValues(horizontal = 8.dp),
-        ) { Text("−") }
-        TextButton(
+            compact = true,
+        )
+        com.zhayi.qookix.compose.ui.QkButton(
+            text = "+",
             onClick = {
                 val cur = p.value.toIntOrNull() ?: p.min
                 val next = (cur + 1).coerceAtMost(p.max)
                 onSetProperty(p.key, next.toString())
             },
+            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
             enabled = (p.value.toIntOrNull() ?: p.min) < p.max,
-            contentPadding = PaddingValues(horizontal = 8.dp),
-        ) { Text("+") }
+            compact = true,
+        )
     }
 }
 

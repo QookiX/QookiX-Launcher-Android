@@ -1,11 +1,13 @@
 package com.zhayi.qookix.compose.pages.home
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,8 +60,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.zhayi.qookix.R
+import com.zhayi.qookix.compose.motion.QookiX
 import com.zhayi.qookix.compose.pages.settings.parseHexColorOrNull
 import com.zhayi.qookix.compose.theme.QkSpacing
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkCard
+import com.zhayi.qookix.compose.ui.QkExpandChevron
 import org.json.JSONObject
 
 @Composable
@@ -78,7 +85,7 @@ private fun HomeComponent(node: HomeNode, vars: Map<String, String>, run: (List<
     val width = node.number("width")?.coerceIn(1f, 2000f)?.dp
     val text = field("text")
     when (node.type) {
-        "card" -> Card(Modifier.fillMaxWidth()) { HomeCardContent(node, vars, run) }
+        "card" -> QkCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(0.dp)) { HomeCardContent(node, vars, run) }
         "text" -> {
             val explicitColor = field("color")
             val color = when (explicitColor) {
@@ -106,8 +113,12 @@ private fun HomeComponent(node: HomeNode, vars: Map<String, String>, run: (List<
                 "yellow" -> colors.tertiaryContainer to colors.onTertiaryContainer
                 else -> colors.secondaryContainer to colors.onSecondaryContainer
             }
-            Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = background, contentColor = foreground) {
-                Text(text, Modifier.padding(QkSpacing.md), style = MaterialTheme.typography.bodyMedium)
+            QkCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                color = background,
+            ) {
+                Text(text, color = foreground, style = MaterialTheme.typography.bodyMedium)
             }
         }
         "image" -> {
@@ -120,12 +131,13 @@ private fun HomeComponent(node: HomeNode, vars: Map<String, String>, run: (List<
         "grid", "row", "buttons" -> HomeGroup(node, vars, run)
         "list-item" -> {
             val clickable = node.actions.isNotEmpty()
-            Surface(
-                modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
-                    .then(if (clickable) Modifier.clickable(role = Role.Button) { run(node.actions) } else Modifier),
+            QkCard(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = if (clickable) { { run(node.actions) } } else null,
+                shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
-                Row(Modifier.padding(QkSpacing.md), Arrangement.spacedBy(QkSpacing.sm), Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
                     val logo = field("logo")
                     if (imageModel(logo) != null) HomeImage(logo, "", Modifier.size(40.dp))
                     Column {
@@ -146,7 +158,7 @@ private fun HomeCardContent(node: HomeNode, vars: Map<String, String>, run: (Lis
     val title = interpolateHome(node.text("title"), vars)
     val collapsible = node.flag("collapsible") && title.isNotBlank()
     var collapsed by remember(node, collapsible) { mutableStateOf(collapsible && node.flag("collapsed")) }
-    Column {
+    Column(modifier = Modifier.animateContentSize(QookiX.layoutSpec())) {
         if (title.isNotBlank()) {
             Row(
                 modifier = Modifier.fillMaxWidth()
@@ -155,7 +167,7 @@ private fun HomeCardContent(node: HomeNode, vars: Map<String, String>, run: (Lis
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                if (collapsible) Icon(if (collapsed) Icons.Filled.ExpandMore else Icons.Filled.ExpandLess, null)
+                if (collapsible) QkExpandChevron(expanded = !collapsed, contentDescription = null)
             }
         }
         if (!collapsed && node.children.isNotEmpty()) {
@@ -176,15 +188,20 @@ private fun HomeButton(node: HomeNode, text: String, tooltip: String, width: Dp?
     val enabled = !node.flag("disabled")
     val content: @Composable () -> Unit = {
         val modifier = width?.let { Modifier.width(it) } ?: Modifier
-        when (node.text("variant")) {
-            "primary" -> Button(onClick, modifier, enabled) { Text(text) }
-            "ghost" -> TextButton(onClick, modifier, enabled) { Text(text) }
-            "danger" -> Button(
-                onClick, modifier, enabled,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-            ) { Text(text) }
-            else -> FilledTonalButton(onClick, modifier, enabled) { Text(text) }
+        val tone = when (node.text("variant")) {
+            "primary" -> QkButtonTone.Filled
+            "ghost" -> QkButtonTone.Text
+            "danger" -> QkButtonTone.Danger
+            else -> QkButtonTone.Tonal
         }
+        QkButton(
+            text = text,
+            onClick = onClick,
+            modifier = modifier,
+            tone = tone,
+            enabled = enabled,
+            compact = true,
+        )
     }
     Box(
         modifier = if (align.isNotBlank()) Modifier.fillMaxWidth() else Modifier,

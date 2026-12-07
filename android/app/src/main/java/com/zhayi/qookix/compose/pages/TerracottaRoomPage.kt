@@ -14,7 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
@@ -38,6 +38,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkCard
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -83,21 +86,27 @@ internal fun TerracottaRoomPage(
         RoomActionCard(R.string.multiplayer_host_title) {
             if (room.hosting && room.code.isNotBlank()) {
                 Text(room.code, style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace))
-                TextButton(onClick = {
-                    copy(room.code, R.string.multiplayer_room_code_label, R.string.frp_room_code_copied)
-                }) { Text(stringResource(R.string.multiplayer_copy_room_code)) }
+                QkButton(
+                    text = stringResource(R.string.multiplayer_copy_room_code),
+                    onClick = {
+                        copy(room.code, R.string.multiplayer_room_code_label, R.string.frp_room_code_copied)
+                    },
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             } else {
                 Text(
                     stringResource(if (room.hosting) R.string.multiplayer_host_lan_hint else R.string.multiplayer_host_desc),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            Button(
+            QkButton(
+                text = stringResource(if (room.hosting) R.string.multiplayer_tunnel_stop else R.string.multiplayer_tunnel_start),
                 onClick = if (room.hosting) controls.onLeave else controls.onHost,
+                tone = if (room.hosting) QkButtonTone.Danger else QkButtonTone.Filled,
                 enabled = canAct && !room.guesting,
-            ) {
-                Text(stringResource(if (room.hosting) R.string.multiplayer_tunnel_stop else R.string.multiplayer_tunnel_start))
-            }
+                compact = true,
+            )
             if (room.hosting && room.code.isNotBlank() && qookixUser != null) {
                 if (activeShare != null) {
                     Text(
@@ -108,8 +117,8 @@ internal fun TerracottaRoomPage(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
-                    OutlinedButton(
-                        enabled = !shareBusy,
+                    QkButton(
+                        text = stringResource(R.string.qookix_room_share_stop),
                         onClick = {
                             shareBusy = true
                             scope.launch {
@@ -117,12 +126,18 @@ internal fun TerracottaRoomPage(
                                 shareBusy = false
                             }
                         },
-                    ) { Text(stringResource(R.string.qookix_room_share_stop)) }
-                } else {
-                    OutlinedButton(
+                        tone = QkButtonTone.Outlined,
                         enabled = !shareBusy,
+                        compact = true,
+                    )
+                } else {
+                    QkButton(
+                        text = stringResource(R.string.qookix_room_share_btn),
                         onClick = { shareDialogOpen = true },
-                    ) { Text(stringResource(R.string.qookix_room_share_btn)) }
+                        tone = QkButtonTone.Outlined,
+                        enabled = !shareBusy,
+                        compact = true,
+                    )
                 }
             }
         }
@@ -133,9 +148,14 @@ internal fun TerracottaRoomPage(
                 room.connected -> {
                     Text(stringResource(R.string.multiplayer_guest_address_hint), style = MaterialTheme.typography.bodyMedium)
                     Text(room.address, style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace))
-                    TextButton(onClick = {
-                        copy(room.address, R.string.multiplayer_address, R.string.multiplayer_address_copied)
-                    }) { Text(stringResource(R.string.multiplayer_copy_address)) }
+                    QkButton(
+                        text = stringResource(R.string.multiplayer_copy_address),
+                        onClick = {
+                            copy(room.address, R.string.multiplayer_address, R.string.multiplayer_address_copied)
+                        },
+                        tone = QkButtonTone.Text,
+                        compact = true,
+                    )
                 }
                 room.guesting -> Text(stringResource(R.string.multiplayer_guest_connecting))
                 else -> {
@@ -160,21 +180,27 @@ internal fun TerracottaRoomPage(
                         }),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    TextButton(onClick = {
-                        val pasted = clipboard?.primaryClip?.getItemAt(0)?.coerceToText(context)
-                        if (pasted != null) roomInput = pasted.toString().trim().take(128)
-                    }) { Text(stringResource(R.string.multiplayer_paste_room_code)) }
+                    QkButton(
+                        text = stringResource(R.string.multiplayer_paste_room_code),
+                        onClick = {
+                            val pasted = clipboard?.primaryClip?.getItemAt(0)?.coerceToText(context)
+                            if (pasted != null) roomInput = pasted.toString().trim().take(128)
+                        },
+                        tone = QkButtonTone.Text,
+                        compact = true,
+                    )
                 }
             }
-            Button(
+            QkButton(
+                text = stringResource(if (room.guesting) R.string.multiplayer_leave_room else R.string.multiplayer_join_room),
                 onClick = {
                     focusManager.clearFocus()
                     if (room.guesting) controls.onLeave() else controls.onJoin(code)
                 },
+                tone = QkButtonTone.Filled,
                 enabled = if (room.guesting) canAct else canJoin,
-            ) {
-                Text(stringResource(if (room.guesting) R.string.multiplayer_leave_room else R.string.multiplayer_join_room))
-            }
+                compact = true,
+            )
         }
     }
 
@@ -207,7 +233,7 @@ internal fun TerracottaRoomPage(
             }
         }
         if (shareDialogOpen && qookixAccount != null) {
-        AlertDialog(
+        QkDialog(
             onDismissRequest = { if (!shareBusy) shareDialogOpen = false },
             title = { Text(stringResource(R.string.qookix_room_share_btn)) },
             text = {
@@ -243,8 +269,8 @@ internal fun TerracottaRoomPage(
                 }
             },
             confirmButton = {
-                TextButton(
-                    enabled = !shareBusy && room.code.isNotBlank(),
+                QkButton(
+                    text = stringResource(R.string.dialog_confirm),
                     onClick = {
                         shareBusy = true
                         scope.launch {
@@ -258,12 +284,19 @@ internal fun TerracottaRoomPage(
                             }
                         }
                     },
-                ) { Text(stringResource(R.string.dialog_confirm)) }
+                    tone = QkButtonTone.Text,
+                    enabled = !shareBusy && room.code.isNotBlank(),
+                    compact = true,
+                )
             },
             dismissButton = {
-                TextButton(enabled = !shareBusy, onClick = { shareDialogOpen = false }) {
-                    Text(stringResource(R.string.dialog_cancel))
-                }
+                QkButton(
+                    text = stringResource(R.string.dialog_cancel),
+                    onClick = { shareDialogOpen = false },
+                    tone = QkButtonTone.Text,
+                    enabled = !shareBusy,
+                    compact = true,
+                )
             },
         )
     }
@@ -272,9 +305,9 @@ internal fun TerracottaRoomPage(
 
 @Composable
 private fun RoomActionCard(title: Int, content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+    QkCard(modifier = Modifier.fillMaxWidth()) {
         Column(
-            Modifier.fillMaxWidth().padding(QkSpacing.md),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(QkSpacing.xs),
         ) {
             Text(stringResource(title), style = MaterialTheme.typography.titleMedium)

@@ -14,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,12 +59,16 @@ enum class QkButtonTone {
 
     /** 纯文字 —— 最低优先级（取消、跳过）。 */
     Text,
+
+    /** 危险/破坏性操作（删除、卸载、重置）。 */
+    Danger,
 }
 
 /**
  * 标准按钮：pill 形状 + spring 按压。
  *
  * @param loading 转圈并自动禁用（防止重复点击）
+ * @param compact 紧凑模式（36dp 高，用于工具栏/行内次级按钮）
  */
 @Composable
 fun QkButton(
@@ -74,6 +79,7 @@ fun QkButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     loading: Boolean = false,
+    compact: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val interactive = enabled && !loading
@@ -81,11 +87,13 @@ fun QkButton(
     val container = when (tone) {
         QkButtonTone.Filled -> colors.primary
         QkButtonTone.Tonal -> colors.primaryContainer
+        QkButtonTone.Danger -> colors.error
         QkButtonTone.Outlined, QkButtonTone.Text -> Color.Transparent
     }
     val content = when (tone) {
         QkButtonTone.Filled -> colors.onPrimary
         QkButtonTone.Tonal -> colors.onPrimaryContainer
+        QkButtonTone.Danger -> colors.onError
         QkButtonTone.Outlined, QkButtonTone.Text -> colors.primary
     }
     // 禁用态统一降透明度（而不是换灰），和 Expressive 的「同一个色系、只是退后」一致
@@ -93,7 +101,7 @@ fun QkButton(
 
     Surface(
         modifier = modifier
-            .height(48.dp)
+            .height(if (compact) 36.dp else 48.dp)
             .clip(CircleShape)
             .then(if (interactive) Modifier.qkPressable { onClick() } else Modifier),
         shape = CircleShape,
@@ -106,7 +114,7 @@ fun QkButton(
         },
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = QkSpacing.xl),
+            modifier = Modifier.padding(horizontal = if (compact) QkSpacing.md else QkSpacing.xl),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -140,20 +148,24 @@ fun QkIconButton(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     enabled: Boolean = true,
+    tint: Color? = null,
 ) {
     val colors = MaterialTheme.colorScheme
+    val contentColor = when {
+        !enabled -> (tint ?: colors.onSurfaceVariant).copy(alpha = 0.38f)
+        tint != null -> tint
+        selected -> colors.onPrimaryContainer
+        else -> colors.onSurfaceVariant
+    }
     Surface(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .size(40.dp)
             .clip(CircleShape)
             .then(if (enabled) Modifier.qkPressable { onClick() } else Modifier),
         shape = CircleShape,
         color = if (selected) colors.primaryContainer else Color.Transparent,
-        contentColor = when {
-            !enabled -> colors.onSurfaceVariant.copy(alpha = 0.38f)
-            selected -> colors.onPrimaryContainer
-            else -> colors.onSurfaceVariant
-        },
+        contentColor = contentColor,
     ) {
         Row(
             horizontalArrangement = Arrangement.Center,

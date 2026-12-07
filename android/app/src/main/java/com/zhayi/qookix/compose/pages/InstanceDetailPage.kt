@@ -18,7 +18,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -64,6 +64,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import com.zhayi.qookix.compose.ui.QkBusy
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkCard
+import com.zhayi.qookix.compose.ui.QkEmpty
+import com.zhayi.qookix.compose.ui.QkIconButton
 import com.zhayi.qookix.compose.ui.QkProgressBar
 import com.zhayi.qookix.compose.ui.QkTabContent
 import com.zhayi.qookix.compose.ui.QkTabRow
@@ -322,16 +328,15 @@ internal fun InstanceDetailPage(
             val taskRunning = instanceTask != null && !instanceTask.finished
             if (fr != null && !repairing && !taskRunning && onRepair != null) {
                 Spacer(Modifier.width(QkSpacing.sm))
-                TextButton(onClick = onRepair) {
-                    Text(
-                        text = stringResource(
-                            R.string.instance_detail_files_incomplete_short,
-                            (fr.total - fr.ok).coerceAtLeast(1),
-                        ),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
+                QkButton(
+                    text = stringResource(
+                        R.string.instance_detail_files_incomplete_short,
+                        (fr.total - fr.ok).coerceAtLeast(1),
+                    ),
+                    onClick = onRepair,
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             }
         }
         }
@@ -373,17 +378,15 @@ internal fun InstanceDetailPage(
             // 智能转换对 `instanceTask`（可空参数）不适用，先取成局部量
             @Suppress("NAME_SHADOWING")
             val t = instanceTask
-            Surface(
+            QkCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = QkSpacing.lg, vertical = 4.dp),
+                    .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.xxs),
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.secondaryContainer,
+                contentPadding = PaddingValues(start = QkSpacing.md, end = QkSpacing.xs, top = QkSpacing.xs, bottom = QkSpacing.xs),
             ) {
-                Row(
-                    modifier = Modifier.padding(start = QkSpacing.md, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = t.message.ifBlank { stringResource(R.string.instance_detail_task_installing) },
@@ -406,27 +409,26 @@ internal fun InstanceDetailPage(
                         )
                     }
                     if (onCancelTask != null) {
-                        Spacer(Modifier.width(8.dp))
-                        TextButton(onClick = onCancelTask) { Text(stringResource(R.string.instance_detail_cancel)) }
+                        Spacer(Modifier.width(QkSpacing.xs))
+                        QkButton(
+                            text = stringResource(R.string.instance_detail_cancel),
+                            onClick = onCancelTask,
+                            tone = QkButtonTone.Text,
+                            compact = true,
+                        )
                     }
                 }
             }
         } else if (repairing) fileReport?.let { report ->
-            Surface(
+            QkCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = QkSpacing.lg, vertical = 4.dp),
+                    .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.xxs),
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.errorContainer,
+                contentPadding = PaddingValues(start = QkSpacing.md, end = QkSpacing.xs, top = QkSpacing.xs, bottom = QkSpacing.xs),
             ) {
-                Row(
-                    modifier = Modifier.padding(start = QkSpacing.md, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // ⚠️ 只占**一行**：之前这里是「标题 + 建议 + 最多 3 条缺失项 + 进度条」，
-                    // 在横屏 320dp 高度里能吃掉半个屏幕 —— 用户报「补全提示占满，下面的
-                    // 存档/按键/文件根本看不到，文件 tab 上面还压着一张共享文件卡片，更没救」。
-                    // 缺哪几项属于排查信息，点「补全」后失败时也会再说，不必常驻。
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = if (repairing) {
                             repairStage.ifBlank { stringResource(R.string.instance_detail_repairing) } +
@@ -438,27 +440,19 @@ internal fun InstanceDetailPage(
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
                     if (onRepair != null) {
-                        TextButton(
+                        QkButton(
+                            text = if (repairing) stringResource(R.string.instance_detail_repairing)
+                            else stringResource(R.string.instance_detail_repair_files),
                             onClick = onRepair,
-                            // 全是「不可修」项时不给点 —— 白等几百 MB 没意义
+                            tone = QkButtonTone.Text,
                             enabled = report.canRepair && !repairing,
-                        ) {
-                            if (repairing) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp,
-                                )
-                                Spacer(Modifier.width(6.dp))
-                            }
-                            Text(
-                                if (repairing) stringResource(R.string.instance_detail_repairing)
-                                else stringResource(R.string.instance_detail_repair_files),
-                            )
-                        }
+                            loading = repairing,
+                            compact = true,
+                        )
                     }
                 }
             }
@@ -563,20 +557,19 @@ internal fun InstanceDetailPage(
         }
             }   // ← else（推迟一帧的 tab 内容）
             if (compactHeight && (state.tab == InstanceTab.Files || state.tab == InstanceTab.Logs || state.tab == InstanceTab.Crash)) {
-                Surface(
+                QkCard(
                     onClick = { expandedContent = !expandedContent },
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(QkRadius.pill),
                     color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f),
-                    tonalElevation = 2.dp,
+                    contentPadding = PaddingValues(horizontal = QkSpacing.sm, vertical = 6.dp),
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(end = 12.dp, bottom = 10.dp),
+                        .padding(end = QkSpacing.sm, bottom = QkSpacing.xs),
                 ) {
                     Text(
                         text = if (expandedContent) "退出全屏" else "展开",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
             }
@@ -601,108 +594,99 @@ private fun SavesTab(
         state.loading -> Column(modifier = Modifier.padding(QkSpacing.lg)) {
             SkeletonList(rows = 4, rowHeight = 72.dp)
         }
-        state.worlds.isEmpty() -> EmptyHint(
-            stringResource(R.string.instance_detail_no_saves_title),
-            stringResource(R.string.instance_detail_no_saves_desc),
-        )
+        state.worlds.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            QkEmpty(
+                text = stringResource(R.string.instance_detail_no_saves_title),
+                hint = stringResource(R.string.instance_detail_no_saves_desc),
+            )
+        }
         else -> LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(20.dp),
+            contentPadding = PaddingValues(QkSpacing.lg),
             verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
         ) {
             items(state.worlds, key = { it.name }) { w ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
+                QkCard(
+                    modifier = Modifier.fillMaxWidth().animateItem(),
                     shape = MaterialTheme.shapes.medium,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
-                    Column(modifier = Modifier.padding(QkSpacing.md)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = w.name,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = w.meta,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline,
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = w.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = w.meta,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline,
+                        )
+                    }
+                    Spacer(Modifier.height(QkSpacing.sm))
+                    Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
+                        if (onLaunchWorld != null) {
+                            QkButton(
+                                text = stringResource(R.string.instance_detail_enter_world),
+                                onClick = { onLaunchWorld(w.name) },
+                                tone = QkButtonTone.Tonal,
+                                icon = Icons.Filled.PlayArrow,
+                                enabled = launchingWorld == null,
+                                loading = launchingWorld == w.name,
+                                compact = true,
                             )
                         }
-                        Spacer(Modifier.height(QkSpacing.sm))
-                        Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
-                            // 「进入世界」—— 直接启动游戏并加载这个存档（quick-play）。
-                            // 旧 UI 的 launchWorld；没有它用户只能先启动游戏再手动选世界。
-                            if (onLaunchWorld != null) {
-                                FilledTonalButton(
-                                    onClick = { onLaunchWorld(w.name) },
-                                    enabled = launchingWorld == null,
-                                ) {
-                                    if (launchingWorld == w.name) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(16.dp),
-                                            strokeWidth = 2.dp,
-                                        )
-                                    } else {
-                                        Icon(
-                                            Icons.Filled.PlayArrow,
-                                            null,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                    }
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(stringResource(R.string.instance_detail_enter_world))
-                                }
-                            }
-                            FilledTonalButton(onClick = { onBackup(w.name) }) {
-                                Icon(Icons.Filled.Save, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(stringResource(R.string.instance_detail_backup))
-                            }
-                            if (w.backups.isNotEmpty()) {
-                                TextButton(onClick = { onRestore(w.name, w.backups.first()) }) {
-                                    Icon(Icons.Filled.Restore, null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(stringResource(R.string.instance_detail_restore_latest))
-                                }
-                            }
-                        }
-                        // 已有备份列表
+                        QkButton(
+                            text = stringResource(R.string.instance_detail_backup),
+                            onClick = { onBackup(w.name) },
+                            tone = QkButtonTone.Tonal,
+                            icon = Icons.Filled.Save,
+                            compact = true,
+                        )
                         if (w.backups.isNotEmpty()) {
-                            Spacer(Modifier.height(QkSpacing.xs))
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            w.backups.forEach { b ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 40.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = b,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.weight(1f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    IconButton(onClick = { onRestore(w.name, b) }) {
-                                        Icon(Icons.Filled.Restore, stringResource(R.string.instance_detail_restore), modifier = Modifier.size(18.dp))
-                                    }
-                                    IconButton(onClick = { onDeleteBackup(w.name, b) }) {
-                                        Icon(
-                                            Icons.Filled.Delete, stringResource(R.string.instance_detail_delete),
-                                            modifier = Modifier.size(18.dp),
-                                            tint = MaterialTheme.colorScheme.error,
-                                        )
-                                    }
-                                }
+                            QkButton(
+                                text = stringResource(R.string.instance_detail_restore_latest),
+                                onClick = { onRestore(w.name, w.backups.first()) },
+                                tone = QkButtonTone.Text,
+                                icon = Icons.Filled.Restore,
+                                compact = true,
+                            )
+                        }
+                    }
+                    // 已有备份列表
+                    if (w.backups.isNotEmpty()) {
+                        Spacer(Modifier.height(QkSpacing.xs))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        w.backups.forEach { b ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 40.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = b,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                QkIconButton(
+                                    icon = Icons.Filled.Restore,
+                                    contentDescription = stringResource(R.string.instance_detail_restore),
+                                    onClick = { onRestore(w.name, b) },
+                                )
+                                QkIconButton(
+                                    icon = Icons.Filled.Delete,
+                                    contentDescription = stringResource(R.string.instance_detail_delete),
+                                    onClick = { onDeleteBackup(w.name, b) },
+                                    tint = MaterialTheme.colorScheme.error,
+                                )
                             }
                         }
                     }
@@ -741,21 +725,23 @@ private fun KeysTab(
                 horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                FilledTonalButton(onClick = onImport) {
-                    Icon(Icons.Filled.Download, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.instance_detail_import_layout))
-                }
-                // 按键穿透设置（D2）：get_control_buttons / set_control_button_passthru
-                // 一直没有 UI —— 按键挡住游戏画面时用户无从关掉它。
-                TextButton(onClick = {
-                    showPassthru = true
-                    onLoadControlButtons()
-                }) {
-                    Icon(Icons.Filled.TouchApp, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.instance_detail_passthru))
-                }
+                QkButton(
+                    text = stringResource(R.string.instance_detail_import_layout),
+                    onClick = onImport,
+                    tone = QkButtonTone.Tonal,
+                    icon = Icons.Filled.Download,
+                    compact = true,
+                )
+                QkButton(
+                    text = stringResource(R.string.instance_detail_passthru),
+                    onClick = {
+                        showPassthru = true
+                        onLoadControlButtons()
+                    },
+                    tone = QkButtonTone.Text,
+                    icon = Icons.Filled.TouchApp,
+                    compact = true,
+                )
             }
             Spacer(Modifier.height(QkSpacing.xxs))
             Text(
@@ -767,7 +753,7 @@ private fun KeysTab(
         }
 
         if (showPassthru) {
-            AlertDialog(
+            QkDialog(
                 onDismissRequest = { showPassthru = false },
                 title = { Text(stringResource(R.string.instance_detail_passthru)) },
                 text = {
@@ -809,42 +795,40 @@ private fun KeysTab(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { showPassthru = false }) {
-                        Text(stringResource(R.string.instance_detail_cancel))
-                    }
+                    QkButton(
+                        text = stringResource(R.string.instance_detail_cancel),
+                        onClick = { showPassthru = false },
+                        tone = QkButtonTone.Text,
+                        compact = true,
+                    )
                 },
             )
         }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
+            contentPadding = PaddingValues(start = QkSpacing.lg, end = QkSpacing.lg, bottom = QkSpacing.lg),
             verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
         ) {
             item { toolbar() }
             if (state.layouts.isEmpty()) item {
-                EmptyHint(
-                    stringResource(R.string.instance_detail_no_layouts_title),
-                    stringResource(R.string.instance_detail_no_layouts_desc),
+                QkEmpty(
+                    text = stringResource(R.string.instance_detail_no_layouts_title),
+                    hint = stringResource(R.string.instance_detail_no_layouts_desc),
                 )
             }
             items(state.layouts, key = { it.name }) { l ->
-                Card(
+                QkCard(
                     onClick = { onSelect(l.name) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().animateItem(),
                     shape = MaterialTheme.shapes.medium,
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (l.current) {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        },
-                    ),
+                    color = if (l.current) {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    },
                 ) {
-                    Row(
-                        modifier = Modifier.padding(QkSpacing.md),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
@@ -860,7 +844,7 @@ private fun KeysTab(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 if (l.current) {
-                                    Spacer(Modifier.width(8.dp))
+                                    Spacer(Modifier.width(QkSpacing.xs))
                                     Text(
                                         text = stringResource(R.string.instance_detail_in_use),
                                         style = MaterialTheme.typography.labelSmall,
@@ -877,28 +861,32 @@ private fun KeysTab(
                             }
                         }
 
-                        IconButton(onClick = { onEdit(l.name) }) {
-                            Icon(Icons.Filled.Edit, stringResource(R.string.instance_detail_edit), modifier = Modifier.size(18.dp))
-                        }
-                        IconButton(onClick = { onRename(l.name) }) {
-                            Icon(Icons.Filled.Upload, stringResource(R.string.instance_detail_rename), modifier = Modifier.size(18.dp))
-                        }
-                        IconButton(onClick = { onDuplicate(l.name) }) {
-                            Icon(Icons.Filled.ContentCopy, stringResource(R.string.instance_detail_copy), modifier = Modifier.size(18.dp))
-                        }
-                        IconButton(onClick = { onExport(l.name) }) {
-                            Icon(
-                                Icons.Filled.Share, stringResource(R.string.instance_detail_export_layout),
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                        IconButton(onClick = { onDelete(l.name) }) {
-                            Icon(
-                                Icons.Filled.Delete, stringResource(R.string.instance_detail_delete),
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.error,
-                            )
-                        }
+                        QkIconButton(
+                            icon = Icons.Filled.Edit,
+                            contentDescription = stringResource(R.string.instance_detail_edit),
+                            onClick = { onEdit(l.name) },
+                        )
+                        QkIconButton(
+                            icon = Icons.Filled.Upload,
+                            contentDescription = stringResource(R.string.instance_detail_rename),
+                            onClick = { onRename(l.name) },
+                        )
+                        QkIconButton(
+                            icon = Icons.Filled.ContentCopy,
+                            contentDescription = stringResource(R.string.instance_detail_copy),
+                            onClick = { onDuplicate(l.name) },
+                        )
+                        QkIconButton(
+                            icon = Icons.Filled.Share,
+                            contentDescription = stringResource(R.string.instance_detail_export_layout),
+                            onClick = { onExport(l.name) },
+                        )
+                        QkIconButton(
+                            icon = Icons.Filled.Delete,
+                            contentDescription = stringResource(R.string.instance_detail_delete),
+                            onClick = { onDelete(l.name) },
+                            tint = MaterialTheme.colorScheme.error,
+                        )
                     }
                 }
             }
@@ -929,16 +917,27 @@ private fun ContentTab(
     var searchOpen by remember(state.contentKind) { mutableStateOf(false) }
     var searchQuery by remember(state.contentKind) { mutableStateOf("") }
     if (unidentified) {
-        AlertDialog(
+        QkDialog(
             onDismissRequest = { unidentified = false },
             title = { Text(stringResource(R.string.instance_project_unidentified)) },
             text = { Text(stringResource(R.string.instance_project_identify_hint)) },
             confirmButton = {
-                TextButton(enabled = !identifying, onClick = { unidentified = false; onIdentify() }) {
-                    Text(stringResource(R.string.instance_project_identify))
-                }
+                QkButton(
+                    text = stringResource(R.string.instance_project_identify),
+                    onClick = { unidentified = false; onIdentify() },
+                    tone = QkButtonTone.Text,
+                    enabled = !identifying,
+                    compact = true,
+                )
             },
-            dismissButton = { TextButton(onClick = { unidentified = false }) { Text(stringResource(R.string.common_cancel)) } },
+            dismissButton = {
+                QkButton(
+                    text = stringResource(R.string.common_cancel),
+                    onClick = { unidentified = false },
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
+            },
         )
     }
     Column(modifier = Modifier.fillMaxSize()) {
@@ -969,14 +968,13 @@ private fun ContentTab(
                     .fillMaxWidth()
                     .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.xxs),
                 trailing = {
-                    IconButton(
+                    QkIconButton(
+                        icon = Icons.Filled.Close,
+                        contentDescription = null,
                         onClick = {
                             if (searchQuery.isNotEmpty()) searchQuery = "" else searchOpen = false
                         },
-                        modifier = Modifier.size(28.dp),
-                    ) {
-                        Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(16.dp))
-                    }
+                    )
                 },
             )
         }
@@ -1036,19 +1034,17 @@ private fun ContentTab(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
+            contentPadding = PaddingValues(start = QkSpacing.lg, end = QkSpacing.lg, bottom = QkSpacing.lg),
             verticalArrangement = Arrangement.spacedBy(QkSpacing.xs),
         ) {
             items(filteredContent, key = { it.rel }) { c ->
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                QkCard(
+                    modifier = Modifier.fillMaxWidth().animateItem(),
                     shape = MaterialTheme.shapes.small,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentPadding = PaddingValues(horizontal = QkSpacing.md, vertical = QkSpacing.xs),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = QkSpacing.md, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         val project = c.resourceCenterSelection(state.contentKind)
                         Column(
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp).clickable {
@@ -1072,22 +1068,24 @@ private fun ContentTab(
                             }
                         }
                         if (c.updatable) {
-                            TextButton(onClick = { onApplyUpdate(c) }) {
-                                Text(stringResource(R.string.instance_detail_update))
-                            }
+                            QkButton(
+                                text = stringResource(R.string.instance_detail_update),
+                                onClick = { onApplyUpdate(c) },
+                                tone = QkButtonTone.Text,
+                                compact = true,
+                            )
                         }
                         // 启用/禁用：禁用 = 重命名成 .disabled，这是 Minecraft 的惯例
                         Switch(
                             checked = c.enabled,
                             onCheckedChange = { onToggle(c, it) },
                         )
-                        IconButton(onClick = { onUninstall(c) }) {
-                            Icon(
-                                Icons.Filled.Delete, stringResource(R.string.instance_detail_uninstall),
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.error,
-                            )
-                        }
+                        QkIconButton(
+                            icon = Icons.Filled.Delete,
+                            contentDescription = stringResource(R.string.instance_detail_uninstall),
+                            onClick = { onUninstall(c) },
+                            tint = MaterialTheme.colorScheme.error,
+                        )
                     }
                 }
             }
@@ -1155,38 +1153,34 @@ private fun FilesTab(
         // 用户打开「文件」看到空空如也，会以为「什么都没下」。
         // 这张卡把版本 / Java / 库 / 素材的占用摆出来。
         usage?.let { u ->
-            Card(
+            QkCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = QkSpacing.lg, vertical = 8.dp),
+                    .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.xs),
                 shape = MaterialTheme.shapes.medium,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
-                Column(modifier = Modifier.padding(QkSpacing.md)) {
-                    Text(
-                        text = stringResource(R.string.instance_detail_shared_files_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.height(QkSpacing.xs))
-                    if (u.mcVersion.isNotBlank()) {
-                        UsageLine(stringResource(R.string.instance_detail_usage_game_version, u.mcVersion), u.versionBytes)
-                    }
-                    if (u.javaVersion > 0) {
-                        UsageLine("Java ${u.javaVersion}", u.javaBytes)
-                    }
-                    UsageLine(stringResource(R.string.instance_detail_usage_libraries), u.librariesBytes)
-                    UsageLine(stringResource(R.string.instance_detail_usage_assets), u.assetsBytes)
-                    Spacer(Modifier.height(QkSpacing.xs))
-                    Text(
-                        text = stringResource(R.string.instance_detail_shared_instances, u.instancesTotal),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline,
-                    )
+                Text(
+                    text = stringResource(R.string.instance_detail_shared_files_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(QkSpacing.xs))
+                if (u.mcVersion.isNotBlank()) {
+                    UsageLine(stringResource(R.string.instance_detail_usage_game_version, u.mcVersion), u.versionBytes)
                 }
+                if (u.javaVersion > 0) {
+                    UsageLine("Java ${u.javaVersion}", u.javaBytes)
+                }
+                UsageLine(stringResource(R.string.instance_detail_usage_libraries), u.librariesBytes)
+                UsageLine(stringResource(R.string.instance_detail_usage_assets), u.assetsBytes)
+                Spacer(Modifier.height(QkSpacing.xs))
+                Text(
+                    text = stringResource(R.string.instance_detail_shared_instances, u.instancesTotal),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline,
+                )
             }
         }
 
@@ -1203,9 +1197,12 @@ private fun FilesTab(
                 color = MaterialTheme.colorScheme.outline,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onOpenSystemFiles) {
-                Text(stringResource(R.string.instance_detail_system_file_manager))
-            }
+            QkButton(
+                text = stringResource(R.string.instance_detail_system_file_manager),
+                onClick = onOpenSystemFiles,
+                tone = QkButtonTone.Text,
+                compact = true,
+            )
         }
 
         FileManagerPage(
@@ -1297,19 +1294,12 @@ private fun LogsTab(
     if (state.logs.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
+                QkEmpty(
                     text = stringResource(R.string.instance_detail_no_logs),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    hint = stringResource(R.string.instance_detail_no_logs_desc),
+                    actionText = stringResource(R.string.instance_detail_reload),
+                    onAction = onLoadLog,
                 )
-                Spacer(Modifier.height(QkSpacing.xs))
-                Text(
-                    text = stringResource(R.string.instance_detail_no_logs_desc),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(QkSpacing.md))
-                FilledTonalButton(onClick = onLoadLog) { Text(stringResource(R.string.instance_detail_reload)) }
             }
         }
         return
@@ -1328,20 +1318,30 @@ private fun LogsTab(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
-            // ⚠️ 2026-10-21 真机修：用户反馈「上面更新日志说增加了启动器日志导出，
-            // 的导出到哪儿了？」—— exportInstanceLogs 一直存在但界面从未调用，
-            // 所以用户找不到入口。现在在日志 tab 加「导出」按钮。
-            // 诊断包在后台生成，再通过系统分享发送或保存。
-            TextButton(onClick = onExportLog) { Text(stringResource(R.string.instance_detail_export_log)) }
-            // D5a：直接存成 .txt（区别于上面的「导出 zip」——那个走分享）。
+            QkButton(
+                text = stringResource(R.string.instance_detail_export_log),
+                onClick = onExportLog,
+                tone = QkButtonTone.Text,
+                compact = true,
+            )
             if (onSaveLog != null) {
-                TextButton(onClick = onSaveLog) { Text(stringResource(R.string.instance_detail_save_log)) }
+                QkButton(
+                    text = stringResource(R.string.instance_detail_save_log),
+                    onClick = onSaveLog,
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             }
-            TextButton(onClick = onLoadLog) { Text(stringResource(R.string.instance_detail_refresh)) }
+            QkButton(
+                text = stringResource(R.string.instance_detail_refresh),
+                onClick = onLoadLog,
+                tone = QkButtonTone.Text,
+                compact = true,
+            )
         }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+            contentPadding = PaddingValues(horizontal = QkSpacing.sm, vertical = QkSpacing.xxs),
         ) {
             items(state.logs) { line ->
                 // 日志按级别着色 —— 满屏同色时「哪行是错误」要靠肉眼找，很慢
@@ -1418,7 +1418,12 @@ private fun CrashTab(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(QkSpacing.md))
-                FilledTonalButton(onClick = onLoadCrashes) { Text(stringResource(R.string.instance_detail_recheck)) }
+                QkButton(
+                    text = stringResource(R.string.instance_detail_recheck),
+                    onClick = onLoadCrashes,
+                    tone = QkButtonTone.Tonal,
+                    compact = true,
+                )
             }
         }
         return
@@ -1473,19 +1478,29 @@ private fun CrashTab(
         QookixLoginDialog(qookixAccount) { aiLoginOpen = false }
     }
     aiConsentFile?.let { fname ->
-        AlertDialog(
+        QkDialog(
             onDismissRequest = { aiConsentFile = null },
             title = { Text(stringResource(R.string.qookix_crash_ai_consent_title)) },
             text = { Text(stringResource(R.string.qookix_crash_ai_consent_body)) },
             confirmButton = {
-                TextButton(onClick = {
-                    saveCrashAiConsent(aiContext)
-                    aiConsentFile = null
-                    startAiAnalyze(fname)
-                }) { Text(stringResource(R.string.dialog_confirm)) }
+                QkButton(
+                    text = stringResource(R.string.dialog_confirm),
+                    onClick = {
+                        saveCrashAiConsent(aiContext)
+                        aiConsentFile = null
+                        startAiAnalyze(fname)
+                    },
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { aiConsentFile = null }) { Text(stringResource(R.string.dialog_cancel)) }
+                QkButton(
+                    text = stringResource(R.string.dialog_cancel),
+                    onClick = { aiConsentFile = null },
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             },
         )
     }
@@ -1513,22 +1528,17 @@ private fun CrashTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(20.dp),
+        contentPadding = PaddingValues(QkSpacing.lg),
         verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
     ) {
         // 报告名唯一，显式 key 避免列表刷新时按位置复用错位
         items(state.crashLogs, key = { it }) { name ->
-            Card(
-                modifier = Modifier.fillMaxWidth(),
+            QkCard(
+                modifier = Modifier.fillMaxWidth().animateItem(),
                 shape = MaterialTheme.shapes.medium,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                ),
+                color = MaterialTheme.colorScheme.errorContainer,
             ) {
-                Row(
-                    modifier = Modifier.padding(QkSpacing.md),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = name,
@@ -1545,32 +1555,41 @@ private fun CrashTab(
                             color = MaterialTheme.colorScheme.onErrorContainer,
                         )
                     }
-                    FilledTonalButton(onClick = { onAnalyze(name) }) {
-                        Text(stringResource(R.string.instance_detail_analyze))
-                    }
+                    QkButton(
+                        text = stringResource(R.string.instance_detail_analyze),
+                        onClick = { onAnalyze(name) },
+                        tone = QkButtonTone.Tonal,
+                        compact = true,
+                    )
                     if (qookixAccount != null) {
-                        Spacer(Modifier.width(8.dp))
-                        FilledTonalButton(onClick = {
-                            when {
-                                qookixUser == null -> aiLoginOpen = true
-                                !hasCrashAiConsent(aiContext) -> aiConsentFile = name
-                                else -> startAiAnalyze(name)
+                        Spacer(Modifier.width(QkSpacing.xs))
+                        QkButton(
+                            text = stringResource(R.string.qookix_crash_ai_btn),
+                            onClick = {
+                                when {
+                                    qookixUser == null -> aiLoginOpen = true
+                                    !hasCrashAiConsent(aiContext) -> aiConsentFile = name
+                                    else -> startAiAnalyze(name)
+                                }
+                            },
+                            tone = QkButtonTone.Tonal,
+                            compact = true,
+                        )
+                    }
+                    Spacer(Modifier.width(QkSpacing.xs))
+                    QkButton(
+                        text = stringResource(R.string.instance_detail_view_raw),
+                        onClick = {
+                            rawFilename = name
+                            rawContent = null
+                            onViewRaw(name) { r ->
+                                r.onSuccess { rawContent = it }
+                                r.onFailure { rawContent = it.message ?: "读取失败" }
                             }
-                        }) {
-                            Text(stringResource(R.string.qookix_crash_ai_btn))
-                        }
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    OutlinedButton(onClick = {
-                        rawFilename = name
-                        rawContent = null
-                        onViewRaw(name) { r ->
-                            r.onSuccess { rawContent = it }
-                            r.onFailure { rawContent = it.message ?: "读取失败" }
-                        }
-                    }) {
-                        Text(stringResource(R.string.instance_detail_view_raw))
-                    }
+                        },
+                        tone = QkButtonTone.Outlined,
+                        compact = true,
+                    )
                 }
             }
         }
@@ -1586,7 +1605,7 @@ private fun CrashReportDialog(
     /** 复制正文（发给朋友/贴论坛求助用）。旧 UI 的 copyRaw。 */
     onCopy: (() -> Unit)? = null,
 ) {
-    AlertDialog(
+    QkDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -1599,34 +1618,24 @@ private fun CrashReportDialog(
             )
         },
         confirmButton = {
-            Row {
-                // 复制 —— 崩溃报告是「要拿去求助」的内容，
-                // 不能复制的话用户只能截图（长文本截图体验很差）
+            Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
                 if (onCopy != null) {
-                    TextButton(onClick = onCopy) { Text(stringResource(R.string.instance_detail_copy)) }
+                    QkButton(
+                        text = stringResource(R.string.instance_detail_copy),
+                        onClick = onCopy,
+                        tone = QkButtonTone.Text,
+                        compact = true,
+                    )
                 }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.instance_detail_close)) }
+                QkButton(
+                    text = stringResource(R.string.instance_detail_close),
+                    onClick = onDismiss,
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             }
         },
     )
-}
-@Composable
-private fun EmptyHint(title: String, subtitle: String) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(QkSpacing.xs))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
 }
 
 /** 实例详情的 tab（7 个，对齐旧界面）。 */
@@ -1940,38 +1949,39 @@ fun InstanceDetailToolbar(
         // check_instance_files 粒度太粗，会把「缺 10 个 jar」判成 can_launch=true。
         // 若只在它报缺时才显示入口，用户就没有任何恢复手段。
         if (onRepair != null) {
-            IconButton(onClick = onRepair, enabled = !repairing) {
-                if (repairing) {
+            if (repairing) {
+                Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(18.dp),
                         strokeWidth = 2.dp,
                     )
-                } else {
-                    Icon(
-                        Icons.Filled.Build,
-                        contentDescription = stringResource(R.string.instance_detail_repair_game_files_cd),
-                        modifier = Modifier.size(20.dp),
-                    )
                 }
+            } else {
+                QkIconButton(
+                    icon = Icons.Filled.Build,
+                    contentDescription = stringResource(R.string.instance_detail_repair_game_files_cd),
+                    onClick = onRepair,
+                )
             }
         }
 
         // 换图标（D3）：`extract_game_icons` / `import_instance_image`
         // 一直零调用 —— 实例只能用首字母色块，没有真正的图标。
         if (onChangeIcon != null) {
-            IconButton(onClick = onChangeIcon) {
-                Icon(
-                    Icons.Filled.Image,
-                    contentDescription = stringResource(R.string.instance_detail_change_icon),
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+            QkIconButton(
+                icon = Icons.Filled.Image,
+                contentDescription = stringResource(R.string.instance_detail_change_icon),
+                onClick = onChangeIcon,
+            )
         }
 
-        Button(onClick = onLaunch, enabled = canLaunch) {
-            Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(stringResource(R.string.instance_detail_launch), maxLines = 1)
-        }
+        QkButton(
+            text = stringResource(R.string.instance_detail_launch),
+            onClick = onLaunch,
+            tone = QkButtonTone.Filled,
+            icon = Icons.Filled.PlayArrow,
+            enabled = canLaunch,
+            compact = true,
+        )
     }
 }

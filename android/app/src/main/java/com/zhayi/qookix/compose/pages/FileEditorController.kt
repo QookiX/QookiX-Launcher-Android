@@ -3,7 +3,7 @@ package com.zhayi.qookix.compose.pages
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -151,19 +151,25 @@ fun FileEditorOverlay(ctl: FileEditorController): Boolean {
     }
     BackHandler { attemptClose() }
     if (confirmDiscard) {
-        AlertDialog(
+        QkDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text(stringResource(R.string.file_editor_unsaved)) },
             text = { Text(stringResource(R.string.file_editor_discard_msg)) },
             confirmButton = {
-                TextButton(onClick = { confirmDiscard = false; ctl.close() }) {
-                    Text(stringResource(R.string.file_editor_modified))
-                }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.file_editor_modified),
+                    onClick = { confirmDiscard = false; ctl.close() },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    compact = true,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) {
-                    Text(stringResource(R.string.common_cancel))
-                }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.common_cancel),
+                    onClick = { confirmDiscard = false },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    compact = true,
+                )
             },
         )
     }

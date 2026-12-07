@@ -47,6 +47,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkCard
+import com.zhayi.qookix.compose.ui.QkEmpty
+import com.zhayi.qookix.compose.ui.QkSection
 import com.zhayi.qookix.compose.ui.SkeletonList
 
 /**
@@ -97,7 +102,7 @@ fun PlaytimePage(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = QkSpacing.lg, vertical = 10.dp),
+                .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -107,9 +112,13 @@ fun PlaytimePage(
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f),
             )
-            FilledTonalButton(onClick = onRefresh, enabled = !state.loading) {
-                Text(stringResource(R.string.playtime_refresh))
-            }
+            QkButton(
+                text = stringResource(R.string.playtime_refresh),
+                onClick = onRefresh,
+                tone = QkButtonTone.Tonal,
+                enabled = !state.loading,
+                compact = true,
+            )
         }
 
         when {
@@ -130,12 +139,15 @@ fun PlaytimePage(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 24.dp),
+                        modifier = Modifier.padding(horizontal = QkSpacing.xl),
                     )
                     Spacer(Modifier.height(QkSpacing.sm))
-                    androidx.compose.material3.TextButton(onClick = onRefresh) {
-                        Text(stringResource(R.string.first_run_retry))
-                    }
+                    QkButton(
+                        text = stringResource(R.string.first_run_retry),
+                        onClick = onRefresh,
+                        tone = QkButtonTone.Text,
+                        compact = true,
+                    )
                 }
             }
 
@@ -143,39 +155,27 @@ fun PlaytimePage(
                 Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = stringResource(R.string.playtime_empty),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.height(QkSpacing.xs))
-                    Text(
-                        text = stringResource(R.string.playtime_empty_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                QkEmpty(
+                    text = stringResource(R.string.playtime_empty),
+                    hint = stringResource(R.string.playtime_empty_hint),
+                )
             }
 
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(20.dp),
+                contentPadding = PaddingValues(QkSpacing.lg),
                 verticalArrangement = Arrangement.spacedBy(QkSpacing.md),
             ) {
                 // ── 总时长（门面）────────────────────────────────────
                 item {
-                    Card(
+                    QkCard(
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        ),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentPadding = PaddingValues(QkSpacing.xl),
                     ) {
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(QkSpacing.xl),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
@@ -217,33 +217,29 @@ fun PlaytimePage(
                 // ── 每日柱状图 ───────────────────────────────────────
                 if (state.byDay.isNotEmpty()) {
                     item {
-                        Card(
+                        QkCard(
                             modifier = Modifier.fillMaxWidth(),
                             shape = MaterialTheme.shapes.medium,
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            ),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
                         ) {
-                            Column(modifier = Modifier.padding(QkSpacing.md)) {
-                                Text(
-                                    text = stringResource(
-                                        R.string.playtime_recent_days,
-                                        state.byDay.size,
-                                    ),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Spacer(Modifier.height(QkSpacing.sm))
-                                DailyBars(state.byDay.map { it.seconds })
-                                // 柱状图没有刻度：标一句单位，否则柱顶那个数是秒还是分钟只能猜
-                                Spacer(Modifier.height(QkSpacing.xxs))
-                                Text(
-                                    text = stringResource(R.string.playtime_bars_unit),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.outline,
-                                )
-                            }
+                            Text(
+                                text = stringResource(
+                                    R.string.playtime_recent_days,
+                                    state.byDay.size,
+                                ),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Spacer(Modifier.height(QkSpacing.sm))
+                            DailyBars(state.byDay.map { it.seconds })
+                            // 柱状图没有刻度：标一句单位，否则柱顶那个数是秒还是分钟只能猜
+                            Spacer(Modifier.height(QkSpacing.xxs))
+                            Text(
+                                text = stringResource(R.string.playtime_bars_unit),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.outline,
+                            )
                         }
                     }
                 }
@@ -251,12 +247,7 @@ fun PlaytimePage(
                 // ── 按实例 ───────────────────────────────────────────
                 if (state.byInstance.isNotEmpty()) {
                     item {
-                        Text(
-                            text = stringResource(R.string.playtime_by_instance),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
+                        QkSection(stringResource(R.string.playtime_by_instance))
                     }
                     items(state.byInstance, key = { it.id }) { inst ->
                         InstancePlaytimeRow(inst)
@@ -306,16 +297,13 @@ private fun DailyBars(values: List<Long>) {
 
 @Composable
 private fun InstancePlaytimeRow(inst: InstancePlaytimeUi) {
-    Surface(
+    val ctx = LocalContext.current
+    QkCard(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-        Row(
-            modifier = Modifier.padding(QkSpacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = inst.name,
@@ -333,9 +321,9 @@ private fun InstancePlaytimeRow(inst: InstancePlaytimeUi) {
                     )
                 }
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(QkSpacing.sm))
             Text(
-                text = fmtDuration(LocalContext.current, inst.seconds),
+                text = fmtDuration(ctx, inst.seconds),
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontFamily = FontFamily.Monospace,
                 ),

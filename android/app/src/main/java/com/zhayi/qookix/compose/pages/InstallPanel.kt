@@ -125,7 +125,12 @@ internal fun InstallIntro(
             Text(project.description, style = MaterialTheme.typography.bodySmall)
         }
         if (state.descZh.isNullOrBlank() && !state.descLoading && project.description.isNotBlank()) {
-            TextButton(onClick = onTranslate) { Text(stringResource(R.string.install_translate)) }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.install_translate),
+                onClick = onTranslate,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                compact = true,
+            )
         }
         Spacer(Modifier.height(QkSpacing.sm))
     }
@@ -175,9 +180,12 @@ internal fun InstallTargets(
             // 去实例页、新建、选 Fabric、等下载、再回来重新找这个模组。
             if (onCreateTargetInstance != null) {
                 Spacer(Modifier.height(QkSpacing.xs))
-                OutlinedButton(onClick = onCreateTargetInstance) {
-                    Text(stringResource(R.string.install_create_fabric_instance))
-                }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.install_create_fabric_instance),
+                    onClick = onCreateTargetInstance,
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Outlined,
+                    compact = true,
+                )
             }
             Spacer(Modifier.height(QkSpacing.sm))
             return@Column

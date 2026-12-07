@@ -39,6 +39,9 @@ import com.zhayi.qookix.R
 import com.zhayi.qookix.compose.motion.QkMotionPolicy
 import com.zhayi.qookix.compose.motion.QookiX
 import com.zhayi.qookix.compose.theme.QkSpacing
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkIconButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,11 +79,13 @@ internal fun LauncherTopBar(
                 label = "barIcon",
             ) { hasBack ->
                 if (hasBack) {
-                    IconButton(onClick = { onBack?.invoke() }) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.shell_action_back))
-                    }
+                    QkIconButton(
+                        icon = Icons.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.shell_action_back),
+                        onClick = { onBack?.invoke() },
+                    )
                 } else {
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(QkSpacing.xxs))
                 }
             }
         },
@@ -132,14 +137,13 @@ internal fun LauncherTopBar(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             if (showCreate) {
-                                FilledTonalButton(
+                                QkButton(
+                                    text = stringResource(R.string.instances_new),
                                     onClick = onCreateInstance,
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                ) {
-                                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(stringResource(R.string.instances_new), style = MaterialTheme.typography.labelLarge)
-                                }
+                                    tone = QkButtonTone.Tonal,
+                                    icon = Icons.Filled.Add,
+                                    compact = true,
+                                )
                             }
                         }
                     }
@@ -148,12 +152,11 @@ internal fun LauncherTopBar(
         },
         actions = {
             // 账号入口固定最右（对齐旧界面「顶栏右侧是账号」的位置语义）
-            IconButton(onClick = onOpenAccount) {
-                Icon(
-                    imageVector = Icons.Filled.AccountCircle,
-                    contentDescription = stringResource(R.string.shell_action_account),
-                )
-            }
+            QkIconButton(
+                icon = Icons.Filled.AccountCircle,
+                contentDescription = stringResource(R.string.shell_action_account),
+                onClick = onOpenAccount,
+            )
         },
         scrollBehavior = scrollBehavior,
         colors = TopAppBarDefaults.topAppBarColors(

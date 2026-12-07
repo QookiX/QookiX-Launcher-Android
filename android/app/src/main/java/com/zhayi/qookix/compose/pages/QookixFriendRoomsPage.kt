@@ -22,7 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -163,27 +163,19 @@ internal fun QookixFriendRoomsPage(account: QookixAccount, canJoin: Boolean, onJ
             val actions: @Composable () -> Unit = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (isPublic) {
-                        IconButton(onClick = { filterOpen = true }, modifier = Modifier.size(40.dp)) {
-                            BadgedBox(badge = {
-                                if (activeFilters > 0) Badge { Text(activeFilters.toString()) }
-                            }) {
-                                Icon(
-                                    Icons.Filled.Tune,
-                                    contentDescription = stringResource(R.string.browse_filter),
-                                    modifier = Modifier.size(20.dp),
-                                    tint = if (activeFilters > 0) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                    IconButton(onClick = { page = 1; revision++ }, enabled = !loading, modifier = Modifier.size(40.dp)) {
-                        Icon(
-                            Icons.Filled.Refresh,
-                            contentDescription = stringResource(R.string.qookix_account_refresh),
-                            modifier = Modifier.size(20.dp),
+                        com.zhayi.qookix.compose.ui.QkIconButton(
+                            icon = Icons.Filled.Tune,
+                            contentDescription = stringResource(R.string.browse_filter),
+                            onClick = { filterOpen = true },
+                            tint = if (activeFilters > 0) MaterialTheme.colorScheme.primary else null,
                         )
                     }
+                    com.zhayi.qookix.compose.ui.QkIconButton(
+                        icon = Icons.Filled.Refresh,
+                        contentDescription = stringResource(R.string.qookix_account_refresh),
+                        onClick = { page = 1; revision++ },
+                        enabled = !loading,
+                    )
                 }
             }
 
@@ -215,12 +207,15 @@ internal fun QookixFriendRoomsPage(account: QookixAccount, canJoin: Boolean, onJ
         if (isEmpty || (error != null && rooms.isEmpty())) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 if (error != null) {
-                    TextButton(onClick = { revision++ }) { Text(stringResource(R.string.common_retry)) }
+                    com.zhayi.qookix.compose.ui.QkButton(
+                        text = stringResource(R.string.common_retry),
+                        onClick = { revision++ },
+                        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                        compact = true,
+                    )
                 } else {
-                    Text(
-                        stringResource(if (isPublic) R.string.qookix_public_rooms_empty else R.string.qookix_friend_rooms_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    com.zhayi.qookix.compose.ui.QkEmpty(
+                        text = stringResource(if (isPublic) R.string.qookix_public_rooms_empty else R.string.qookix_friend_rooms_empty),
                     )
                 }
             }
@@ -234,9 +229,8 @@ internal fun QookixFriendRoomsPage(account: QookixAccount, canJoin: Boolean, onJ
             ) {
                 if (!isPublic && invites.isNotEmpty()) {
                     items(invites, key = { "inv_${it.id}" }, span = { GridItemSpan(maxLineSpan) }) { inv ->
-                        Card(Modifier.fillMaxWidth()) {
+                        com.zhayi.qookix.compose.ui.QkCard(modifier = Modifier.fillMaxWidth().animateItem()) {
                             Row(
-                                Modifier.padding(QkSpacing.md),
                                 horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -246,31 +240,41 @@ internal fun QookixFriendRoomsPage(account: QookixAccount, canJoin: Boolean, onJ
                                         .filter { it.isNotBlank() }.joinToString(" · ")
                                     Text(info, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                                 }
-                                TextButton(onClick = {
-                                    scope.launch {
-                                        runCatching { account.declineInvite(inv.id) }
-                                        invites = invites.filterNot { it.id == inv.id }
-                                    }
-                                }) { Text(stringResource(R.string.qookix_friends_reject)) }
-                                Button(enabled = canJoin, onClick = {
-                                    scope.launch {
-                                        runCatching { account.acceptInvite(inv.id) }
-                                            .onSuccess { code ->
-                                                invites = invites.filterNot { it.id == inv.id }
-                                                onJoin(code)
-                                            }
-                                            .onFailure { QkFeedback.showError(qookixErrorText(context, it)) }
-                                    }
-                                }) { Text(stringResource(R.string.qookix_friends_invite_accept)) }
+                                com.zhayi.qookix.compose.ui.QkButton(
+                                    text = stringResource(R.string.qookix_friends_reject),
+                                    onClick = {
+                                        scope.launch {
+                                            runCatching { account.declineInvite(inv.id) }
+                                            invites = invites.filterNot { it.id == inv.id }
+                                        }
+                                    },
+                                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                                    compact = true,
+                                )
+                                com.zhayi.qookix.compose.ui.QkButton(
+                                    text = stringResource(R.string.qookix_friends_invite_accept),
+                                    onClick = {
+                                        scope.launch {
+                                            runCatching { account.acceptInvite(inv.id) }
+                                                .onSuccess { code ->
+                                                    invites = invites.filterNot { it.id == inv.id }
+                                                    onJoin(code)
+                                                }
+                                                .onFailure { QkFeedback.showError(qookixErrorText(context, it)) }
+                                        }
+                                    },
+                                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                                    enabled = canJoin,
+                                    compact = true,
+                                )
                             }
                         }
                     }
                 }
 
                 items(rooms, key = { it.id }) { room ->
-                    Card(Modifier.fillMaxWidth()) {
+                    com.zhayi.qookix.compose.ui.QkCard(modifier = Modifier.fillMaxWidth().animateItem()) {
                         Row(
-                            Modifier.padding(QkSpacing.md),
                             horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -292,14 +296,23 @@ internal fun QookixFriendRoomsPage(account: QookixAccount, canJoin: Boolean, onJ
                                 }
                             }
                             if (isPublic) {
-                                TextButton(onClick = {
-                                    reportTarget = room
-                                    reportReason = ""
-                                }) { Text(stringResource(R.string.qookix_room_report)) }
+                                com.zhayi.qookix.compose.ui.QkButton(
+                                    text = stringResource(R.string.qookix_room_report),
+                                    onClick = {
+                                        reportTarget = room
+                                        reportReason = ""
+                                    },
+                                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                                    compact = true,
+                                )
                             }
-                            Button(onClick = { onJoin(room.code) }, enabled = canJoin) {
-                                Text(stringResource(R.string.multiplayer_join_room))
-                            }
+                            com.zhayi.qookix.compose.ui.QkButton(
+                                text = stringResource(R.string.multiplayer_join_room),
+                                onClick = { onJoin(room.code) },
+                                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                                enabled = canJoin,
+                                compact = true,
+                            )
                         }
                     }
                 }
@@ -307,9 +320,13 @@ internal fun QookixFriendRoomsPage(account: QookixAccount, canJoin: Boolean, onJ
                 if (hasMore && error == null) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            TextButton(onClick = { page++ }, enabled = !loading) {
-                                Text(stringResource(R.string.qookix_friend_rooms_more))
-                            }
+                            com.zhayi.qookix.compose.ui.QkButton(
+                                text = stringResource(R.string.qookix_friend_rooms_more),
+                                onClick = { page++ },
+                                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                                enabled = !loading,
+                                compact = true,
+                            )
                         }
                     }
                 }
@@ -320,7 +337,7 @@ internal fun QookixFriendRoomsPage(account: QookixAccount, canJoin: Boolean, onJ
     if (filterOpen) {
         var draftVersion by remember { mutableStateOf(versionFilter) }
         var draftPlayType by remember { mutableStateOf(playType) }
-        AlertDialog(
+        QkDialog(
             onDismissRequest = { filterOpen = false },
             title = { Text(stringResource(R.string.browse_filter)) },
             text = {
@@ -347,26 +364,36 @@ internal fun QookixFriendRoomsPage(account: QookixAccount, canJoin: Boolean, onJ
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    page = 1
-                    versionFilter = draftVersion.trim()
-                    playType = draftPlayType
-                    filterOpen = false
-                }) { Text(stringResource(R.string.dialog_confirm)) }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.dialog_confirm),
+                    onClick = {
+                        page = 1
+                        versionFilter = draftVersion.trim()
+                        playType = draftPlayType
+                        filterOpen = false
+                    },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                    compact = true,
+                )
             },
             dismissButton = {
-                TextButton(onClick = {
-                    page = 1
-                    versionFilter = ""
-                    playType = ""
-                    filterOpen = false
-                }) { Text(stringResource(R.string.browse_reset)) }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.browse_reset),
+                    onClick = {
+                        page = 1
+                        versionFilter = ""
+                        playType = ""
+                        filterOpen = false
+                    },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    compact = true,
+                )
             },
         )
     }
 
     reportTarget?.let { target ->
-        AlertDialog(
+        QkDialog(
             onDismissRequest = { if (!reporting) reportTarget = null },
             title = { Text(stringResource(R.string.qookix_room_report_title)) },
             text = {
@@ -379,8 +406,8 @@ internal fun QookixFriendRoomsPage(account: QookixAccount, canJoin: Boolean, onJ
                 )
             },
             confirmButton = {
-                TextButton(
-                    enabled = !reporting && reportReason.trim().length >= 3,
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.dialog_confirm),
                     onClick = {
                         reporting = true
                         scope.launch {
@@ -395,12 +422,19 @@ internal fun QookixFriendRoomsPage(account: QookixAccount, canJoin: Boolean, onJ
                             }
                         }
                     },
-                ) { Text(stringResource(R.string.dialog_confirm)) }
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                    enabled = !reporting && reportReason.trim().length >= 3,
+                    compact = true,
+                )
             },
             dismissButton = {
-                TextButton(enabled = !reporting, onClick = { reportTarget = null }) {
-                    Text(stringResource(R.string.dialog_cancel))
-                }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.dialog_cancel),
+                    onClick = { reportTarget = null },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    enabled = !reporting,
+                    compact = true,
+                )
             },
         )
     }

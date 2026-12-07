@@ -16,7 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -167,8 +167,12 @@ internal fun QookixAccountSettings(
 
 @Composable
 private fun QookixIdentity(profile: QookixUser, busy: Boolean, onRefresh: () -> Unit, onLogout: () -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Column(Modifier.padding(QkSpacing.md), verticalArrangement = Arrangement.spacedBy(QkSpacing.sm)) {
+    com.zhayi.qookix.compose.ui.QkCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(QkSpacing.sm)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm)) {
                 Surface(Modifier.size(40.dp), CircleShape, MaterialTheme.colorScheme.primaryContainer) {
                     Box(contentAlignment = Alignment.Center) {
@@ -183,14 +187,21 @@ private fun QookixIdentity(profile: QookixUser, busy: Boolean, onRefresh: () -> 
                         Text(stringResource(R.string.qookix_signed_in), style = MaterialTheme.typography.bodySmall)
                     }
                 }
-                IconButton(onClick = onRefresh, enabled = !busy, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Filled.Refresh, stringResource(R.string.qookix_account_refresh))
-                }
+                com.zhayi.qookix.compose.ui.QkIconButton(
+                    icon = Icons.Filled.Refresh,
+                    contentDescription = stringResource(R.string.qookix_account_refresh),
+                    onClick = onRefresh,
+                    enabled = !busy,
+                )
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            TextButton(onClick = onLogout, enabled = !busy) {
-                Text(stringResource(R.string.qookix_account_logout), color = MaterialTheme.colorScheme.error)
-            }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.qookix_account_logout),
+                onClick = onLogout,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                enabled = !busy,
+                compact = true,
+            )
         }
     }
 }
@@ -212,14 +223,26 @@ private fun QookixProfilePane(
         else -> null
     }
     QookixSettingRow(R.string.qookix_nickname, listOfNotNull(profile.displayName, audit).joinToString(" · ")) {
-        TextButton(onClick = { editNickname = true }, enabled = !actions.busy) { Text(stringResource(R.string.qookix_edit)) }
+        com.zhayi.qookix.compose.ui.QkButton(
+            text = stringResource(R.string.qookix_edit),
+            onClick = { editNickname = true },
+            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+            enabled = !actions.busy,
+            compact = true,
+        )
     }
     val emailStatus = if (profile.emailVerified) R.string.qookix_verified else R.string.qookix_unverified
     QookixSettingRow(
         R.string.qookix_account_email,
         listOf(profile.email, stringResource(emailStatus)).filter { it.isNotBlank() }.joinToString(" · "),
     ) {
-        TextButton(onClick = { editEmail = true }, enabled = !actions.busy) { Text(stringResource(R.string.qookix_email_change)) }
+        com.zhayi.qookix.compose.ui.QkButton(
+            text = stringResource(R.string.qookix_email_change),
+            onClick = { editEmail = true },
+            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+            enabled = !actions.busy,
+            compact = true,
+        )
     }
     val isBound = profile.mcVerified == true || (!profile.mcName.isNullOrBlank() && !profile.mcUuid.isNullOrBlank())
     fun bindWithCurrentMc() {
@@ -247,16 +270,28 @@ private fun QookixProfilePane(
         if (bridge != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xxs)) {
                 if (isBound) {
-                    TextButton(onClick = ::bindWithCurrentMc, enabled = !actions.busy) {
-                        Text(stringResource(R.string.qookix_mc_refresh))
-                    }
-                    TextButton(onClick = { confirmUnbind = true }, enabled = !actions.busy) {
-                        Text(stringResource(R.string.qookix_mc_unbind), color = MaterialTheme.colorScheme.error)
-                    }
+                    com.zhayi.qookix.compose.ui.QkButton(
+                        text = stringResource(R.string.qookix_mc_refresh),
+                        onClick = ::bindWithCurrentMc,
+                        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                        enabled = !actions.busy,
+                        compact = true,
+                    )
+                    com.zhayi.qookix.compose.ui.QkButton(
+                        text = stringResource(R.string.qookix_mc_unbind),
+                        onClick = { confirmUnbind = true },
+                        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                        enabled = !actions.busy,
+                        compact = true,
+                    )
                 } else {
-                    TextButton(onClick = ::bindWithCurrentMc, enabled = !actions.busy) {
-                        Text(stringResource(R.string.qookix_mc_bind))
-                    }
+                    com.zhayi.qookix.compose.ui.QkButton(
+                        text = stringResource(R.string.qookix_mc_bind),
+                        onClick = ::bindWithCurrentMc,
+                        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                        enabled = !actions.busy,
+                        compact = true,
+                    )
                 }
             }
         }
@@ -325,15 +360,27 @@ private fun QookixSyncPane(account: QookixAccount, favorites: ContentFavorites, 
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm)) {
-        Button(onClick = { confirmSync = true }, enabled = !actions.busy) { Text(stringResource(R.string.qookix_favorite_sync)) }
-        OutlinedButton(onClick = {
-            actions.run {
-                val cloud = account.cloudFavorites()
-                cloudCount = cloud.length()
-                val count = favorites.mergeFromCloud(cloud)
-                QkFeedback.show(context.getString(R.string.qookix_favorite_imported, count))
-            }
-        }, enabled = !actions.busy) { Text(stringResource(R.string.qookix_favorite_import)) }
+        com.zhayi.qookix.compose.ui.QkButton(
+            text = stringResource(R.string.qookix_favorite_sync),
+            onClick = { confirmSync = true },
+            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+            enabled = !actions.busy,
+            compact = true,
+        )
+        com.zhayi.qookix.compose.ui.QkButton(
+            text = stringResource(R.string.qookix_favorite_import),
+            onClick = {
+                actions.run {
+                    val cloud = account.cloudFavorites()
+                    cloudCount = cloud.length()
+                    val count = favorites.mergeFromCloud(cloud)
+                    QkFeedback.show(context.getString(R.string.qookix_favorite_imported, count))
+                }
+            },
+            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Outlined,
+            enabled = !actions.busy,
+            compact = true,
+        )
     }
     if (confirmSync) {
         QookixConfirm(R.string.qookix_favorite_sync, R.string.qookix_favorite_sync_confirm, { confirmSync = false }) {
@@ -366,12 +413,26 @@ internal fun QookixSettingRow(@StringRes title: Int, description: String, action
 
 @Composable
 internal fun QookixConfirm(@StringRes title: Int, @StringRes body: Int, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
+    QkDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(title)) },
         text = { Text(stringResource(body)) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.dialog_confirm)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_cancel)) } },
+        confirmButton = {
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.dialog_confirm),
+                onClick = onConfirm,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                compact = true,
+            )
+        },
+        dismissButton = {
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.dialog_cancel),
+                onClick = onDismiss,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                compact = true,
+            )
+        },
     )
 }
 

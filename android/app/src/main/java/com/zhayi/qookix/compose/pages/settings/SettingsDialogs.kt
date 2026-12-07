@@ -1,6 +1,9 @@
 package com.zhayi.qookix.compose.pages.settings
 
 import com.zhayi.qookix.compose.theme.QkSpacing
+import com.zhayi.qookix.compose.ui.QkBusy
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -83,7 +86,7 @@ fun TextInputDialog(
         android.content.res.Configuration.ORIENTATION_LANDSCAPE &&
         androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 360
 
-    AlertDialog(
+    QkDialog(
         // ⚠️ 有未保存的修改时，不允许点外部/返回键直接关掉（2026-10-17 修）。
         //
         // 这个对话框编辑的是 JVM 参数、游戏参数、别名这类**可能很长**的文本，
@@ -137,10 +140,18 @@ fun TextInputDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(value.trim()) }) { Text(confirmLabel) }
+            QkButton(
+                text = confirmLabel,
+                onClick = { onConfirm(value.trim()) },
+                tone = QkButtonTone.Text,
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_cancel)) }
+            QkButton(
+                text = stringResource(R.string.dialog_cancel),
+                onClick = onDismiss,
+                tone = QkButtonTone.Text,
+            )
         },
     )
 }
@@ -159,26 +170,17 @@ fun InfoDialog(
     error: String? = null,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    QkDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             when {
-                loading -> Row(
+                loading -> QkBusy(
+                    label = stringResource(R.string.dialog_reading),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = QkSpacing.lg),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.width(28.dp).height(28.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Text(
-                        text = stringResource(R.string.dialog_reading),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                )
 
                 error != null -> Text(
                     text = error,
@@ -200,7 +202,11 @@ fun InfoDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_close)) }
+            QkButton(
+                text = stringResource(R.string.dialog_close),
+                onClick = onDismiss,
+                tone = QkButtonTone.Text,
+            )
         },
     )
 }
@@ -221,22 +227,23 @@ fun ConfirmDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    AlertDialog(
+    QkDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(message, style = MaterialTheme.typography.bodyMedium) },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(
-                    text = confirmText,
-                    color = if (danger) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.primary,
-                    fontWeight = if (danger) FontWeight.Bold else FontWeight.Normal,
-                )
-            }
+            QkButton(
+                text = confirmText,
+                onClick = onConfirm,
+                tone = if (danger) QkButtonTone.Danger else QkButtonTone.Text,
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_cancel)) }
+            QkButton(
+                text = stringResource(R.string.dialog_cancel),
+                onClick = onDismiss,
+                tone = QkButtonTone.Text,
+            )
         },
     )
 }

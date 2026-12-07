@@ -1,6 +1,8 @@
 package com.zhayi.qookix.compose
 
 import com.zhayi.qookix.compose.theme.QkSpacing
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
 import androidx.compose.ui.res.stringResource
 import com.zhayi.qookix.R
 import android.graphics.Bitmap
@@ -42,7 +44,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.Text
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.filled.ArrowBack
@@ -194,7 +196,7 @@ internal fun RenameDialog(
 ) {
     var value by remember(target) { mutableStateOf(target) }
 
-    androidx.compose.material3.AlertDialog(
+    QkDialog(
         // ⚠️ 改过名字就别让点外部关掉（用户可能刚敲完一个长名字）
         onDismissRequest = { if (value == target) onDismiss() },
         title = { Text(title) },
@@ -208,13 +210,19 @@ internal fun RenameDialog(
             )
         },
         confirmButton = {
-            TextButton(
+            QkButton(
+                text = confirmText,
                 onClick = { onConfirm(value.trim()) },
+                tone = QkButtonTone.Text,
                 enabled = value.isNotBlank() && value != target,
-            ) { Text(confirmText) }
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+            QkButton(
+                text = stringResource(R.string.common_cancel),
+                onClick = onDismiss,
+                tone = QkButtonTone.Text,
+            )
         },
     )
 }

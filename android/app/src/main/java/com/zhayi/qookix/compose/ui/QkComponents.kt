@@ -1,5 +1,7 @@
 package com.zhayi.qookix.compose.ui
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -20,6 +23,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.zhayi.qookix.compose.motion.QkMotionPolicy
 import androidx.compose.ui.text.font.FontWeight
@@ -72,17 +77,22 @@ import kotlinx.coroutines.delay
 fun QkCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    color: Color = MaterialTheme.colorScheme.surfaceContainer,
+    shape: Shape = RoundedCornerShape(QkRadius.card),
+    border: BorderStroke? = null,
     contentPadding: PaddingValues = PaddingValues(QkSpacing.md),
+    animateSize: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(QkRadius.card)
     val clickMod = if (onClick != null) Modifier.qkPressable { onClick() } else Modifier
     Surface(
         modifier = modifier.clip(shape).then(clickMod),
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = color,
+        border = border,
     ) {
-        Column(Modifier.padding(contentPadding), content = content)
+        val sizeMod = if (animateSize) Modifier.animateContentSize(animationSpec = QookiX.layoutSpec()) else Modifier
+        Column(sizeMod.padding(contentPadding), content = content)
     }
 }
 
@@ -94,6 +104,8 @@ fun QkCard(
 fun QkSection(
     title: String,
     modifier: Modifier = Modifier,
+    actionText: String? = null,
+    onAction: (() -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -109,6 +121,14 @@ fun QkSection(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
+        if (actionText != null && onAction != null) {
+            QkButton(
+                text = actionText,
+                onClick = onAction,
+                tone = QkButtonTone.Text,
+                compact = true,
+            )
+        }
         trailing()
     }
 }
@@ -173,12 +193,15 @@ fun QkListRow(
     }
 }
 
-/** 空状态：一句话 + 可选补充说明。统一居中与留白。 */
+/** 空状态：可选图标 + 一句话 + 可选补充说明 + 可选操作按钮。统一居中与留白。 */
 @Composable
 fun QkEmpty(
     text: String,
     modifier: Modifier = Modifier,
     hint: String? = null,
+    icon: ImageVector? = null,
+    actionText: String? = null,
+    onAction: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -187,6 +210,15 @@ fun QkEmpty(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
+        if (icon != null) {
+            androidx.compose.material3.Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(36.dp),
+            )
+            Spacer(Modifier.height(QkSpacing.sm))
+        }
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
@@ -199,6 +231,10 @@ fun QkEmpty(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.outline,
             )
+        }
+        if (actionText != null && onAction != null) {
+            Spacer(Modifier.height(QkSpacing.md))
+            QkButton(text = actionText, onClick = onAction, tone = QkButtonTone.Tonal, compact = true)
         }
     }
 }

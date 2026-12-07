@@ -14,7 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -56,9 +56,13 @@ internal fun QookixSecurityPane(account: QookixAccount, actions: QookixActions) 
         reload()
     }
     QookixSettingRow(R.string.qookix_password_change, "") {
-        TextButton(onClick = { actions.message = null; editPassword = true }, enabled = !actions.busy) {
-            Text(stringResource(R.string.qookix_edit))
-        }
+        com.zhayi.qookix.compose.ui.QkButton(
+            text = stringResource(R.string.qookix_edit),
+            onClick = { actions.message = null; editPassword = true },
+            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+            enabled = !actions.busy,
+            compact = true,
+        )
     }
     QookixSettingRow(
         R.string.qookix_2fa_title,
@@ -73,7 +77,12 @@ internal fun QookixSecurityPane(account: QookixAccount, actions: QookixActions) 
             else -> stringResource(R.string.qookix_2fa_off)
         },
     ) {
-        TextButton(
+        com.zhayi.qookix.compose.ui.QkButton(
+            text = stringResource(when {
+                status == null -> R.string.common_retry
+                enabled -> R.string.qookix_2fa_disable
+                else -> R.string.qookix_2fa_enable
+            }),
             onClick = {
                 when {
                     status == null -> reload()
@@ -81,14 +90,10 @@ internal fun QookixSecurityPane(account: QookixAccount, actions: QookixActions) 
                     else -> actions.run { setup = account.prepareTwoFactor() }
                 }
             },
+            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
             enabled = !actions.busy,
-        ) {
-            Text(stringResource(when {
-                status == null -> R.string.common_retry
-                enabled -> R.string.qookix_2fa_disable
-                else -> R.string.qookix_2fa_enable
-            }))
-        }
+            compact = true,
+        )
     }
     if (editPassword) {
         QookixFormDialog(
@@ -199,7 +204,7 @@ internal fun QookixFormDialog(
             enabled = !actions.busy,
         )
     }
-    AlertDialog(
+    QkDialog(
         onDismissRequest = { if (!actions.busy) onDismiss() },
         modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(0.92f),
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn, usePlatformDefaultWidth = false),
@@ -226,19 +231,31 @@ internal fun QookixFormDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                focus.clearFocus()
-                val payload = values.toList()
-                actions.run(success, notify = false) {
-                    submit(payload)
-                    if (success != null) {
-                        com.zhayi.qookix.compose.ui.QkFeedback.show(context.getString(success))
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.dialog_confirm),
+                onClick = {
+                    focus.clearFocus()
+                    val payload = values.toList()
+                    actions.run(success, notify = false) {
+                        submit(payload)
+                        if (success != null) {
+                            com.zhayi.qookix.compose.ui.QkFeedback.show(context.getString(success))
+                        }
                     }
-                }
-            }, enabled = !actions.busy && valid(values)) { Text(stringResource(R.string.dialog_confirm)) }
+                },
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                enabled = !actions.busy && valid(values),
+                compact = true,
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !actions.busy) { Text(stringResource(R.string.dialog_cancel)) }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.dialog_cancel),
+                onClick = onDismiss,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                enabled = !actions.busy,
+                compact = true,
+            )
         },
     )
 }

@@ -238,33 +238,33 @@ fun SkinPage(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm)) {
                     if (state.skinServerUrl != null) {
-                        TextButton(onClick = { onOpenSkinServer(state.skinServerUrl) }) {
-                            Text(stringResource(R.string.account_skin_server_manage))
-                        }
-                    } else Button(
+                        com.zhayi.qookix.compose.ui.QkButton(
+                            text = stringResource(R.string.account_skin_server_manage),
+                            onClick = { onOpenSkinServer(state.skinServerUrl) },
+                            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                            compact = true,
+                        )
+                    } else com.zhayi.qookix.compose.ui.QkButton(
+                        text = when {
+                            state.applying.isNotBlank() -> stringResource(R.string.skin_applying)
+                            state.accountOnline -> stringResource(R.string.skin_upload)
+                            else -> stringResource(R.string.skin_apply)
+                        },
                         onClick = { sel?.let(onApply) },
+                        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                        icon = Icons.Filled.Check,
                         enabled = sel != null &&
                             state.accountUuid.isNotBlank() &&
                             state.applying.isBlank(),
-                    ) {
-                        Icon(Icons.Filled.Check, null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            when {
-                                state.applying.isNotBlank() -> stringResource(R.string.skin_applying)
-                                state.accountOnline -> stringResource(R.string.skin_upload)
-                                else -> stringResource(R.string.skin_apply)
-                            }
-                        )
-                    }
+                        compact = true,
+                    )
                     if (sel != null) {
-                        IconButton(onClick = { onDelete(sel) }) {
-                            Icon(
-                                Icons.Filled.Delete,
-                                contentDescription = stringResource(R.string.skin_delete),
-                                tint = MaterialTheme.colorScheme.error,
-                            )
-                        }
+                        com.zhayi.qookix.compose.ui.QkIconButton(
+                            icon = Icons.Filled.Delete,
+                            contentDescription = stringResource(R.string.skin_delete),
+                            onClick = { onDelete(sel) },
+                            tint = MaterialTheme.colorScheme.error,
+                        )
                     }
                 }
             }
@@ -370,11 +370,13 @@ fun SkinPage(
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f),
             )
-            FilledTonalButton(onClick = onImport) {
-                Icon(Icons.Filled.Add, null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.skin_import))
-            }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.skin_import),
+                onClick = onImport,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Tonal,
+                icon = Icons.Filled.Add,
+                compact = true,
+            )
         }
 
         // ── 按正版玩家名获取 ──────────────────────────────────────────
@@ -396,19 +398,14 @@ fun SkinPage(
                 singleLine = true,
                 enabled = state.fetchingPlayer.isBlank(),
             )
-            Button(
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.skin_fetch),
                 onClick = { onFetchPlayer(playerName) },
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
                 enabled = playerName.isNotBlank() && state.fetchingPlayer.isBlank(),
-            ) {
-                if (state.fetchingPlayer.isNotBlank()) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(14.dp),
-                        strokeWidth = 2.dp,
-                    )
-                    Spacer(Modifier.width(6.dp))
-                }
-                Text(stringResource(R.string.skin_fetch))
-            }
+                loading = state.fetchingPlayer.isNotBlank(),
+                compact = true,
+            )
         }
 
         state.fetchMessage?.let { msg ->
@@ -796,7 +793,12 @@ private fun SkinPreview3d(
                 onClick = { onAutoRotate(!autoRotate) },
                 label = { Text(stringResource(R.string.skin_auto_rotate)) },
             )
-            TextButton(onClick = onReset) { Text(stringResource(R.string.skin_reset_view)) }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.skin_reset_view),
+                onClick = onReset,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                compact = true,
+            )
         }
 
         Spacer(Modifier.height(QkSpacing.xxs))
@@ -876,21 +878,17 @@ private fun SkinCard(
     imageUrl: String,
     onClick: () -> Unit,
 ) {
-    val pressSource = remember { MutableInteractionSource() }
-    Card(
+    com.zhayi.qookix.compose.ui.QkCard(
         onClick = onClick,
-        interactionSource = pressSource,
-        modifier = Modifier.pressScale(pressSource),
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) {
-                MaterialTheme.colorScheme.secondaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            },
-        ),
+        color = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        contentPadding = PaddingValues(QkSpacing.sm),
     ) {
-        Column(modifier = Modifier.padding(QkSpacing.sm)) {
+        Column {
             // 缩略图：选中时用已解码的，否则用 Coil 异步加载
             if (imageUrl.isNotBlank()) {
                 val bmp = remember(imageUrl) { decodeDataUrl(imageUrl) }
@@ -910,7 +908,7 @@ private fun SkinCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(90.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(com.zhayi.qookix.compose.theme.QkRadius.small))
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                     contentAlignment = Alignment.Center,
                 ) {

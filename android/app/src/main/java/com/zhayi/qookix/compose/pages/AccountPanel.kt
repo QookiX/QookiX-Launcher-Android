@@ -24,7 +24,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -136,30 +136,37 @@ fun AccountPanel(
                 )
                 Spacer(Modifier.height(QkSpacing.xs))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
-                    FilledTonalButton(onClick = { addMode = AddMode.Offline; showAdd = true }) {
-                        Icon(Icons.Filled.PersonAdd, null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.account_add_offline))
-                    }
-                    Button(onClick = {
-                        addMode = AddMode.Microsoft
-                        showAdd = true
-                        onStartMsLogin()
-                    }) {
-                        Icon(Icons.Filled.Wifi, null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.account_ms_login))
-                    }
-                    FilledTonalButton(onClick = { addMode = AddMode.SkinServer; showAdd = true }) {
-                        Text(stringResource(R.string.account_add_skin_server))
-                    }
+                    com.zhayi.qookix.compose.ui.QkButton(
+                        text = stringResource(R.string.account_add_offline),
+                        onClick = { addMode = AddMode.Offline; showAdd = true },
+                        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Tonal,
+                        icon = Icons.Filled.PersonAdd,
+                        compact = true,
+                    )
+                    com.zhayi.qookix.compose.ui.QkButton(
+                        text = stringResource(R.string.account_ms_login),
+                        onClick = {
+                            addMode = AddMode.Microsoft
+                            showAdd = true
+                            onStartMsLogin()
+                        },
+                        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                        icon = Icons.Filled.Wifi,
+                        compact = true,
+                    )
+                    com.zhayi.qookix.compose.ui.QkButton(
+                        text = stringResource(R.string.account_add_skin_server),
+                        onClick = { addMode = AddMode.SkinServer; showAdd = true },
+                        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Tonal,
+                        compact = true,
+                    )
                 }
             }
         } else {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = QkSpacing.lg, vertical = 10.dp),
+                    .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -169,43 +176,44 @@ fun AccountPanel(
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.weight(1f),
                 )
-                FilledTonalButton(onClick = { addMode = AddMode.Offline; showAdd = true }) {
-                    Icon(Icons.Filled.PersonAdd, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.account_add_offline))
-                }
-                Spacer(Modifier.width(8.dp))
-                Button(onClick = {
-                    addMode = AddMode.Microsoft
-                    showAdd = true
-                    onStartMsLogin()
-                }) {
-                    Icon(Icons.Filled.Wifi, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.account_ms_login))
-                }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.account_add_offline),
+                    onClick = { addMode = AddMode.Offline; showAdd = true },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Tonal,
+                    icon = Icons.Filled.PersonAdd,
+                    compact = true,
+                )
+                Spacer(Modifier.width(QkSpacing.xs))
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.account_ms_login),
+                    onClick = {
+                        addMode = AddMode.Microsoft
+                        showAdd = true
+                        onStartMsLogin()
+                    },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                    icon = Icons.Filled.Wifi,
+                    compact = true,
+                )
             }
         }
 
         // ── 正版登录进行中的提示条 ─────────────────────────────────────
         msFlow?.let { flow ->
-            Surface(
+            com.zhayi.qookix.compose.ui.QkCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = QkSpacing.lg, vertical = 4.dp),
+                    .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.xxs),
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.primaryContainer,
             ) {
-                Row(
-                    modifier = Modifier.padding(QkSpacing.md),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(20.dp),
                         strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(QkSpacing.sm))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stringResource(R.string.account_browser_login),
@@ -214,7 +222,6 @@ fun AccountPanel(
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                         Spacer(Modifier.height(QkSpacing.xxs))
-                        // 设备码用等宽大字显示 —— 用户要照着敲，等宽避免看错
                         Text(
                             text = stringResource(R.string.account_code, flow.userCode),
                             style = MaterialTheme.typography.titleMedium.copy(
@@ -232,9 +239,12 @@ fun AccountPanel(
                         }
                     }
                     if (flow.verificationUri.isNotBlank()) {
-                        TextButton(onClick = { onOpenVerification(flow.verificationUri) }) {
-                            Text(stringResource(R.string.account_open))
-                        }
+                        com.zhayi.qookix.compose.ui.QkButton(
+                            text = stringResource(R.string.account_open),
+                            onClick = { onOpenVerification(flow.verificationUri) },
+                            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                            compact = true,
+                        )
                     }
                 }
             }
@@ -325,7 +335,7 @@ fun AccountPanel(
 
     // ── 删除确认 ──────────────────────────────────────────────────────
     removeTarget?.let { target ->
-        AlertDialog(
+        QkDialog(
             onDismissRequest = { removeTarget = null },
             title = { Text(stringResource(R.string.account_delete_title, target.name)) },
             text = {
@@ -340,32 +350,40 @@ fun AccountPanel(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    removeTarget = null
-                    onRemove(target.uuid)
-                }) {
-                    Text(
-                        stringResource(R.string.account_delete),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.account_delete),
+                    onClick = {
+                        removeTarget = null
+                        onRemove(target.uuid)
+                    },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Danger,
+                    compact = true,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { removeTarget = null }) {
-                    Text(stringResource(R.string.account_cancel))
-                }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.account_cancel),
+                    onClick = { removeTarget = null },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    compact = true,
+                )
             },
         )
     }
 
     // ── 错误提示 ──────────────────────────────────────────────────────
     error?.let { msg ->
-        AlertDialog(
+        QkDialog(
             onDismissRequest = onDismissError,
             title = { Text(stringResource(R.string.account_notice)) },
             text = { Text(msg) },
             confirmButton = {
-                TextButton(onClick = onDismissError) { Text(stringResource(R.string.account_ok)) }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.account_ok),
+                    onClick = onDismissError,
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    compact = true,
+                )
             },
         )
     }
@@ -378,22 +396,17 @@ private fun AccountCard(
     onSelect: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    Card(
+    com.zhayi.qookix.compose.ui.QkCard(
         onClick = onSelect,
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = if (isCurrent) {
-                MaterialTheme.colorScheme.secondaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            },
-        ),
+        color = if (isCurrent) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
     ) {
-        Row(
-            modifier = Modifier.padding(QkSpacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             // 头像是首字母圆圈 —— 皮肤图要联网拉，列表里用字母更快更省
             Surface(
                 modifier = Modifier.size(40.dp),
@@ -411,7 +424,7 @@ private fun AccountCard(
                     )
                 }
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(QkSpacing.sm))
 
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -425,7 +438,7 @@ private fun AccountCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (isCurrent) {
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(QkSpacing.xs))
                         Icon(
                             Icons.Filled.CheckCircle,
                             contentDescription = stringResource(R.string.account_current),
@@ -442,14 +455,12 @@ private fun AccountCard(
                 )
             }
 
-            IconButton(onClick = onRemove) {
-                Icon(
-                    Icons.Filled.Delete,
-                    contentDescription = stringResource(R.string.account_delete),
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+            com.zhayi.qookix.compose.ui.QkIconButton(
+                icon = Icons.Filled.Delete,
+                contentDescription = stringResource(R.string.account_delete),
+                onClick = onRemove,
+                tint = MaterialTheme.colorScheme.error,
+            )
         }
     }
 }
@@ -458,7 +469,7 @@ private fun AccountCard(
 private fun OfflineAddDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var name by remember { mutableStateOf("") }
 
-    AlertDialog(
+    QkDialog(
         // ⚠️ 已经输入用户名就别让点外部关掉（2026-10-17 修，同类第 4 处）
         onDismissRequest = { if (name.isBlank()) onDismiss() },
         title = { Text(stringResource(R.string.account_add_offline_title)) },
@@ -486,14 +497,21 @@ private fun OfflineAddDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit)
             }
         },
         confirmButton = {
-            TextButton(
-                // 长度限制与 Minecraft 一致（3-16），提前拦掉非法输入
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.account_add),
                 onClick = { onConfirm(name.trim()) },
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
                 enabled = name.trim().length in 3..16,
-            ) { Text(stringResource(R.string.account_add)) }
+                compact = true,
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.account_cancel)) }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.account_cancel),
+                onClick = onDismiss,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                compact = true,
+            )
         },
     )
 }
@@ -504,7 +522,7 @@ private fun MsHintDialog(
     onDismiss: () -> Unit,
     onOpen: (String) -> Unit,
 ) {
-    AlertDialog(
+    QkDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.account_ms_login)) },
         text = {
@@ -557,13 +575,21 @@ private fun MsHintDialog(
         },
         confirmButton = {
             if (flow != null && flow.verificationUri.isNotBlank()) {
-                TextButton(onClick = { onOpen(flow.verificationUri) }) {
-                    Text(stringResource(R.string.account_open_browser))
-                }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.account_open_browser),
+                    onClick = { onOpen(flow.verificationUri) },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    compact = true,
+                )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.account_close)) }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.account_close),
+                onClick = onDismiss,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                compact = true,
+            )
         },
     )
 }

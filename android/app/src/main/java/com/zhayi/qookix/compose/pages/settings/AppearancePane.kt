@@ -1,6 +1,8 @@
 package com.zhayi.qookix.compose.pages.settings
 
 import com.zhayi.qookix.compose.theme.QkSpacing
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -20,7 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -215,9 +217,12 @@ fun AppearancePane(
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        TextButton(onClick = { onChange(SettingsPatch.UiScale(100)) }) {
-                            Text(stringResource(R.string.settings_appearance_reset_ui_scale))
-                        }
+                        QkButton(
+                            text = stringResource(R.string.settings_appearance_reset_ui_scale),
+                            onClick = { onChange(SettingsPatch.UiScale(100)) },
+                            tone = QkButtonTone.Text,
+                            compact = true,
+                        )
                     }
                 }
             }
@@ -258,13 +263,17 @@ fun AppearancePane(
                 else stringResource(R.string.settings_appearance_background_set),
                 showDivider = false,
             ) {
-                TextButton(onClick = { onPickBackground?.invoke() }, enabled = onPickBackground != null) {
-                    Text(
-                        if (state.backgroundImage.isBlank())
-                            stringResource(R.string.settings_appearance_background_choose)
-                        else stringResource(R.string.settings_appearance_background_change)
-                    )
-                }
+                QkButton(
+                    text = if (state.backgroundImage.isBlank()) {
+                        stringResource(R.string.settings_appearance_background_choose)
+                    } else {
+                        stringResource(R.string.settings_appearance_background_change)
+                    },
+                    onClick = { onPickBackground?.invoke() },
+                    tone = QkButtonTone.Text,
+                    enabled = onPickBackground != null,
+                    compact = true,
+                )
             }
 
             if (state.backgroundImage.isNotBlank()) {
@@ -275,14 +284,12 @@ fun AppearancePane(
                     ),
                     showDivider = false,
                 ) {
-                    TextButton(onClick = {
-                        onChange(SettingsPatch.BackgroundImage(""))
-                    }) {
-                        Text(
-                            text = stringResource(R.string.settings_appearance_clear),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
+                    QkButton(
+                        text = stringResource(R.string.settings_appearance_clear),
+                        onClick = { onChange(SettingsPatch.BackgroundImage("")) },
+                        tone = QkButtonTone.Danger,
+                        compact = true,
+                    )
                 }
             }
         }
@@ -681,7 +688,7 @@ private fun HslColorPickerDialog(
     var l by remember { mutableStateOf(start.third) }
     val hex = hslToHex(h, s, l)
 
-    AlertDialog(
+    QkDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_appearance_custom_color)) },
         text = {
@@ -699,7 +706,7 @@ private fun HslColorPickerDialog(
                         modifier = Modifier.padding(start = QkSpacing.sm),
                     )
                 }
-                Spacer(Modifier.size(12.dp))
+                Spacer(Modifier.size(QkSpacing.md))
 
                 SliderRow(
                     stringResource(R.string.settings_appearance_color_hue),
@@ -716,14 +723,17 @@ private fun HslColorPickerDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onConfirm(hex) }) {
-                Text(stringResource(R.string.settings_appearance_apply))
-            }
+            QkButton(
+                text = stringResource(R.string.settings_appearance_apply),
+                onClick = { onConfirm(hex) },
+            )
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss) {
-                Text(stringResource(R.string.dialog_cancel))
-            }
+            QkButton(
+                text = stringResource(R.string.dialog_cancel),
+                onClick = onDismiss,
+                tone = QkButtonTone.Outlined,
+            )
         },
     )
 }

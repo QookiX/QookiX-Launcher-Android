@@ -1,6 +1,10 @@
 package com.zhayi.qookix.compose.pages.settings
 
 import com.zhayi.qookix.compose.theme.QkSpacing
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkCard
+import androidx.compose.foundation.layout.PaddingValues
 
 import com.zhayi.qookix.compose.bridge.*
 
@@ -165,12 +169,13 @@ fun DownloadPane(
                 subtitle = stringResource(R.string.settings_download_check_now_desc),
                 showDivider = false,
             ) {
-                TextButton(
+                QkButton(
+                    text = stringResource(R.string.settings_download_check),
                     onClick = { onCheckUpdate?.invoke() },
+                    tone = QkButtonTone.Text,
                     enabled = onCheckUpdate != null,
-                ) {
-                    Text(stringResource(R.string.settings_download_check))
-                }
+                    compact = true,
+                )
             }
         }
 
@@ -203,15 +208,17 @@ fun DownloadPane(
                     ?: stringResource(R.string.settings_download_mirror_hint),
                 showDivider = false,
             ) {
-                TextButton(
+                QkButton(
+                    text = if (mirrorTesting) {
+                        stringResource(R.string.settings_download_testing)
+                    } else {
+                        stringResource(R.string.settings_download_start_test)
+                    },
                     onClick = { onTestMirrors?.invoke() },
+                    tone = QkButtonTone.Text,
                     enabled = onTestMirrors != null && !mirrorTesting,
-                ) {
-                    Text(
-                        if (mirrorTesting) stringResource(R.string.settings_download_testing)
-                        else stringResource(R.string.settings_download_start_test)
-                    )
-                }
+                    compact = true,
+                )
             }
         }
     }
@@ -327,59 +334,59 @@ fun GamePane(
                         )
                     } ?: stringResource(R.string.settings_game_memory_detect_desc),
                 ) {
-                    TextButton(onClick = onDetectMemory) {
-                        Text(stringResource(R.string.settings_game_detect))
-                    }
+                    QkButton(
+                        text = stringResource(R.string.settings_game_detect),
+                        onClick = onDetectMemory,
+                        tone = QkButtonTone.Text,
+                        compact = true,
+                    )
                 }
 
                 // 探测结果卡片：把「总量/可用/建议」摆出来，
                 // 让用户理解为什么是这个数，而不是盲点一个按钮
                 memoryInfo?.let { info ->
-                    Card(
+                    QkCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = QkSpacing.md, vertical = 6.dp),
-                        shape = MaterialTheme.shapes.medium,
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        ),
+                            .padding(horizontal = QkSpacing.md, vertical = QkSpacing.xs),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentPadding = PaddingValues(QkSpacing.md),
                     ) {
-                        Column(modifier = Modifier.padding(QkSpacing.md)) {
-                            Text(
-                                text = stringResource(R.string.settings_game_device_memory),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            )
-                            Spacer(Modifier.height(QkSpacing.xs))
-                            MemoryLine(
-                                stringResource(R.string.settings_game_total_memory),
-                                "${info.totalMb} MB",
-                            )
-                            MemoryLine(
-                                stringResource(R.string.settings_game_used_memory),
-                                "${info.usedMb} MB",
-                            )
-                            MemoryLine(
-                                stringResource(R.string.settings_game_available_memory),
-                                "${info.availableMb} MB",
-                            )
-                            Spacer(Modifier.height(QkSpacing.xs))
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm),
-                            ) {
-                                FilledTonalButton(onClick = {
+                        Text(
+                            text = stringResource(R.string.settings_game_device_memory),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                        Spacer(Modifier.height(QkSpacing.xs))
+                        MemoryLine(
+                            stringResource(R.string.settings_game_total_memory),
+                            "${info.totalMb} MB",
+                        )
+                        MemoryLine(
+                            stringResource(R.string.settings_game_used_memory),
+                            "${info.usedMb} MB",
+                        )
+                        MemoryLine(
+                            stringResource(R.string.settings_game_available_memory),
+                            "${info.availableMb} MB",
+                        )
+                        Spacer(Modifier.height(QkSpacing.xs))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm),
+                        ) {
+                            QkButton(
+                                text = stringResource(
+                                    R.string.settings_game_apply_suggestion,
+                                    info.maxMb,
+                                ),
+                                onClick = {
                                     onChange(SettingsPatch.MaxMemory(info.maxMb))
                                     onChange(SettingsPatch.MinMemory(info.minMb))
                                     onDismissMemoryInfo?.invoke()
-                                }) {
-                                    Text(
-                                        stringResource(
-                                            R.string.settings_game_apply_suggestion,
-                                            info.maxMb,
-                                        )
-                                    )
-                                }
-                            }
+                                },
+                                tone = QkButtonTone.Tonal,
+                                compact = true,
+                            )
                         }
                     }
                 }
@@ -445,9 +452,12 @@ fun GamePane(
                     stringResource(R.string.settings_game_use_default)
                 },
             ) {
-                TextButton(onClick = { editTarget = EditTarget.JvmArgs }) {
-                    Text(stringResource(R.string.settings_game_edit))
-                }
+                QkButton(
+                    text = stringResource(R.string.settings_game_edit),
+                    onClick = { editTarget = EditTarget.JvmArgs },
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             }
 
             SettingsRow(
@@ -456,9 +466,12 @@ fun GamePane(
                     stringResource(R.string.settings_game_use_default)
                 },
             ) {
-                TextButton(onClick = { editTarget = EditTarget.GameArgs }) {
-                    Text(stringResource(R.string.settings_game_edit))
-                }
+                QkButton(
+                    text = stringResource(R.string.settings_game_edit),
+                    onClick = { editTarget = EditTarget.GameArgs },
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             }
 
             SettingsRow(
@@ -468,9 +481,12 @@ fun GamePane(
                 },
                 showDivider = false,
             ) {
-                TextButton(onClick = { editTarget = EditTarget.JavaPath }) {
-                    Text(stringResource(R.string.settings_game_select))
-                }
+                QkButton(
+                    text = stringResource(R.string.settings_game_select),
+                    onClick = { editTarget = EditTarget.JavaPath },
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             }
         }
     }
@@ -757,14 +773,17 @@ fun StoragePane(
                 },
                 showDivider = false,
             ) {
-                TextButton(onClick = {
-                    // 发起系统目录选择器；结果由上面的轮询取回并落地
-                    dirMessage = null
-                    api?.pickGameDir { }
-                    pickSeq++
-                }) {
-                    Text(stringResource(R.string.settings_game_select))
-                }
+                QkButton(
+                    text = stringResource(R.string.settings_game_select),
+                    onClick = {
+                        // 发起系统目录选择器；结果由上面的轮询取回并落地
+                        dirMessage = null
+                        api?.pickGameDir { }
+                        pickSeq++
+                    },
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             }
         }
 
@@ -826,9 +845,12 @@ fun StoragePane(
                     // 用户只能自己去系统设置里翻（issue #2：授权了还显示未授权，
                     // 实际是授权后没有刷新，见 dirReloadKey 的 ON_RESUME 监听）
                     if (!allFilesAccess) {
-                        TextButton(onClick = { api?.requestAllFilesAccess { } }) {
-                            Text(stringResource(R.string.settings_storage_all_files_go))
-                        }
+                        QkButton(
+                            text = stringResource(R.string.settings_storage_all_files_go),
+                            onClick = { api?.requestAllFilesAccess { } },
+                            tone = QkButtonTone.Text,
+                            compact = true,
+                        )
                     }
                 }
             }
@@ -860,33 +882,36 @@ fun StoragePane(
                         showDivider = idx != gameDirOptions.lastIndex,
                     ) {
                         if (opt.path.isNotBlank() && opt.path != gameDirRoot) {
-                            TextButton(onClick = {
-                                api?.setGameDir(opt.path, true) { r ->
-                                    r.fold(
-                                        onSuccess = {
-                                            dirMessage = context.getString(R.string.settings_game_dir_changed)
-                                            onReloadSettings()
-                                            dirReloadKey++
-                                        },
-                                        onFailure = { e ->
-                                            dirMessage = buildString {
-                                                append(
-                                                    context.getString(
-                                                        R.string.settings_game_dir_change_failed,
-                                                        friendlyError(context, e),
+                            QkButton(
+                                text = stringResource(R.string.settings_game_use),
+                                onClick = {
+                                    api?.setGameDir(opt.path, true) { r ->
+                                        r.fold(
+                                            onSuccess = {
+                                                dirMessage = context.getString(R.string.settings_game_dir_changed)
+                                                onReloadSettings()
+                                                dirReloadKey++
+                                            },
+                                            onFailure = { e ->
+                                                dirMessage = buildString {
+                                                    append(
+                                                        context.getString(
+                                                            R.string.settings_game_dir_change_failed,
+                                                            friendlyError(context, e),
+                                                        )
                                                     )
-                                                )
-                                                if (!allFilesAccess) {
-                                                    append("\n")
-                                                    append(context.getString(R.string.settings_game_dir_need_all_files))
+                                                    if (!allFilesAccess) {
+                                                        append("\n")
+                                                        append(context.getString(R.string.settings_game_dir_need_all_files))
+                                                    }
                                                 }
-                                            }
-                                        },
-                                    )
-                                }
-                            }) {
-                                Text(stringResource(R.string.settings_game_use))
-                            }
+                                            },
+                                        )
+                                    }
+                                },
+                                tone = QkButtonTone.Text,
+                                compact = true,
+                            )
                         }
                     }
                 }
@@ -898,33 +923,36 @@ fun StoragePane(
                 title = stringResource(R.string.settings_storage_shared_files),
                 subtitle = stringResource(R.string.settings_storage_shared_files_desc),
             ) {
-                TextButton(onClick = {
-                    showStats = true
-                    statsLoading = true
-                    statsError = null
-                    statsData = null
-                    // ⚠️ 走 refresh_storage_stats 强制重扫，别读可能过期的缓存
-                    // （2026-10-13 实测：缓存生成于实例创建之前，instance_count=0）。
-                    // 桥没就绪时不能只把 loading 置 true 后用 ?. 跳过 —— 弹窗会永久转圈。
-                    val a = api
-                    if (a == null) {
-                        statsLoading = false
-                        statsError = context.getString(R.string.bridge_not_ready)
-                    } else a.refreshStorageStats { r ->
-                        statsLoading = false
-                        r.fold(
-                            onSuccess = { statsData = parseStorageStats(it) },
-                            onFailure = {
-                                statsError = context.getString(
-                                    R.string.settings_storage_read_failed,
-                                    friendlyError(context, it),
-                                )
-                            },
-                        )
-                    }
-                }) {
-                    Text(stringResource(R.string.settings_storage_view))
-                }
+                QkButton(
+                    text = stringResource(R.string.settings_storage_view),
+                    onClick = {
+                        showStats = true
+                        statsLoading = true
+                        statsError = null
+                        statsData = null
+                        // ⚠️ 走 refresh_storage_stats 强制重扫，别读可能过期的缓存
+                        // （2026-10-13 实测：缓存生成于实例创建之前，instance_count=0）。
+                        // 桥没就绪时不能只把 loading 置 true 后用 ?. 跳过 —— 弹窗会永久转圈。
+                        val a = api
+                        if (a == null) {
+                            statsLoading = false
+                            statsError = context.getString(R.string.bridge_not_ready)
+                        } else a.refreshStorageStats { r ->
+                            statsLoading = false
+                            r.fold(
+                                onSuccess = { statsData = parseStorageStats(it) },
+                                onFailure = {
+                                    statsError = context.getString(
+                                        R.string.settings_storage_read_failed,
+                                        friendlyError(context, it),
+                                    )
+                                },
+                            )
+                        }
+                    },
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             }
 
             SettingsRow(
@@ -932,9 +960,12 @@ fun StoragePane(
                 subtitle = stringResource(R.string.settings_storage_cache_desc),
                 showDivider = false,
             ) {
-                TextButton(onClick = { confirmClear = true }) {
-                    Text(stringResource(R.string.settings_storage_clear))
-                }
+                QkButton(
+                    text = stringResource(R.string.settings_storage_clear),
+                    onClick = { confirmClear = true },
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             }
         }
 
@@ -946,30 +977,33 @@ fun StoragePane(
                 },
                 showDivider = false,
             ) {
-                TextButton(onClick = {
-                    showStats = true
-                    statsLoading = true
-                    statsError = null
-                    statsData = null
-                    val a = api
-                    if (a == null) {
-                        statsLoading = false
-                        statsError = context.getString(R.string.bridge_not_ready)
-                    } else a.refreshStorageStats { r ->
-                        statsLoading = false
-                        r.fold(
-                            onSuccess = { statsData = parseStorageStats(it) },
-                            onFailure = {
-                                statsError = context.getString(
-                                    R.string.settings_storage_read_failed,
-                                    friendlyError(context, it),
-                                )
-                            },
-                        )
-                    }
-                }) {
-                    Text(stringResource(R.string.settings_storage_details))
-                }
+                QkButton(
+                    text = stringResource(R.string.settings_storage_details),
+                    onClick = {
+                        showStats = true
+                        statsLoading = true
+                        statsError = null
+                        statsData = null
+                        val a = api
+                        if (a == null) {
+                            statsLoading = false
+                            statsError = context.getString(R.string.bridge_not_ready)
+                        } else a.refreshStorageStats { r ->
+                            statsLoading = false
+                            r.fold(
+                                onSuccess = { statsData = parseStorageStats(it) },
+                                onFailure = {
+                                    statsError = context.getString(
+                                        R.string.settings_storage_read_failed,
+                                        friendlyError(context, it),
+                                    )
+                                },
+                            )
+                        }
+                    },
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             }
         }
     }

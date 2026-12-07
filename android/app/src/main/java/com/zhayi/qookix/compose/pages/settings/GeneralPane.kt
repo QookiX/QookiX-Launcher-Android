@@ -1,6 +1,8 @@
 package com.zhayi.qookix.compose.pages.settings
 
 import com.zhayi.qookix.compose.theme.QkSpacing
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
 
 import androidx.annotation.StringRes
 import com.zhayi.qookix.R
@@ -175,9 +177,12 @@ fun GeneralPane(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TextButton(onClick = onRefreshMemory) {
-                    Text(stringResource(R.string.settings_game_detect))
-                }
+                QkButton(
+                    text = stringResource(R.string.settings_game_detect),
+                    onClick = onRefreshMemory,
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
             }
         }
     }

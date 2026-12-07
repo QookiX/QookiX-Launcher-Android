@@ -57,7 +57,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zhayi.qookix.compose.ui.QkAppear
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkCard
 import com.zhayi.qookix.compose.ui.QkProgressBar
+import com.zhayi.qookix.compose.ui.QkSection
 
 /**
  * 首页（门面）。
@@ -143,12 +147,12 @@ fun HomePage(
                     // start 原来是 QkSpacing.xxs（4dp）—— 右栏几乎贴着主卡片，
                     // 两个区块看起来是"一个整体被切开"，不是"两块独立内容"。
                     // ZL2 的留白是 20dp 起，这里对齐。
-                    .padding(start = QkSpacing.lg, end = 20.dp, top = 20.dp, bottom = 20.dp),
+                    .padding(start = QkSpacing.lg, end = QkSpacing.lg, top = QkSpacing.lg, bottom = QkSpacing.lg),
                 verticalArrangement = Arrangement.spacedBy(QkSpacing.lg),
             ) {
                 // 置顶实例（2026-10-21 补：getPins/setPins 一直没 UI）
                 if (state.pinned.isNotEmpty()) {
-                    SectionTitle(stringResource(R.string.home_pinned))
+                    QkSection(stringResource(R.string.home_pinned))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm)) {
                         itemsIndexed(state.pinned, key = { _, it -> it.id }) { index, inst ->
                             QkAppear(scope = "home", index = index) {
@@ -159,7 +163,7 @@ fun HomePage(
                 }
                 // 横屏时「最近实例」用横向滚动更省纵向空间
                 if (state.recent.isNotEmpty()) {
-                    SectionTitle(stringResource(R.string.home_recent_instances))
+                    QkSection(stringResource(R.string.home_recent_instances))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm)) {
                         itemsIndexed(state.recent, key = { _, it -> it.id }) { index, inst ->
                             // 统一走 QkAppear（全项目唯一一套入场）。
@@ -172,14 +176,14 @@ fun HomePage(
                 }
 
                 if (state.tasks.isNotEmpty()) {
-                    SectionTitle(stringResource(R.string.home_in_progress))
+                    QkSection(stringResource(R.string.home_in_progress))
                     state.tasks.forEach { t -> TaskRow(t, onCancel = { onCancelTask(t.id) }) }
                 }
 
                 if (state.news.isNotEmpty()) {
-                    SectionTitle(
-                        text = stringResource(R.string.home_latest_news),
-                        action = stringResource(R.string.home_view_all),
+                    QkSection(
+                        title = stringResource(R.string.home_latest_news),
+                        actionText = stringResource(R.string.home_view_all),
                         onAction = onOpenNews,
                     )
                     state.news.take(4).forEach { n -> NewsRow(n) }
@@ -235,14 +239,14 @@ private fun HomeSecondaryContent(
     onCancelTask: (Long) -> Unit = {},
 ) {
     if (state.pinned.isNotEmpty()) {
-        SectionTitle(stringResource(R.string.home_pinned))
+        QkSection(stringResource(R.string.home_pinned))
         state.pinned.forEach { inst ->
             RecentInstanceCard(inst) { onOpenInstance(inst.id) }
             Spacer(Modifier.height(QkSpacing.sm))
         }
     }
     if (state.recent.isNotEmpty()) {
-        SectionTitle(stringResource(R.string.home_recent_instances))
+        QkSection(stringResource(R.string.home_recent_instances))
         // 横屏时用横向滚动更省纵向空间；窄屏用纵向列表更易读。
         // 这里统一走纵向 —— 窄屏是它的主场，横屏下也只是多占一点高度。
         state.recent.forEachIndexed { index, inst ->
@@ -253,14 +257,14 @@ private fun HomeSecondaryContent(
     }
 
     if (state.tasks.isNotEmpty()) {
-        SectionTitle(stringResource(R.string.home_in_progress))
+        QkSection(stringResource(R.string.home_in_progress))
         state.tasks.forEach { t -> TaskRow(t, onCancel = { onCancelTask(t.id) }) }
     }
 
     if (state.news.isNotEmpty()) {
-        SectionTitle(
-            text = stringResource(R.string.home_latest_news),
-            action = stringResource(R.string.home_view_all),
+        QkSection(
+            title = stringResource(R.string.home_latest_news),
+            actionText = stringResource(R.string.home_view_all),
             onAction = onOpenNews,
         )
         state.news.take(4).forEach { n -> NewsRow(n) }
@@ -269,7 +273,7 @@ private fun HomeSecondaryContent(
     // 游玩统计（B3）：旧 Vue 首页底部有 PlaytimeCard，迁移时漏了。
     // 独立页「更多 → 游玩统计」还在，这里给首页一个总时长的入口。
     if (state.playtimeSeconds > 0L) {
-        SectionTitle(stringResource(R.string.home_playtime))
+        QkSection(stringResource(R.string.home_playtime))
         PlaytimeCard(state.playtimeSeconds)
     }
 }
@@ -279,21 +283,18 @@ private fun HomeSecondaryContent(
 private fun PlaytimeCard(seconds: Long) {
     val hours = seconds / 3600
     val minutes = (seconds % 3600) / 60
-    Surface(
+    QkCard(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Row(
-            modifier = Modifier.padding(QkSpacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 imageVector = Icons.Filled.Schedule,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
             )
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(QkSpacing.sm))
             Text(
                 text = if (hours > 0) {
                     stringResource(R.string.home_playtime_hm, hours, minutes)
@@ -309,67 +310,66 @@ private fun PlaytimeCard(seconds: Long) {
 
 @Composable
 private fun TaskRow(t: TaskUi, onCancel: () -> Unit = {}) {
-    Surface(
+    QkCard(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(modifier = Modifier.padding(QkSpacing.md)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = t.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = t.progressText,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(8.dp))
-                TextButton(onClick = onCancel) {
-                    Text(stringResource(R.string.common_cancel))
-                }
-            }
-            if (isLoaderInstallStage(t.stage) && t.message.isNotBlank()) {
-                Text(t.message, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Spacer(Modifier.height(QkSpacing.xs))
-            QkProgressBar(
-                progress = t.displayFraction,
-                modifier = Modifier.height(4.dp),
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = t.title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = t.progressText,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.width(QkSpacing.xs))
+            QkButton(
+                text = stringResource(R.string.common_cancel),
+                onClick = onCancel,
+                tone = QkButtonTone.Text,
+                compact = true,
             )
         }
+        if (isLoaderInstallStage(t.stage) && t.message.isNotBlank()) {
+            Text(t.message, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.height(QkSpacing.xs))
+        QkProgressBar(
+            progress = t.displayFraction,
+            modifier = Modifier.height(QkSpacing.xxs),
+        )
     }
 }
 
 @Composable
 private fun NewsRow(n: NewsItemUi) {
-    Surface(
+    QkCard(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(modifier = Modifier.padding(QkSpacing.md)) {
-            Text(
-                text = n.title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(QkSpacing.xxs))
-            Text(
-                text = n.date,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline,
-            )
-        }
+        Text(
+            text = n.title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(QkSpacing.xxs))
+        Text(
+            text = n.date,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.outline,
+        )
     }
 }
 

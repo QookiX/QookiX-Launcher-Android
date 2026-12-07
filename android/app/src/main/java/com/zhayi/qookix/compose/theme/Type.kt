@@ -16,12 +16,12 @@ import androidx.compose.ui.unit.sp
  * QookiX 现有 CSS 用的是 10~12px 的小圆角 + 1px 描边，
  * MD3 则用**更大的圆角**配**无描边**，靠形状区分层级。
  *
- * 取值遵循 MD3 规范：
+ * 取值来自 `QkRadius`（见 Tokens.kt）：
  *   extraSmall  4dp   ← 小徽标
- *   small       8dp   ← 小控件
- *   medium     12dp   ← 卡片（列表项）
- *   large      16dp   ← 大卡片
- *   extraLarge 28dp   ← 底部弹层 / 大容器（MD3 标志性大圆角）
+ *   small      12dp   ← 小控件
+ *   medium     16dp   ← 列表项 / 常规容器
+ *   large      20dp   ← 大卡片
+ *   extraLarge 32dp   ← 底部弹层 / 大容器（Expressive 大圆角）
  */
 val QookiXShapes = Shapes(
     // 全部取自 `QkRadius`（见 Tokens.kt）—— 以后调圆角只改那一处，

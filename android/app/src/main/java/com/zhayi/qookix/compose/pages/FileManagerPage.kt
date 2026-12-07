@@ -31,7 +31,7 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NoteAdd
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -129,12 +129,7 @@ fun FileManagerPage(
                 .padding(horizontal = QkSpacing.sm, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(
-                onClick = onGoUp,
-                enabled = state.path.isNotBlank(),
-            ) {
-                Icon(Icons.Filled.ArrowUpward, contentDescription = stringResource(R.string.file_up_level))
-            }
+            com.zhayi.qookix.compose.ui.QkIconButton(icon = Icons.Filled.ArrowUpward, contentDescription = stringResource(R.string.file_up_level), onClick = onGoUp, enabled = state.path.isNotBlank())
 
             // ⚠️ 2026-10-20 真机反馈修：**补上「退出文件浏览」按钮**。
             //
@@ -144,12 +139,7 @@ fun FileManagerPage(
             // 用户反馈：「点进去之后，这个服务器我就没找到退出这个服务器文件的办法，
             // 偏右上角那三个点，我点了没有交互」——说的就是这里。
             if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        Icons.Filled.Close,
-                        contentDescription = stringResource(R.string.file_close),
-                    )
-                }
+                com.zhayi.qookix.compose.ui.QkIconButton(icon = Icons.Filled.Close, contentDescription = stringResource(R.string.file_close), onClick = onBack)
             }
 
             // 面包屑：横向可滚（路径深时不会挤爆）
@@ -174,20 +164,14 @@ fun FileManagerPage(
                 }
             }
 
-            IconButton(onClick = { createAsDir = true; showCreate = true }) {
-                Icon(Icons.Filled.CreateNewFolder, contentDescription = stringResource(R.string.file_new_folder))
-            }
-            IconButton(onClick = { createAsDir = false; showCreate = true }) {
-                Icon(Icons.Filled.NoteAdd, contentDescription = stringResource(R.string.file_new_file))
-            }
+            com.zhayi.qookix.compose.ui.QkIconButton(icon = Icons.Filled.CreateNewFolder, contentDescription = stringResource(R.string.file_new_folder), onClick = { createAsDir = true; showCreate = true })
+            com.zhayi.qookix.compose.ui.QkIconButton(icon = Icons.Filled.NoteAdd, contentDescription = stringResource(R.string.file_new_file), onClick = { createAsDir = false; showCreate = true })
             // ⚠️ 2026-10-20 修：这里原来画的是「三点」（`MoreVert`），
             // 但实际动作是刷新（`onRefresh`），无障碍描述也是「刷新」。
             // 用户看到三点会以为能弹菜单，点下去只是重载列表 —— 于是反馈
             // 「右上角那三个点点了没有交互，应该是个没有交互的按钮」。
             // 换成真正的刷新图标，图标语义与行为一致。
-            IconButton(onClick = onRefresh) {
-                Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.file_refresh))
-            }
+            com.zhayi.qookix.compose.ui.QkIconButton(icon = Icons.Filled.Refresh, contentDescription = stringResource(R.string.file_refresh), onClick = onRefresh)
         }
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -222,12 +206,11 @@ fun FileManagerPage(
                 contentPadding = PaddingValues(vertical = 4.dp),
             ) {
                 items(state.entries, key = { it.rel }) { e ->
-                    FileRow(
+                    Box(modifier = Modifier.animateItem()) { FileRow(
                         entry = e,
                         onClick = { if (e.isDir) onOpenDir(e.rel) else onOpenFile(e) },
                         onRename = { renameTarget = e },
-                        onDelete = { deleteTarget = e },
-                    )
+                        onDelete = { deleteTarget = e }, ) }
                 }
             }
         }
@@ -263,7 +246,7 @@ fun FileManagerPage(
 
     // ── 删除确认 ──────────────────────────────────────────────────────
     deleteTarget?.let { target ->
-        AlertDialog(
+        QkDialog(
             onDismissRequest = { deleteTarget = null },
             title = { Text(stringResource(R.string.file_delete_title, target.name)) },
             text = {
@@ -275,15 +258,10 @@ fun FileManagerPage(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    deleteTarget = null
-                    onDelete(target)
-                }) {
-                    Text(stringResource(R.string.file_delete), color = MaterialTheme.colorScheme.error)
-                }
+                com.zhayi.qookix.compose.ui.QkButton(text = stringResource(R.string.file_delete), onClick = { deleteTarget = null; onDelete(target) }, tone = com.zhayi.qookix.compose.ui.QkButtonTone.Danger, compact = true)
             },
             dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) { Text(stringResource(R.string.file_cancel)) }
+                com.zhayi.qookix.compose.ui.QkButton(text = stringResource(R.string.file_cancel), onClick = { deleteTarget = null }, tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text, compact = true)
             },
         )
     }
@@ -341,13 +319,7 @@ private fun FileRow(
                 }
             }
 
-            IconButton(onClick = { menu = true }) {
-                Icon(
-                    Icons.Filled.MoreVert,
-                    contentDescription = stringResource(R.string.file_more),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            com.zhayi.qookix.compose.ui.QkIconButton(icon = Icons.Filled.MoreVert, contentDescription = stringResource(R.string.file_more), onClick = { menu = true })
         }
 
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -397,7 +369,7 @@ private fun NameDialog(
 ) {
     var value by remember { mutableStateOf(initial) }
 
-    AlertDialog(
+    QkDialog(
         // ⚠️ 改过内容就别让点外部关掉（2026-10-17 修，同类第 3 处）
         onDismissRequest = { if (value == initial) onDismiss() },
         title = { Text(title) },
@@ -411,13 +383,10 @@ private fun NameDialog(
             )
         },
         confirmButton = {
-            TextButton(
-                onClick = { if (value.isNotBlank()) onConfirm(value.trim()) },
-                enabled = value.isNotBlank(),
-            ) { Text(confirmText) }
+            com.zhayi.qookix.compose.ui.QkButton(text = confirmText, onClick = { if (value.isNotBlank()) onConfirm(value.trim()) }, tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled, enabled = value.isNotBlank(), compact = true)
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.file_cancel)) }
+            com.zhayi.qookix.compose.ui.QkButton(text = stringResource(R.string.file_cancel), onClick = onDismiss, tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text, compact = true)
         },
     )
 }

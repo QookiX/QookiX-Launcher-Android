@@ -36,22 +36,20 @@ import com.zhayi.qookix.compose.theme.QkSpacing
 @Composable
 internal fun ServerRuntimeBanners(state: ServerDetailUiState) {
     state.wakeError?.let { err ->
-        Card(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = QkSpacing.md, vertical = 4.dp),
+        com.zhayi.qookix.compose.ui.QkCard(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = QkSpacing.md, vertical = QkSpacing.xxs),
             shape = MaterialTheme.shapes.small,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+            color = MaterialTheme.colorScheme.errorContainer,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(QkSpacing.sm),
         ) {
-            Row(
-                modifier = Modifier.padding(QkSpacing.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     Icons.Filled.Warning,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onErrorContainer,
                     modifier = Modifier.size(18.dp),
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(QkSpacing.xs))
                 Text(
                     text = stringResource(R.string.server_detail_wake_failed, err),
                     style = MaterialTheme.typography.bodySmall,
@@ -61,16 +59,16 @@ internal fun ServerRuntimeBanners(state: ServerDetailUiState) {
         }
     }
     if (state.sleeping) {
-        Card(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = QkSpacing.md, vertical = 4.dp),
+        com.zhayi.qookix.compose.ui.QkCard(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = QkSpacing.md, vertical = QkSpacing.xxs),
             shape = MaterialTheme.shapes.small,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+            color = MaterialTheme.colorScheme.tertiaryContainer,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(QkSpacing.sm),
         ) {
             Text(
                 text = stringResource(R.string.server_detail_sleeping),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
-                modifier = Modifier.padding(QkSpacing.sm),
             )
         }
     }
@@ -140,52 +138,65 @@ fun ServerDetailToolbar(
         }
 
         if (canCopyAddress) {
-            IconButton(onClick = { onCopyAddress(address) }) {
-                Icon(
-                    Icons.Filled.ContentCopy,
-                    contentDescription = stringResource(R.string.multiplayer_copy_address),
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+            com.zhayi.qookix.compose.ui.QkIconButton(
+                icon = Icons.Filled.ContentCopy,
+                contentDescription = stringResource(R.string.multiplayer_copy_address),
+                onClick = { onCopyAddress(address) },
+            )
         }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(QkSpacing.xs))
 
         when {
-            !coreInstalled -> Button(onClick = onInstallCore, enabled = !installing) {
-                Text(
-                    if (installing) stringResource(R.string.server_detail_installing)
-                    else stringResource(R.string.server_detail_install_core),
-                )
-            }
-            lifecycleAction != null -> FilledTonalButton(onClick = {}, enabled = false) {
-                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = stage.ifBlank {
-                        if (lifecycleAction) stringResource(R.string.server_detail_starting)
-                        else stringResource(R.string.server_detail_stopping)
-                    },
-                    maxLines = 1,
-                )
-            }
-            sleeping -> Button(onClick = onStart, enabled = runtimeCurrent) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.server_detail_wake))
-            }
-            running -> FilledTonalButton(onClick = onStop) {
-                Icon(Icons.Filled.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.server_detail_stop))
-            }
-            jvmUp -> FilledTonalButton(onClick = {}, enabled = false) {
-                Text(stage.ifBlank { stringResource(R.string.server_detail_starting) }, maxLines = 1)
-            }
-            else -> Button(onClick = onStart, enabled = runtimeCurrent) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.server_detail_start))
-            }
+            !coreInstalled -> com.zhayi.qookix.compose.ui.QkButton(
+                text = if (installing) stringResource(R.string.server_detail_installing)
+                else stringResource(R.string.server_detail_install_core),
+                onClick = onInstallCore,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                enabled = !installing,
+                loading = installing,
+                compact = true,
+            )
+            lifecycleAction != null -> com.zhayi.qookix.compose.ui.QkButton(
+                text = stage.ifBlank {
+                    if (lifecycleAction) stringResource(R.string.server_detail_starting)
+                    else stringResource(R.string.server_detail_stopping)
+                },
+                onClick = {},
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Tonal,
+                enabled = false,
+                loading = true,
+                compact = true,
+            )
+            sleeping -> com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.server_detail_wake),
+                onClick = onStart,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                icon = Icons.Filled.PlayArrow,
+                enabled = runtimeCurrent,
+                compact = true,
+            )
+            running -> com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.server_detail_stop),
+                onClick = onStop,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Tonal,
+                icon = Icons.Filled.Stop,
+                compact = true,
+            )
+            jvmUp -> com.zhayi.qookix.compose.ui.QkButton(
+                text = stage.ifBlank { stringResource(R.string.server_detail_starting) },
+                onClick = {},
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Tonal,
+                enabled = false,
+                compact = true,
+            )
+            else -> com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.server_detail_start),
+                onClick = onStart,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                icon = Icons.Filled.PlayArrow,
+                enabled = runtimeCurrent,
+                compact = true,
+            )
         }
     }
 }

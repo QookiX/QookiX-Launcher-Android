@@ -24,7 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -115,32 +115,35 @@ fun FrpRoomsPage(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            FilledTonalButton(onClick = onRefresh, enabled = !state.busy) {
-                Icon(Icons.Filled.Refresh, null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.frp_rooms_refresh))
-            }
-            Spacer(Modifier.width(8.dp))
-            Button(onClick = { showCreate = true }, enabled = !state.busy) {
-                Icon(Icons.Filled.Add, null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.frp_rooms_create))
-            }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.frp_rooms_refresh),
+                onClick = onRefresh,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Tonal,
+                icon = Icons.Filled.Refresh,
+                enabled = !state.busy,
+                compact = true,
+            )
+            Spacer(Modifier.width(QkSpacing.xs))
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.frp_rooms_create),
+                onClick = { showCreate = true },
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                icon = Icons.Filled.Add,
+                enabled = !state.busy,
+                compact = true,
+            )
         }
 
         // ── 已加入时显示的连接地址（最关键的信息）──────────────────────
         state.connectAddress?.let { addr ->
-            Surface(
+            com.zhayi.qookix.compose.ui.QkCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = QkSpacing.lg, vertical = 4.dp),
+                    .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.xxs),
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.primaryContainer,
             ) {
-                Row(
-                    modifier = Modifier.padding(QkSpacing.md),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stringResource(R.string.frp_rooms_connect_hint),
@@ -157,9 +160,12 @@ fun FrpRoomsPage(
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                     }
-                    TextButton(onClick = { onOpenConnect(addr) }) {
-                        Text(stringResource(R.string.frp_rooms_copy))
-                    }
+                    com.zhayi.qookix.compose.ui.QkButton(
+                        text = stringResource(R.string.frp_rooms_copy),
+                        onClick = { onOpenConnect(addr) },
+                        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                        compact = true,
+                    )
                 }
             }
         }
@@ -200,12 +206,20 @@ fun FrpRoomsPage(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Spacer(Modifier.height(QkSpacing.sm))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = onRefresh) { Text(stringResource(R.string.common_retry)) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
+                            com.zhayi.qookix.compose.ui.QkButton(
+                                text = stringResource(R.string.common_retry),
+                                onClick = onRefresh,
+                                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                                compact = true,
+                            )
                             if (onOpenFrpPanel != null && state.error.orEmpty().contains("登录")) {
-                                OutlinedButton(onClick = onOpenFrpPanel) {
-                                    Text(stringResource(R.string.frp_rooms_go_login))
-                                }
+                                com.zhayi.qookix.compose.ui.QkButton(
+                                    text = stringResource(R.string.frp_rooms_go_login),
+                                    onClick = onOpenFrpPanel,
+                                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Outlined,
+                                    compact = true,
+                                )
                             }
                         }
                     }
@@ -286,95 +300,93 @@ private fun FrpRoomCard(
 ) {
     var showPasswordDialog by remember { mutableStateOf(false) }
     var passwordInput by remember { mutableStateOf("") }
-    Card(
+    com.zhayi.qookix.compose.ui.QkCard(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(modifier = Modifier.padding(QkSpacing.md)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = room.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (room.hasPassword) {
-                    Icon(
-                        Icons.Filled.Lock,
-                        contentDescription = stringResource(R.string.frp_rooms_has_password),
-                        tint = MaterialTheme.colorScheme.outline,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                }
-                RoomStatusBadge(room.status)
-            }
-
-            Spacer(Modifier.height(QkSpacing.xxs))
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = buildString {
-                    if (room.gameName.isNotBlank()) append(room.gameName).append(" · ")
-                    if (room.hostName.isNotBlank()) append(room.hostName).append(" · ")
-                    append("${room.playerCount}/${room.maxPlayers}")
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = room.name,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-
-            // 审核中的房间要说明原因 —— 否则用户以为「建了但用不了」是 bug
-            if (room.reviewStatus == "pending") {
-                Spacer(Modifier.height(QkSpacing.xs))
-                Text(
-                    text = if (room.reviewReason.isNotBlank()) {
-                        stringResource(R.string.frp_rooms_reviewing_reason, room.reviewReason)
-                    } else {
-                        stringResource(R.string.frp_rooms_reviewing)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.tertiary,
+            if (room.hasPassword) {
+                Icon(
+                    Icons.Filled.Lock,
+                    contentDescription = stringResource(R.string.frp_rooms_has_password),
+                    tint = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.size(16.dp),
                 )
+                Spacer(Modifier.width(6.dp))
             }
+            RoomStatusBadge(room.status)
+        }
 
-            if (note != null) {
-                Spacer(Modifier.height(QkSpacing.xs))
-                Text(
-                    text = note,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
+        Spacer(Modifier.height(QkSpacing.xxs))
+        Text(
+            text = buildString {
+                if (room.gameName.isNotBlank()) append(room.gameName).append(" · ")
+                if (room.hostName.isNotBlank()) append(room.hostName).append(" · ")
+                append("${room.playerCount}/${room.maxPlayers}")
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
 
-            Spacer(Modifier.height(QkSpacing.sm))
-            Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
-                FilledTonalButton(onClick = {
+        if (room.reviewStatus == "pending") {
+            Spacer(Modifier.height(QkSpacing.xs))
+            Text(
+                text = if (room.reviewReason.isNotBlank()) {
+                    stringResource(R.string.frp_rooms_reviewing_reason, room.reviewReason)
+                } else {
+                    stringResource(R.string.frp_rooms_reviewing)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.tertiary,
+            )
+        }
+
+        if (note != null) {
+            Spacer(Modifier.height(QkSpacing.xs))
+            Text(
+                text = note,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+
+        Spacer(Modifier.height(QkSpacing.sm))
+        Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = if (room.isHost) stringResource(R.string.frp_rooms_start)
+                else stringResource(R.string.frp_rooms_join),
+                onClick = {
                     if (!room.isHost && room.hasPassword) showPasswordDialog = true else onEnter()
-                }, enabled = !busy) {
-                    Text(
-                        if (room.isHost) stringResource(R.string.frp_rooms_start)
-                        else stringResource(R.string.frp_rooms_join),
-                    )
-                }
-                TextButton(onClick = onExit, enabled = !busy) {
-                    Text(
-                        text = if (room.isHost) stringResource(R.string.frp_rooms_stop)
-                        else stringResource(R.string.frp_rooms_leave),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            }
+                },
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Tonal,
+                enabled = !busy,
+                compact = true,
+            )
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = if (room.isHost) stringResource(R.string.frp_rooms_stop)
+                else stringResource(R.string.frp_rooms_leave),
+                onClick = onExit,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                enabled = !busy,
+                compact = true,
+            )
         }
     }
 
     if (showPasswordDialog) {
-        AlertDialog(
+        QkDialog(
             onDismissRequest = { showPasswordDialog = false; passwordInput = "" },
             title = { Text(stringResource(R.string.frp_rooms_password_required)) },
             text = {
@@ -389,32 +401,41 @@ private fun FrpRoomCard(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End,
                         ) {
-                            TextButton(onClick = {
-                                onReadClipboard { text ->
-                                    text?.takeIf { it.isNotBlank() }?.let {
-                                        // 去掉换行：从聊天软件复制时经常带尾部换行，
-                                        // 直接塞进密码框会让校验永远失败。
-                                        passwordInput = it.trim()
+                            com.zhayi.qookix.compose.ui.QkButton(
+                                text = stringResource(R.string.frp_rooms_paste),
+                                onClick = {
+                                    onReadClipboard { text ->
+                                        text?.takeIf { it.isNotBlank() }?.let {
+                                            passwordInput = it.trim()
+                                        }
                                     }
-                                }
-                            }) {
-                                Text(stringResource(R.string.frp_rooms_paste))
-                            }
+                                },
+                                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                                compact = true,
+                            )
                         }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    onEnterWithPassword(passwordInput)
-                    showPasswordDialog = false
-                    passwordInput = ""
-                }) { Text(stringResource(R.string.frp_rooms_join)) }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.frp_rooms_join),
+                    onClick = {
+                        onEnterWithPassword(passwordInput)
+                        showPasswordDialog = false
+                        passwordInput = ""
+                    },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    compact = true,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { showPasswordDialog = false; passwordInput = "" }) {
-                    Text(stringResource(R.string.frp_rooms_cancel))
-                }
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(R.string.frp_rooms_cancel),
+                    onClick = { showPasswordDialog = false; passwordInput = "" },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    compact = true,
+                )
             },
         )
     }
@@ -459,7 +480,7 @@ private fun FrpCreateRoomDialog(
     var port by remember { mutableStateOf("25565") }
     var password by remember { mutableStateOf("") }
 
-    AlertDialog(
+    QkDialog(
         onDismissRequest = { if (!creating) onDismiss() },
         title = { Text(stringResource(R.string.frp_rooms_create)) },
         text = {
@@ -532,26 +553,28 @@ private fun FrpCreateRoomDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.frp_rooms_confirm_create),
                 onClick = {
                     onCreate(name.trim(), nodeId, port.toIntOrNull() ?: 25565, password.ifBlank { null })
                 },
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
                 enabled = name.trim().isNotEmpty() &&
-        nodeId > 0 &&
+                    nodeId > 0 &&
                     (port.toIntOrNull() ?: 0) in 1..65535 &&
                     !creating,
-            ) {
-                if (creating) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(8.dp))
-                }
-                Text(stringResource(R.string.frp_rooms_confirm_create))
-            }
+                loading = creating,
+                compact = true,
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !creating) {
-                Text(stringResource(R.string.frp_rooms_cancel))
-            }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.frp_rooms_cancel),
+                onClick = onDismiss,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                enabled = !creating,
+                compact = true,
+            )
         },
     )
 }

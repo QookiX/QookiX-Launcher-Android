@@ -2,18 +2,23 @@ package com.zhayi.qookix.compose.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -24,9 +29,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
@@ -76,9 +85,13 @@ fun <T> QkTabContent(
             // 触摸可以打断点击触发的滚动。独立子任务取消时，仍要继续观察手势。
             launch {
                 when {
-                    // 隔了好几个页签的点击（横屏很常见）：直接定位。
-                    // 滚动过去会把途经的页整页扫一遍，看着像在晃整张桌面。
-                    skipInterveningPages && distance > 1 -> pager.scrollToPage(selectedIndex)
+                    // 隔了好几个页签的点击（横屏很常见）：先跳到目标相邻页再平滑滑入，
+                    // 既避免整屏扫过中间多页，又保留滑动过渡感而不生硬瞬切。
+                    skipInterveningPages && distance > 1 && QkMotionPolicy.animationsEnabled -> {
+                        val neighbor = if (pager.settledPage > selectedIndex) selectedIndex + 1 else selectedIndex - 1
+                        pager.scrollToPage(neighbor.coerceIn(0, (tabs.size - 1).coerceAtLeast(0)))
+                        pager.animateScrollToPage(selectedIndex)
+                    }
                     QkMotionPolicy.animationsEnabled -> pager.animateScrollToPage(selectedIndex)
                     else -> pager.scrollToPage(selectedIndex)
                 }
@@ -257,6 +270,107 @@ fun QkBottomSheetDialog(
                         .padding(top = QkSpacing.sm, bottom = 28.dp),
                     content = content,
                 )
+            }
+        }
+    }
+}
+
+/**
+ * 全应用统一的对话框容器（替代原生 `AlertDialog`）。
+ *
+ * 带 [QookiX.defaultSpatialSpec] 弹簧缩放（0.92 -> 1.0）与 [QookiX.effectsSpec] 淡入，
+ * 内容区支持 [animateContentSize] 平滑高度过渡（如加载态切换至结果/报错）。
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun QkDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissButton: (@Composable () -> Unit)? = null,
+    icon: (@Composable () -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+    shape: Shape = MaterialTheme.shapes.extraLarge,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    iconContentColor: Color = MaterialTheme.colorScheme.secondary,
+    titleContentColor: Color = MaterialTheme.colorScheme.onSurface,
+    textContentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    properties: DialogProperties = DialogProperties(),
+) {
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = properties,
+    ) {
+        var shown by remember { mutableStateOf(!QkMotionPolicy.animationsEnabled) }
+        LaunchedEffect(Unit) { shown = true }
+        val scale by animateFloatAsState(
+            targetValue = if (shown) 1f else 0.92f,
+            animationSpec = QookiX.defaultSpatialSpec(),
+            label = "qkDialogScale",
+        )
+        val alpha by animateFloatAsState(
+            targetValue = if (shown) 1f else 0f,
+            animationSpec = QookiX.effectsSpec(),
+            label = "qkDialogAlpha",
+        )
+        Surface(
+            modifier = modifier
+                .widthIn(min = 280.dp, max = 560.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    this.alpha = alpha
+                },
+            shape = shape,
+            color = containerColor,
+            tonalElevation = 6.dp,
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(QkSpacing.xl)
+                    .animateContentSize(animationSpec = QookiX.layoutSpec()),
+            ) {
+                if (icon != null) {
+                    CompositionLocalProvider(LocalContentColor provides iconContentColor) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = QkSpacing.md),
+                            contentAlignment = Alignment.Center,
+                        ) { icon() }
+                    }
+                }
+                if (title != null) {
+                    CompositionLocalProvider(LocalContentColor provides titleContentColor) {
+                        ProvideTextStyle(MaterialTheme.typography.headlineSmall) {
+                            Box(
+                                modifier = Modifier.padding(bottom = QkSpacing.md),
+                                contentAlignment = if (icon != null) Alignment.Center else Alignment.CenterStart,
+                            ) { title() }
+                        }
+                    }
+                }
+                if (text != null) {
+                    CompositionLocalProvider(LocalContentColor provides textContentColor) {
+                        ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(weight = 1f, fill = false)
+                                    .padding(bottom = QkSpacing.xl),
+                            ) { text() }
+                        }
+                    }
+                }
+                Box(modifier = Modifier.align(Alignment.End)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs, Alignment.End),
+                        verticalArrangement = Arrangement.spacedBy(QkSpacing.xs),
+                    ) {
+                        dismissButton?.invoke()
+                        confirmButton()
+                    }
+                }
             }
         }
     }

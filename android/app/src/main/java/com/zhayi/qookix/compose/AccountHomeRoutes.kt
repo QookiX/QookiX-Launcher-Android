@@ -1,6 +1,11 @@
 package com.zhayi.qookix.compose
 
+import com.zhayi.qookix.compose.theme.QkRadius
 import com.zhayi.qookix.compose.theme.QkSpacing
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkCard
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.res.stringResource
 import com.zhayi.qookix.R
 import android.content.Context
@@ -49,7 +54,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.unit.dp
@@ -591,7 +596,7 @@ internal fun HomeRoute(
     }
 
     if (switchDialogOpen) {
-        AlertDialog(
+        QkDialog(
             onDismissRequest = { switchDialogOpen = false },
             title = { Text(stringResource(R.string.home_switch_instance)) },
             text = {
@@ -604,25 +609,23 @@ internal fun HomeRoute(
                 ) {
                     instances.forEach { inst ->
                         val selected = inst.id == current?.id
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    selectedInstanceId = inst.id
-                                    homePrefs.edit().putString("selected_instance_id", inst.id).apply()
-                                    switchDialogOpen = false
-                                },
-                            shape = RoundedCornerShape(12.dp),
+                        QkCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                selectedInstanceId = inst.id
+                                homePrefs.edit().putString("selected_instance_id", inst.id).apply()
+                                switchDialogOpen = false
+                            },
+                            shape = RoundedCornerShape(QkRadius.small),
                             color = if (selected) {
                                 MaterialTheme.colorScheme.secondaryContainer
                             } else {
                                 MaterialTheme.colorScheme.surfaceContainerLow
                             },
+                            contentPadding = PaddingValues(horizontal = QkSpacing.md, vertical = QkSpacing.sm),
                         ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
@@ -662,19 +665,21 @@ internal fun HomeRoute(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { switchDialogOpen = false }) {
-                    Text(stringResource(R.string.common_cancel))
-                }
+                QkButton(
+                    text = stringResource(R.string.common_cancel),
+                    onClick = { switchDialogOpen = false },
+                    tone = QkButtonTone.Text,
+                )
             },
             dismissButton = {
-                TextButton(
+                QkButton(
+                    text = "管理实例",
                     onClick = {
                         switchDialogOpen = false
                         onNavigate(NavDestination.Instances)
                     },
-                ) {
-                    Text("管理实例")
-                }
+                    tone = QkButtonTone.Text,
+                )
             },
         )
     }

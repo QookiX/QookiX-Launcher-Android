@@ -2,10 +2,13 @@ package com.zhayi.qookix.compose.pages.settings
 
 import com.zhayi.qookix.compose.theme.QkSpacing
 
+import com.zhayi.qookix.compose.ui.QkCard
 import com.zhayi.qookix.compose.ui.QkTabContent
 import com.zhayi.qookix.compose.ui.QkTabRow
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
+import com.zhayi.qookix.compose.motion.QookiX
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -222,15 +225,15 @@ fun SettingsGroup(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = QkSpacing.xxs, bottom = 8.dp),
+                modifier = Modifier.padding(start = QkSpacing.xxs, bottom = QkSpacing.sm),
             )
         }
-        Surface(
+        QkCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentPadding = PaddingValues(0.dp),
         ) {
-            Column { content() }
+            content()
         }
     }
 }
@@ -260,7 +263,7 @@ fun SettingsRow(
     column: Boolean = false,
     trailing: @Composable (() -> Unit)? = null,
 ) {
-    Column {
+    Column(modifier = Modifier.animateContentSize(animationSpec = QookiX.layoutSpec())) {
         if (column) {
             Column(
                 modifier = Modifier

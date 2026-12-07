@@ -65,7 +65,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zhayi.qookix.compose.ui.QkAppear
 import com.zhayi.qookix.compose.ui.QkBannerVisibility
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkCard
+import com.zhayi.qookix.compose.ui.QkEmpty
 import com.zhayi.qookix.compose.ui.QkProgressBar
+import com.zhayi.qookix.compose.theme.qkPressable
 
 /**
  * 首页（门面）。
@@ -86,40 +91,6 @@ import com.zhayi.qookix.compose.ui.QkProgressBar
  */
 
 @Composable
-internal fun SectionTitle(text: String, action: String? = null, onAction: (() -> Unit)? = null) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.weight(1f),
-        )
-        if (action != null && onAction != null) {
-            // ⚠️ 原来只有 `.then(Modifier)`（空操作）→「查看全部」是死文本，P1-13
-            Text(
-                text = action,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .clip(MaterialTheme.shapes.small)
-                    .clickable(onClick = onAction)
-                    .padding(horizontal = QkSpacing.xs, vertical = 4.dp),
-            )
-        }
-    }
-}
-
-/**
- * 当前实例主卡片 —— 首页的视觉重心。
- *
- * 设计：图标区 + 实例名 + 版本徽标 + **大号「启动游戏」按钮** + 切换按钮。
- * 按钮用 `primary` 填充色，是整屏最强的视觉元素（游戏启动器该有的样子）。
- */
-@Composable
 internal fun CurrentInstanceCard(
     inst: InstanceUi?,
     launching: Boolean,
@@ -132,40 +103,21 @@ internal fun CurrentInstanceCard(
     onCreateInstance: () -> Unit = {},
     compact: Boolean = false,
 ) {
-    Card(
+    QkCard(
         modifier = Modifier.fillMaxWidth(),
-        // 对齐 QkRadius.card（28dp）与 QkCard 的容器色。
-        // 原来用 shapes.large(20dp) + surfaceContainerHigh —— 比其它卡片更亮、更方，
-        // 同一个屏幕里两种卡放一起不像一套（Expressive 的层次应该是
-        // 「背景 → 卡片(container) → 卡片内条目(containerLow)」三级，不是四级）。
-        shape = RoundedCornerShape(QkRadius.card),
-        // 主卡用 High（比背景亮两档），小卡用 Low —— 三级层次：
-        //   背景 background → 主卡 High → 小卡 Low
-        // 之前全部用 Container，卡片和背景只差一档，视觉上"糊"在一起，
-        // 这正是和 ZL2 最大的差距（它的卡片明显是浮起来的）。
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentPadding = PaddingValues(if (compact) QkSpacing.sm else QkSpacing.lg),
     ) {
-        // ⚠️ 2026-10-28：内容改成**水平居中**（原来全部左对齐）。
-        //
-        // 左对齐时整张卡的视觉重心偏左上，右边和下方各留一大块空 —— 就是
-        // 「上挤下空」。ZL2 那张主卡是居中英雄式的：图标居中、名字居中、
-        // 按钮压底撑满，重心落在卡片中央，看起来"实"。
         Column(
-            modifier = Modifier.padding(if (compact) QkSpacing.sm else QkSpacing.lg),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (inst == null) {
-                Text(
+                QkEmpty(
                     text = stringResource(R.string.home_no_instances),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    actionText = stringResource(R.string.home_no_instances_hint),
+                    onAction = onCreateInstance,
                 )
-                Spacer(Modifier.height(if (compact) QkSpacing.xs else QkSpacing.md))
-                Button(onClick = onCreateInstance) {
-                    Text(stringResource(R.string.home_no_instances_hint))
-                }
                 return@Column
             }
 
@@ -224,57 +176,34 @@ internal fun CurrentInstanceCard(
 
             // 启动按钮：整屏最强的视觉元素
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // 按下缩放会干扰点击命中（见下方注释），这里不再对启动按钮使用
-                val launchSource = remember { MutableInteractionSource() }
-                Button(
+                QkButton(
+                    text = if (launching) {
+                        launchStage ?: stringResource(R.string.home_launching)
+                    } else if (running) {
+                        stringResource(R.string.home_running)
+                    } else {
+                        stringResource(R.string.home_launch_game)
+                    },
                     onClick = onLaunch,
+                    tone = QkButtonTone.Filled,
+                    icon = Icons.Filled.PlayArrow,
                     enabled = !launching,
-                    interactionSource = launchSource,
+                    loading = launching,
                     modifier = Modifier
                         .weight(1f)
                         .height(if (compact) 48.dp else 56.dp),
-                    shape = MaterialTheme.shapes.extraLarge,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                ) {
-                    if (launching) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Filled.PlayArrow,
-                            contentDescription = null,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = if (launching) {
-                            launchStage ?: stringResource(R.string.home_launching)
-                        } else if (running) {
-                            stringResource(R.string.home_running)
-                        } else {
-                            stringResource(R.string.home_launch_game)
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
+                )
+                Spacer(Modifier.width(QkSpacing.sm))
                 // 切换实例
                 Surface(
+                    modifier = Modifier
+                        .size(if (compact) 48.dp else 56.dp)
+                        .clip(MaterialTheme.shapes.extraLarge)
+                        .qkPressable { onSwitch() },
                     shape = MaterialTheme.shapes.extraLarge,
                     color = MaterialTheme.colorScheme.surfaceContainerHighest,
                 ) {
-                    IconButton(
-                        onClick = onSwitch,
-                        modifier = Modifier.size(if (compact) 48.dp else 56.dp),
-                    ) {
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Filled.SwapHoriz,
                             contentDescription = stringResource(R.string.home_switch_instance),
@@ -288,7 +217,7 @@ internal fun CurrentInstanceCard(
             // 补全大实例要好几分钟，光有阶段文案用户不知道还剩多少。
             QkBannerVisibility(visible = launching && launchProgress > 0f) {
                 Column {
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(QkSpacing.xs))
                     QkProgressBar(progress = launchProgress)
                 }
             }
@@ -298,22 +227,12 @@ internal fun CurrentInstanceCard(
 
 @Composable
 internal fun RecentInstanceCard(inst: InstanceUi, onClick: () -> Unit) {
-    // 按下缩放：source 必须同时传给 Card 本体，否则收不到按压事件
-    val pressSource = remember { MutableInteractionSource() }
-    Card(
+    QkCard(
+        modifier = Modifier.width(150.dp),
         onClick = onClick,
-        interactionSource = pressSource,
-        modifier = Modifier
-            .width(150.dp)
-            .pressScale(pressSource),
         shape = MaterialTheme.shapes.medium,
-        // Low(tone 10) 和背景(tone 6)只差 4 档，卡片会"看不见"；提到 Container(12)。
-        // 三级变成 背景 6 → 小卡 12 → 主卡 17。
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ),
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
-        Column(modifier = Modifier.padding(QkSpacing.md)) {
             val recentIconFile = inst.iconPath?.takeIf { it.isNotBlank() }?.let { java.io.File(it) }?.takeIf { it.isFile }
             Surface(
                 modifier = Modifier
@@ -364,7 +283,6 @@ internal fun RecentInstanceCard(inst: InstanceUi, onClick: () -> Unit) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
     }
 }
 

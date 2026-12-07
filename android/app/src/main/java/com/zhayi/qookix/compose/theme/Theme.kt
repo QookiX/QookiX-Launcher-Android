@@ -156,44 +156,6 @@ private fun seedToScheme(seed: Color, dark: Boolean): androidx.compose.material3
     )
 }
 
-/** RGB → HSL（h 角度、s/l 都是 0–1）。 */
-private fun rgbToHsl(c: Color): Triple<Float, Float, Float> {
-    val r = c.red; val g = c.green; val b = c.blue
-    val mx = maxOf(r, g, b); val mn = minOf(r, g, b)
-    val l = (mx + mn) / 2f
-    val d = mx - mn
-    if (d == 0f) return Triple(0f, 0f, l)
-    val s = d / (1f - kotlin.math.abs(2f * l - 1f))
-    val h = when (mx) {
-        r -> 60f * (((g - b) / d) % 6f)
-        g -> 60f * (((b - r) / d) + 2f)
-        else -> 60f * (((r - g) / d) + 4f)
-    }
-    return Triple(((h % 360f) + 360f) % 360f, s, l)
-}
-
-/** HSL → Color（h 角度、s/l 都是 0–1）。 */
-private fun hslColor(h: Float, s: Float, l: Float): Color {
-    val hh = ((h % 360f) + 360f) % 360f
-    val ss = s.coerceIn(0f, 1f); val ll = l.coerceIn(0f, 1f)
-    val c = (1f - kotlin.math.abs(2f * ll - 1f)) * ss
-    val x = c * (1f - kotlin.math.abs(((hh / 60f) % 2f) - 1f))
-    val m = ll - c / 2f
-    val (r1, g1, b1) = when {
-        hh < 60f -> Triple(c, x, 0f)
-        hh < 120f -> Triple(x, c, 0f)
-        hh < 180f -> Triple(0f, c, x)
-        hh < 240f -> Triple(0f, x, c)
-        hh < 300f -> Triple(x, 0f, c)
-        else -> Triple(c, 0f, x)
-    }
-    return Color(
-        red = (r1 + m).coerceIn(0f, 1f),
-        green = (g1 + m).coerceIn(0f, 1f),
-        blue = (b1 + m).coerceIn(0f, 1f),
-    )
-}
-
 /** 解析 `#RRGGBB` / `#AARRGGBB`；失败返回 null。 */
 private fun parseHexOrNull(hex: String): Color? {
     val h = hex.trim().removePrefix("#")

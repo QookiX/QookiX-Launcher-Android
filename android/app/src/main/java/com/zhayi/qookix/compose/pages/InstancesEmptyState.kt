@@ -8,15 +8,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.zhayi.qookix.R
 import com.zhayi.qookix.compose.theme.QkSpacing
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkEmpty
 
 /**
  * 实例列表「没有内容」时的两种含义，必须分开说：
@@ -42,23 +43,19 @@ fun InstancesEmptyState(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 24.dp),
+                    modifier = Modifier.padding(horizontal = QkSpacing.xl),
                 )
                 Spacer(Modifier.height(QkSpacing.sm))
-                TextButton(onClick = { onRetry?.invoke() }) {
-                    Text(stringResource(R.string.first_run_retry))
-                }
-            } else {
-                Text(
-                    text = stringResource(R.string.instances_empty),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                QkButton(
+                    text = stringResource(R.string.first_run_retry),
+                    onClick = { onRetry?.invoke() },
+                    tone = QkButtonTone.Text,
+                    compact = true,
                 )
-                Spacer(Modifier.height(QkSpacing.xs))
-                Text(
-                    text = stringResource(R.string.instances_empty_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            } else {
+                QkEmpty(
+                    text = stringResource(R.string.instances_empty),
+                    hint = stringResource(R.string.instances_empty_hint),
                 )
             }
         }

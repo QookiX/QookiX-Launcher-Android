@@ -32,7 +32,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.zhayi.qookix.R
 import com.zhayi.qookix.compose.bridge.*
+import com.zhayi.qookix.compose.theme.QkRadius
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkCard
+import com.zhayi.qookix.compose.ui.QkEmpty
 import com.zhayi.qookix.compose.ui.QkStateCrossfade
+import androidx.compose.foundation.layout.PaddingValues
 
 /**
  * 新闻页。
@@ -62,18 +68,17 @@ fun NewsPage(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = QkSpacing.md, vertical = 4.dp),
+                .padding(horizontal = QkSpacing.md, vertical = QkSpacing.xxs),
             horizontalArrangement = Arrangement.End,
         ) {
-            TextButton(onClick = onRefresh, enabled = !state.loading) {
-                Icon(
-                    imageVector = Icons.Filled.Refresh,
-                    contentDescription = null,
-                    modifier = Modifier.height(18.dp),
-                )
-                Spacer(Modifier.height(0.dp))
-                Text(stringResource(R.string.news_refresh))
-            }
+            QkButton(
+                text = stringResource(R.string.news_refresh),
+                onClick = onRefresh,
+                tone = QkButtonTone.Text,
+                icon = Icons.Filled.Refresh,
+                enabled = !state.loading,
+                compact = true,
+            )
         }
 
         val paneState = when {
@@ -100,22 +105,18 @@ fun NewsPage(
                     }
 
                     NewsPaneState.Empty -> CenterBox {
-                        Text(
-                            text = state.error ?: stringResource(R.string.news_empty),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        QkEmpty(text = state.error ?: stringResource(R.string.news_empty))
                     }
 
                     NewsPaneState.Content -> LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                            start = 16.dp, end = 16.dp, bottom = 16.dp,
+                        contentPadding = PaddingValues(
+                            start = QkSpacing.md, end = QkSpacing.md, bottom = QkSpacing.md,
                         ),
                         verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
                     ) {
                         items(state.items, key = { it.url }) { n ->
-                            NewsCard(n) { onOpen(n.url) }
+                            NewsCard(n, modifier = Modifier.animateItem()) { onOpen(n.url) }
                         }
                     }
                 }
@@ -133,26 +134,25 @@ private fun CenterBox(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun NewsCard(n: NewsItemUi, onClick: () -> Unit) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
+private fun NewsCard(n: NewsItemUi, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    QkCard(
+        modifier = modifier.fillMaxWidth(),
+        onClick = onClick,
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentPadding = PaddingValues(QkSpacing.sm),
     ) {
         val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
             android.content.res.Configuration.ORIENTATION_LANDSCAPE
         if (landscape) {
             androidx.compose.foundation.layout.Row(
-                Modifier.padding(QkSpacing.sm),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(QkSpacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm),
             ) {
                 if (n.image.isNotBlank()) NewsImage(n.image, Modifier.width(96.dp).height(68.dp))
                 Column(Modifier.weight(1f)) { NewsText(n) }
             }
         } else {
-            Column(Modifier.padding(QkSpacing.sm)) {
+            Column {
                 if (n.image.isNotBlank()) {
                     NewsImage(n.image, Modifier.fillMaxWidth().height(160.dp))
                     Spacer(Modifier.height(QkSpacing.sm))
@@ -166,7 +166,7 @@ private fun NewsCard(n: NewsItemUi, onClick: () -> Unit) {
 @Composable
 private fun NewsImage(url: String, modifier: Modifier) {
     com.zhayi.qookix.compose.ui.QkImageWithSkeleton(
-        model = url, contentDescription = null, modifier = modifier, cornerRadius = 10.dp,
+        model = url, contentDescription = null, modifier = modifier, cornerRadius = QkRadius.small,
     )
 }
 

@@ -43,6 +43,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mikepenz.markdown.coil3.Coil3ImageTransformerImpl
+import com.zhayi.qookix.compose.ui.QkButton
+import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkIconButton
+import com.zhayi.qookix.compose.ui.QkSection
 import com.mikepenz.markdown.m3.Markdown
 import com.zhayi.qookix.R
 import com.zhayi.qookix.compose.motion.SharedHero
@@ -121,30 +125,30 @@ internal fun ContentDetailTopBar(
     val scaledW = com.zhayi.qookix.compose.ui.scaledScreenWidthDp()
     val narrow = scaledW < 600
         if (narrow) {
-            IconButton(onClick = onOpenWiki) {
-                Icon(
-                    imageVector = Icons.Filled.OpenInNew,
-                    contentDescription = stringResource(R.string.browse_open_wiki),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            }
+            QkIconButton(
+                icon = Icons.Filled.OpenInNew,
+                contentDescription = stringResource(R.string.browse_open_wiki),
+                onClick = onOpenWiki,
+                tint = MaterialTheme.colorScheme.primary,
+            )
         } else {
-            TextButton(onClick = onOpenWiki) {
-                Text(stringResource(R.string.browse_open_wiki), maxLines = 1)
-            }
-        }
-        Spacer(Modifier.width(QkSpacing.xxs))
-        Button(onClick = onInstall, enabled = canInstall && !installing) {
-            if (installing) {
-                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(6.dp))
-            }
-            Text(
-                if (installing) stringResource(R.string.install_installing)
-                else stringResource(R.string.install_install),
-                maxLines = 1,
+            QkButton(
+                text = stringResource(R.string.browse_open_wiki),
+                onClick = onOpenWiki,
+                tone = QkButtonTone.Text,
+                compact = true,
             )
         }
+        Spacer(Modifier.width(QkSpacing.xxs))
+        QkButton(
+            text = if (installing) stringResource(R.string.install_installing)
+            else stringResource(R.string.install_install),
+            onClick = onInstall,
+            tone = QkButtonTone.Filled,
+            enabled = canInstall && !installing,
+            loading = installing,
+            compact = true,
+        )
     }
 }
 
@@ -292,32 +296,38 @@ private fun BodyToolbar(
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = QkSpacing.xxs)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionTitle(title, modifier = Modifier.weight(1f))
+            QkSection(title, modifier = Modifier.weight(1f))
             if (hasBody) {
                 if (!translated) {
-                    TextButton(onClick = onTranslate, enabled = !translating) {
-                        if (translating) {
-                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                            Spacer(Modifier.width(6.dp))
-                        }
-                        Text(
-                            if (translating) stringResource(R.string.browse_body_translating)
-                            else stringResource(R.string.browse_body_translate),
-                        )
-                    }
+                    QkButton(
+                        text = if (translating) stringResource(R.string.browse_body_translating)
+                        else stringResource(R.string.browse_body_translate),
+                        onClick = onTranslate,
+                        tone = QkButtonTone.Text,
+                        enabled = !translating,
+                        loading = translating,
+                        compact = true,
+                    )
                 } else {
-                    TextButton(onClick = onToggle) {
-                        Text(
-                            if (showTranslation) stringResource(R.string.content_detail_show_original)
-                            else stringResource(R.string.content_detail_show_translation),
-                        )
-                    }
-                    TextButton(onClick = onReportBad) {
-                        Text(stringResource(R.string.browse_body_report_bad))
-                    }
-                    TextButton(onClick = onReportStale) {
-                        Text(stringResource(R.string.browse_body_report_stale))
-                    }
+                    QkButton(
+                        text = if (showTranslation) stringResource(R.string.content_detail_show_original)
+                        else stringResource(R.string.content_detail_show_translation),
+                        onClick = onToggle,
+                        tone = QkButtonTone.Text,
+                        compact = true,
+                    )
+                    QkButton(
+                        text = stringResource(R.string.browse_body_report_bad),
+                        onClick = onReportBad,
+                        tone = QkButtonTone.Text,
+                        compact = true,
+                    )
+                    QkButton(
+                        text = stringResource(R.string.browse_body_report_stale),
+                        onClick = onReportStale,
+                        tone = QkButtonTone.Text,
+                        compact = true,
+                    )
                 }
             }
         }
@@ -431,7 +441,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.taskItems(
 ) {
     if (tasks.isEmpty()) return
     item(key = "__tasks_title__") {
-        SectionTitle(stringResource(R.string.content_detail_tasks))
+        QkSection(stringResource(R.string.content_detail_tasks))
     }
     tasks.forEach { t ->
         item(key = "__task_${t.id}__") {
@@ -444,7 +454,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.taskItems(
 private fun LoadingRow(text: String, modifier: Modifier = Modifier) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(QkSpacing.xs))
         Text(text, style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -458,18 +468,6 @@ private fun EmptyBody() {
     )
 }
 
-/** 小标题（介绍 / 任务）。 */
-@Composable
-private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = modifier,
-    )
-}
-
 /** 「失败了 + 重试」。 */
 @Composable
 private fun ErrorRow(text: String, onRetry: () -> Unit) {
@@ -480,6 +478,11 @@ private fun ErrorRow(text: String, onRetry: () -> Unit) {
             color = MaterialTheme.colorScheme.error,
         )
         Spacer(Modifier.height(QkSpacing.xxs))
-        TextButton(onClick = onRetry) { Text(stringResource(R.string.common_retry)) }
+        QkButton(
+            text = stringResource(R.string.common_retry),
+            onClick = onRetry,
+            tone = QkButtonTone.Text,
+            compact = true,
+        )
     }
 }

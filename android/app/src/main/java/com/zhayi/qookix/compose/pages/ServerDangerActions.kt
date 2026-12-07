@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
+import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -34,36 +34,33 @@ fun DeleteServerCard(
     running: Boolean,
     onDelete: () -> Unit,
 ) {
-    Card(
+    com.zhayi.qookix.compose.ui.QkCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = QkSpacing.sm),
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f),
-        ),
+        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f),
     ) {
-        Column(modifier = Modifier.padding(QkSpacing.md)) {
-            Text(
-                text = stringResource(R.string.server_detail_delete_server_title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(QkSpacing.xxs))
-            Text(
-                text = stringResource(R.string.server_detail_delete_server_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(QkSpacing.sm))
-            TextButton(onClick = onDelete, enabled = !running) {
-                Text(
-                    stringResource(R.string.server_detail_delete_this_server),
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-        }
+        Text(
+            text = stringResource(R.string.server_detail_delete_server_title),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(QkSpacing.xxs))
+        Text(
+            text = stringResource(R.string.server_detail_delete_server_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(QkSpacing.sm))
+        com.zhayi.qookix.compose.ui.QkButton(
+            text = stringResource(R.string.server_detail_delete_this_server),
+            onClick = onDelete,
+            tone = com.zhayi.qookix.compose.ui.QkButtonTone.Danger,
+            enabled = !running,
+            compact = true,
+        )
     }
 }
 
@@ -74,22 +71,25 @@ fun DeleteServerConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    QkDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.server_detail_delete_server_title)) },
         text = { Text(stringResource(R.string.server_detail_delete_server_message, serverName)) },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(
-                    stringResource(R.string.server_detail_delete),
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.server_detail_delete),
+                onClick = onConfirm,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Danger,
+                compact = true,
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.server_detail_cancel))
-            }
+            com.zhayi.qookix.compose.ui.QkButton(
+                text = stringResource(R.string.server_detail_cancel),
+                onClick = onDismiss,
+                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                compact = true,
+            )
         },
     )
 }

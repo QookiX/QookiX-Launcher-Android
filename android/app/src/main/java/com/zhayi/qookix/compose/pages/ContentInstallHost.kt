@@ -1,5 +1,7 @@
 package com.zhayi.qookix.compose.pages
 
+import com.zhayi.qookix.compose.ui.QkDialog
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -82,16 +84,30 @@ fun ContentInstallHost(
     var error by remember(start.id) { mutableStateOf<String?>(null) }
     var externalPluginUrl by remember(target.id) { mutableStateOf<String?>(null) }
     externalPluginUrl?.let { url ->
-        androidx.compose.material3.AlertDialog(
+        QkDialog(
             onDismissRequest = { externalPluginUrl = null },
             title = { androidx.compose.material3.Text("需手动下载安装") },
             text = { androidx.compose.material3.Text("这个插件未安装。可前往浏览器下载，再将 JAR 放入对应的 Paper 服务器插件目录。") },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = {
-                externalPluginUrl = null
-                runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
-                    .onFailure { error = "无法打开浏览器：${it.localizedMessage.orEmpty()}" }
-            }) { androidx.compose.material3.Text("打开浏览器") } },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { externalPluginUrl = null }) { androidx.compose.material3.Text("取消") } },
+            confirmButton = {
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = "打开浏览器",
+                    onClick = {
+                        externalPluginUrl = null
+                        runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+                            .onFailure { error = "无法打开浏览器：${it.localizedMessage.orEmpty()}" }
+                    },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    compact = true,
+                )
+            },
+            dismissButton = {
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = "取消",
+                    onClick = { externalPluginUrl = null },
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    compact = true,
+                )
+            },
         )
     }
     // 版本请求序号：并发只认最后一次，避免「选好了又跳回默认」
