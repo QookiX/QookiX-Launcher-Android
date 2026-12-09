@@ -280,7 +280,11 @@ fun LauncherShell(
                                     with(density) { ih.value.toDp() },
                                 )
                                 .background(
-                                    MaterialTheme.colorScheme.secondaryContainer,
+                                    // 2026-12-09：secondaryContainer → surfaceContainerHighest。
+                                    // 侧栏底色去掉之后，一颗土褐色的滑块成了屏幕上唯一
+                                    // 说不清来历的色块（它和紫色封面、白色按钮都不搭）。
+                                    // 换成中性底 + 金色图标，选中态靠图标取色表达。
+                                    MaterialTheme.colorScheme.surfaceContainerHighest,
                                     RoundedCornerShape(QkRadius.medium),
                                 ),
                         )
@@ -426,7 +430,8 @@ private fun QkRailItem(
     // 注意：这里**不再画自己的背景** —— 选中底色由外层那个滑动 indicator 统一负责，
     // 否则会出现「滑块在动 + 每项自己也变色」的双重效果。
     val fg by animateColorAsState(
-        targetValue = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+        // 选中态用主色（滑块已经是中性底，靠图标取色表达"当前在这"）
+        targetValue = if (selected) colors.primary else colors.onSurfaceVariant,
         animationSpec = QookiX.fastEffectsSpec(),
         label = "railFg",
     )

@@ -21,7 +21,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zhayi.qookix.compose.theme.Hsl
 import com.zhayi.qookix.compose.theme.parseHexColorOrNull
+import com.zhayi.qookix.compose.theme.toColor
+import com.zhayi.qookix.compose.theme.toHsl
 import java.io.File
 import kotlin.math.ceil
 
@@ -121,28 +124,34 @@ private val CoverAccents = listOf(
     Color(0xFFE8699B), // 玫红
 )
 
-/** 生成封面的底：固定中性近黑，**不跟主题色**，避免整屏变成一片褐色。 */
-private val CoverBaseTop = Color(0xFF1B1E27)
-private val CoverBaseBottom = Color(0xFF0B0C10)
-
-/** 由种子串决定强调色下标（同 id 永远同一色）。 */
+/**
+ * 由种子串决定强调色下标（同 id 永远同一色）。
+ *
+ * ⚠️ 用 FNV-1a 而不是 `h * 31 + code`：实例 id 是 UUID，前面的字符经常相近，
+ * 31 乘法在模 6 下会把它们挤到同几个槽位 —— 实测四个实例里三个撞成紫色。
+ * FNV 逐字节扩散，只有尾部不同的 UUID 也能散开。
+ */
 private fun accentIndex(key: String): Int {
-    var h = 0
-    for (c in key) h = h * 31 + c.code
-    return ((h % CoverAccents.size) + CoverAccents.size) % CoverAccents.size
+    var h = -2128831035 // FNV-1a offset basis（0x811C9DC5）
+    for (c in key) {
+        h = h xor c.code
+        h *= 16777619
+    }
+    val n = CoverAccents.size
+    return ((h % n) + n) % n
 }
 
 /**
- * 生成式封面：近黑底 + 强调色柔光 + 体素点阵 + 水印字母 + 底部色条。
+ * 生成式封面：强调色深色渐变 + 体素点阵 + 水印字母 + 底部色条。
  *
- * ── 为什么是这个构图 ────────────────────────────────────────────────
- * 纯斜向渐变的问题不是不好看，是**不像封面**：没有焦点、没有边界，
- * 缩到 150dp 宽就退化成一块脏色。现在的构成是：
- *   · 底：固定的中性近黑（不随主题变色，四个实例之间底色一致）；
- *   · 强调：一个大范围的左上方柔光，颜色按实例 id 挑 → 每个实例认得出，
- *     但彩度低调，不会变成「彩色卡片」；
- *   · 纹理：体素点阵，近看有像素颗粒；
- *   · 收口：底部一条 3dp 的实色条，给卡面一个明确的边界。
+ * ── 为什么是「深色渐变的强调色」而不是「黑底 + 一层彩色柔光」────────
+ * 试过柔光那版：一个半径 1.15 倍最大边的径向渐变铺满整张卡，颜色完全吃掉了
+ * 底色，四个实例看起来像四块同色的雾。封面需要的是**每张卡有自己的主色**，
+ * 而不是同一张底图外加一点偏色。
+ *
+ * 现在的做法：拿强调色的**色相**，只把明度压到 0.21 → 0.055 做斜向渐变。
+ * 落在深色区间，所以是「深蓝 / 墨绿 / 暗紫」，不是刺眼的彩色卡片；
+ * 但色相彼此不同，网格里一眼能分辨。
  *
  * 点阵用**确定性伪随机**（同一格永远同一值），重组时不会闪。
  */
@@ -157,24 +166,23 @@ private fun GeneratedCover(
     val accent = remember(colorHex, seedKey, name) {
         parseHexColorOrNull(colorHex) ?: CoverAccents[accentIndex(seedKey ?: name)]
     }
+    val top = remember(accent) {
+        val hsl = accent.toHsl()
+        Hsl(hsl.h, (hsl.s * 0.62f).coerceIn(0.18f, 0.60f), 0.210f).toColor()
+    }
+    val bottom = remember(accent) {
+        val hsl = accent.toHsl()
+        Hsl(hsl.h, (hsl.s * 0.72f).coerceIn(0.20f, 0.66f), 0.055f).toColor()
+    }
 
     BoxWithConstraints(modifier) {
         val glyphSize = (maxHeight * glyphScale).coerceIn(20.dp, 180.dp)
         Canvas(Modifier.fillMaxSize()) {
             drawRect(
                 Brush.linearGradient(
-                    colors = listOf(CoverBaseTop, CoverBaseBottom),
+                    colors = listOf(top, bottom),
                     start = Offset.Zero,
                     end = Offset(size.width, size.height),
-                ),
-            )
-            // 强调光斑：范围开得很大（>1 倍最大边），这样只有一侧"发亮"，
-            // 不会在卡面上留下一个能看清边界的圆形。
-            drawRect(
-                Brush.radialGradient(
-                    colors = listOf(accent.copy(alpha = 0.34f), Color.Transparent),
-                    center = Offset(size.width * 0.14f, size.height * 0.06f),
-                    radius = size.maxDimension * 1.15f,
                 ),
             )
             val cell = size.minDimension / 7f
@@ -187,7 +195,7 @@ private fun GeneratedCover(
                         if (n < 0.45f) continue
                         val a = (n - 0.45f) / 0.55f
                         drawRect(
-                            color = Color.White.copy(alpha = 0.012f + a * 0.045f),
+                            color = Color.White.copy(alpha = 0.010f + a * 0.038f),
                             topLeft = Offset(x * cell + cell * 0.14f, y * cell + cell * 0.14f),
                             size = Size(cell * 0.72f, cell * 0.72f),
                         )
@@ -206,7 +214,7 @@ private fun GeneratedCover(
         Text(
             text = iconGlyph(name),
             modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
-            color = Color.White.copy(alpha = 0.12f),
+            color = Color.White.copy(alpha = 0.13f),
             style = MaterialTheme.typography.displayLarge.copy(fontSize = glyphSize.value.sp),
             textAlign = TextAlign.End,
         )
