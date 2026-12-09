@@ -1,16 +1,22 @@
 package com.zhayi.qookix.compose.pages
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -25,11 +31,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import com.zhayi.qookix.R
 import com.zhayi.qookix.compose.theme.QkRadius
 import com.zhayi.qookix.compose.theme.QkSpacing
@@ -151,6 +159,42 @@ private fun severityLabel(s: String): String = when (s) {
     else -> "待确认"
 }
 
+/**
+ * 严重级别配色。
+ *
+ * 原来所有级别共用一个 `errorContainer` 红块 —— 但「内存不足」和「图形渲染」
+ * 的危险程度完全不同，全标红等于没有优先级。按类分组给色：
+ *   · 红（error）：内存不足、模组冲突 —— 不改配置/不改模组就起不来
+ *   · 橙（tertiary）：图形渲染、Java 版本 —— 能救，但要换东西
+ *   · 中性：环境/依赖库、未识别 —— 信息量不足
+ */
+@Composable
+private fun severityColors(severity: String): Pair<Color, Color> {
+    val c = MaterialTheme.colorScheme
+    return when (severity) {
+        "oom", "mod" -> c.errorContainer to c.onErrorContainer
+        "gl", "java_ver" -> c.tertiaryContainer to c.onTertiaryContainer
+        "jvm", "lwjgl" -> c.secondaryContainer to c.onSecondaryContainer
+        else -> c.surfaceContainerHighest to c.onSurfaceVariant
+    }
+}
+
+/**
+ * 崩溃诊断详情。
+ *
+ * ── 2026-12-10 改版：从「一个窄弹窗」变成「页面式宽弹窗」──────────────
+ * 旧版是一个 420dp 高的窄对话框，所有内容挤在一列里往下滚，横屏下左边空掉
+ * 一大片、右边堆成一条。现在：
+ *   · 宽度放到屏宽 94%（上限 1080dp），横屏铺开；
+ *   · ≥680dp 时切**两栏**：左栏是"怎么修"（原因 / 建议 / 模组 / 其他线索），
+ *     右栏是"证据"（异常摘录 / 堆栈 / 环境摘要），各自独立滚动；
+ *   · 窄屏自动退回单列，行为与旧版一致；
+ *   · 严重级别按类型配色，不再是清一色红块。
+ *
+ * 没有做成独立导航页面是有意的：崩溃信息是**上下文弹层**，做成页面就得进
+ * 返回栈、要处理"从哪个页面弹出来的"，而且实例详情里已经有崩溃 tab 承担
+ * 常态入口。这里只是把同一份内容按大屏重新排布。
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CrashDiagnosisDialog(
@@ -166,209 +210,252 @@ fun CrashDiagnosisDialog(
     onCopyText: ((String) -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
-    var showStack by remember { mutableStateOf(false) }
+    var showStack by remember(diagnosis.filename) { mutableStateOf(false) }
+    val (sevBg, sevFg) = severityColors(diagnosis.severity)
+
+    // 弹窗高度必须按屏幕算：横屏只有 ~486dp 高，写死内容高度会撑出屏幕被裁
+    //（第一版用 height(360.dp)，底部「关联模组」整块被切掉）。
+    // 头部 ≈ 76dp、底部按钮 ≈ 48dp、内边距 ≈ 64dp，扣掉之后才是内容可用高度。
+    val screenHeight = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
+    val contentHeight = (screenHeight * 0.92f - 188.dp).coerceIn(200.dp, 460.dp)
 
     QkDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier
+            .widthIn(max = 1080.dp)
+            .fillMaxWidth(0.94f)
+            .heightIn(max = screenHeight * 0.92f),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         title = {
-            Column(verticalArrangement = Arrangement.spacedBy(QkSpacing.xxs)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs),
+                    horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm),
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(QkRadius.small),
-                        color = MaterialTheme.colorScheme.errorContainer,
-                    ) {
+                    Surface(shape = RoundedCornerShape(QkRadius.pill), color = sevBg) {
                         Text(
                             text = "${severityLabel(diagnosis.severity)} · ${diagnosis.confidence}%",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.padding(horizontal = QkSpacing.xs, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = sevFg,
+                            modifier = Modifier.padding(horizontal = QkSpacing.sm, vertical = 3.dp),
                         )
                     }
                     Text(
-                        text = diagnosis.filename,
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = diagnosis.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        modifier = Modifier.weight(1f),
                     )
                 }
                 Text(
-                    text = diagnosis.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    text = diagnosis.filename,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
                 )
             }
         },
         text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
-            ) {
-                if (diagnosis.reason.isNotBlank()) {
-                    Text(
-                        text = diagnosis.reason,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                if (diagnosis.advice.isNotBlank()) {
-                    QkCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        contentPadding = PaddingValues(QkSpacing.sm),
-                    ) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                // 两栏的阈值取 680dp：再窄下去左右各 300dp 出头，摘录的
+                // 等宽文本会频繁折行，反而不如单列。
+                val twoPane = maxWidth >= 680.dp
+
+                val left: @Composable ColumnScope.() -> Unit = {
+                    if (diagnosis.reason.isNotBlank()) {
                         Text(
-                            text = "处理建议",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                        Spacer(Modifier.height(QkSpacing.xxs))
-                        Text(
-                            text = diagnosis.advice,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            text = diagnosis.reason,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                }
-                if (diagnosis.affectedMods.isNotEmpty()) {
-                    Text(
-                        text = "关联模组",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs),
-                        verticalArrangement = Arrangement.spacedBy(QkSpacing.xs),
-                    ) {
-                        diagnosis.affectedMods.forEach { mod ->
-                            Surface(
-                                shape = RoundedCornerShape(QkRadius.small),
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    if (diagnosis.advice.isNotBlank()) {
+                        QkCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentPadding = PaddingValues(QkSpacing.md),
+                        ) {
+                            Text(
+                                text = "处理建议",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                            Spacer(Modifier.height(QkSpacing.xxs))
+                            Text(
+                                text = diagnosis.advice,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                    }
+                    if (diagnosis.affectedMods.isNotEmpty()) {
+                        SectionLabel("关联模组")
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs),
+                            verticalArrangement = Arrangement.spacedBy(QkSpacing.xs),
+                        ) {
+                            diagnosis.affectedMods.forEach { mod ->
+                                Surface(
+                                    shape = RoundedCornerShape(QkRadius.small),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                ) {
+                                    Text(
+                                        text = mod,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = QkSpacing.sm, vertical = QkSpacing.xxs),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (diagnosis.causes.size > 1) {
+                        SectionLabel("其他命中线索")
+                        diagnosis.causes.drop(1).forEach { c ->
+                            QkCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                contentPadding = PaddingValues(QkSpacing.sm),
                             ) {
                                 Text(
-                                    text = mod,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = QkSpacing.xs, vertical = QkSpacing.xxs),
+                                    text = "${c.title}（${c.confidence}%）",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
+                                if (c.advice.isNotBlank()) {
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = c.advice,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }
                 }
-                if (diagnosis.causes.size > 1) {
-                    HorizontalDivider()
-                    Text(
-                        text = "其他命中线索",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    diagnosis.causes.drop(1).forEach { c ->
+
+                val right: @Composable ColumnScope.() -> Unit = {
+                    if (diagnosis.excerpt.isNotBlank()) {
+                        SectionLabel("异常摘录")
+                        CodeBlock(diagnosis.excerpt)
+                    }
+                    if (diagnosis.stacktrace.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "调用堆栈（${diagnosis.stacktrace.size}）",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            QkButton(
+                                text = if (showStack) "收起" else "展开",
+                                onClick = { showStack = !showStack },
+                                tone = QkButtonTone.Text,
+                                compact = true,
+                            )
+                            if (onCopyText != null) {
+                                QkButton(
+                                    text = "复制",
+                                    onClick = { onCopyText(diagnosis.stacktrace.joinToString("\n")) },
+                                    tone = QkButtonTone.Text,
+                                    compact = true,
+                                )
+                            }
+                        }
+                        if (showStack) {
+                            CodeBlock(diagnosis.stacktrace.joinToString("\n"))
+                        }
+                    }
+                    if (diagnosis.details.isNotEmpty()) {
+                        SectionLabel("环境摘要")
                         QkCard(
                             modifier = Modifier.fillMaxWidth(),
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                             contentPadding = PaddingValues(QkSpacing.sm),
                         ) {
-                            Text(
-                                text = "${c.title}（${c.confidence}%）",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Medium,
-                            )
-                            if (c.advice.isNotBlank()) {
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = c.advice,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                            diagnosis.details.forEach { d ->
+                                Row(Modifier.fillMaxWidth()) {
+                                    Text(
+                                        text = d.key,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.widthIn(min = 96.dp),
+                                    )
+                                    Text(
+                                        text = d.value,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
                             }
                         }
                     }
                 }
-                if (diagnosis.excerpt.isNotBlank()) {
-                    Text(
-                        text = "异常摘录",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(QkRadius.small),
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = diagnosis.excerpt,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                                lineHeight = 16.sp,
-                            ),
-                            modifier = Modifier.padding(QkSpacing.sm),
-                        )
-                    }
-                }
-                if (diagnosis.stacktrace.isNotEmpty()) {
+
+                if (twoPane) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth().height(contentHeight),
+                        horizontalArrangement = Arrangement.spacedBy(QkSpacing.lg),
                     ) {
-                        QkButton(
-                            text = if (showStack) "收起堆栈 (${diagnosis.stacktrace.size})" else "展开堆栈 (${diagnosis.stacktrace.size})",
-                            onClick = { showStack = !showStack },
-                            tone = QkButtonTone.Text,
-                            compact = true,
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
+                            content = left,
                         )
-                        if (onCopyText != null) {
-                            QkButton(
-                                text = "复制堆栈",
-                                onClick = { onCopyText(diagnosis.stacktrace.joinToString("\n")) },
-                                tone = QkButtonTone.Text,
-                                compact = true,
-                            )
-                        }
+                        // 两栏之间加一条分隔，避免内容在视觉上糊成一片
+                        Box(
+                            Modifier
+                                .widthIn(min = 1.dp)
+                                .fillMaxHeight()
+                                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
+                            content = right,
+                        )
                     }
-                    if (showStack) {
-                        Surface(
-                            shape = RoundedCornerShape(QkRadius.small),
-                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                            modifier = Modifier.fillMaxWidth(),
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = contentHeight)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
+                    ) {
+                        left()
+                        if (diagnosis.excerpt.isNotBlank() || diagnosis.stacktrace.isNotEmpty() ||
+                            diagnosis.details.isNotEmpty()
                         ) {
-                            Text(
-                                text = diagnosis.stacktrace.joinToString("\n"),
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 11.sp,
-                                    lineHeight = 15.sp,
-                                ),
-                                modifier = Modifier.padding(QkSpacing.sm),
-                            )
+                            HorizontalDivider()
                         }
-                    }
-                }
-                if (diagnosis.details.isNotEmpty()) {
-                    HorizontalDivider()
-                    Text(
-                        text = "环境摘要",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    diagnosis.details.forEach { d ->
-                        Text(
-                            text = "${d.key}: ${d.value}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        right()
                     }
                 }
             }
         },
         confirmButton = {
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs, Alignment.End),
                 verticalArrangement = Arrangement.spacedBy(QkSpacing.xs),
             ) {
                 if (onOpenInstance != null) {
@@ -412,4 +499,35 @@ fun CrashDiagnosisDialog(
             }
         },
     )
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.Medium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** 等宽代码块：摘录与堆栈共用，避免两处各写一份字号/行高。 */
+@Composable
+private fun CodeBlock(text: String) {
+    Surface(
+        shape = RoundedCornerShape(QkRadius.small),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(QkSpacing.sm),
+        )
+    }
 }
