@@ -18,8 +18,8 @@ android {
         applicationId = "com.zhayi.qookix"
         minSdk = 24
         targetSdk = 36
-        versionCode = 20404
-        versionName = "0.2.4-alpha4"
+        versionCode = 20405
+        versionName = "0.2.4-alpha5"
 
         // ⚠️ 2026-10-25 真机验证时发现漏配：不写这一行，AGP 会用默认的
         // `android.test.InstrumentationTestRunner`，而我们写的 `LauncherSmokeTest`
