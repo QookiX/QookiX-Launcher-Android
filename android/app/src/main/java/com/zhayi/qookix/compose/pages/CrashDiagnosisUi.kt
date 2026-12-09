@@ -342,7 +342,7 @@ fun CrashDiagnosisDialog(
                                 modifier = Modifier.fillMaxWidth(),
                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 contentPadding = PaddingValues(QkSpacing.sm),
-                            ) {
+                                ) {
                                 Text(
                                     text = "${c.title}（${c.confidence}%）",
                                     style = MaterialTheme.typography.labelLarge,
@@ -426,33 +426,34 @@ fun CrashDiagnosisDialog(
                 }
 
                 if (twoPane) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().fillMaxHeight(),
-                        horizontalArrangement = Arrangement.spacedBy(QkSpacing.lg),
+                    // ⚠️ 2026-12-10：**整页一个滚动**，两栏并排放在里面一起滚。
+                    //
+                    // 试过「两栏各自 verticalScroll」，在这套布局里反复出问题：
+                    // 外面的容器是 weight 高度、里面是 ScrollColumn、再里面是带
+                    // 自定义测量的 QkCard —— 滚动范围会按错误的（偏小的）内容高度
+                    // 计算，表现为「滚到某张卡片的顶边就停住」。
+                    // 单滚动容器没有这个问题，而且整页一起滚更符合"看一份报告"的直觉。
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState()),
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
-                            content = left,
-                        )
-                        // 两栏之间加一条分隔，避免内容在视觉上糊成一片
-                        Box(
-                            Modifier
-                                .widthIn(min = 1.dp)
-                                .fillMaxHeight()
-                                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                        )
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
-                            content = right,
-                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xl)) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
+                                content = left,
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
+                                content = right,
+                            )
+                        }
+                        // 末尾留白：滚到底时最后一张卡不贴着视口边缘，
+                        // 否则看起来像「下面还有内容被切了」。
+                        Spacer(Modifier.height(QkSpacing.sm))
                     }
                 } else {
                     Column(
