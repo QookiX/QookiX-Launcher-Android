@@ -889,6 +889,17 @@ pub async fn launch_game(instance_id: &str, account: Option<&Account>) -> Result
             // 这个分支不进 launch-<id>.log（那要 redirect_output 之后才写），
             // 只在页面上弹一句「异常退出（退出码 -1）」——用户和我们都没法定位。
             crate::launch_log::record_launch_failure(instance_id, "准备启动（JVM 创建之前）", &e.to_string());
+            // ⚠️ 2026-12-10：这个分支原来是「记一笔 + return」，**不写崩溃报告**。
+            //
+            // `report_crash` 只在下面那条「JVM 正常返回且退出码非 0」的路上被调用，
+            // 于是最需要诊断的一类失败 —— JVM 都起不来、Fabric 初始化就抛异常 ——
+            // 恰恰既没有崩溃报告，也没有诊断结论。真机复现：给实例塞
+            // `-Xms256m -Xmx256m` 让整合包加载时 OOM，日志里 `JLI_Launch 失败：
+            // exit code 1`，崩溃页里空空如也，用户只看到「启动失败」四个字。
+            //
+            // 必须放在 `clear_launch_log()` **之前**：report_crash 要把启动日志
+            // 尾部一起写进报告，清完就只剩一个退出码了。
+            let _ = crate::crash::report_crash(instance_id, 1).await;
             crate::progress::emit_launch_progress(&format!("启动失败：{e}"), 100.0);
             // ⚠️ 2026-11-07：这里**不能**发 `launch://exit`。
             // 那条事件的含义是「游戏已经退出，JVM 用废了，得换个进程」——

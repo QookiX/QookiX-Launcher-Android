@@ -64,23 +64,35 @@ pub async fn report_crash(instance_id: &str, exit_code: i32) -> anyhow::Result<(
 
     fs::write(&crash_file, content).await?;
 
-    // 通知前端：诊断已经出来了，可以立刻弹窗。
+    let filename = crash_file
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or_default()
+        .to_string();
+
+    // 落盘一份诊断，等下次进启动器再消费。
     //
-    // 这是桌面端 `CrashDialog.vue`（监听 `launch://crash`）的等价物 ——
-    // 之前安卓端**没有任何地方发这个事件**，用户闪退后要自己进实例页 →
-    // 崩溃 tab → 找报告 → 点分析，四步才能看到同样的结论。
-    //
-    // 事件在写文件之后发：前端可能会根据 filename 去读原文，
-    // 先发后写有概率读到半截文件。
-    crate::progress::push_ser(
-        "launch://crash",
-        serde_json::json!({
+    // ⚠️ 为什么不能只靠 `launch://crash`：安卓端游戏 JVM 和启动器**同进程**。
+    //   · 崩到进程被杀（FORTIFY abort / SIGSEGV）时，事件根本没机会送达；
+    //   · 就算送达，GameGuard 把启动器拉回来的是**新进程**，内存里的状态也丢了。
+    // 桌面端没这个问题（游戏是子进程，启动器一直活着），所以它的事件模型
+    // 不能照搬到安卓。事件仍然发（同一进程内 UI 还活着时能立刻弹），
+    // 但**权威来源是这个文件**。
+    if let Some(dir) = crate::settings::data_dir_sync() {
+        let body = serde_json::json!({
             "instanceId": instance_id,
-            "exitCode": exit_code,
-            "filename": crash_file.file_name().and_then(|n| n.to_str()).unwrap_or_default(),
+            "filename": filename,
+            "at": timestamp.to_rfc3339(),
             "diagnosis": diag,
-        }),
-    );
+        });
+        let path = std::path::Path::new(&dir).join("last-crash-diagnosis.json");
+        if let Err(e) = std::fs::write(&path, body.to_string()) {
+            println!("[crash] 写崩溃诊断文件失败：{e}");
+        }
+        // 事件在写文件之后发：前端可能会根据 filename 去读原文，
+        // 先发后写有概率读到半截文件。
+        crate::progress::push("launch://crash", body);
+    }
     Ok(())
 }
 

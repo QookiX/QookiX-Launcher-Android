@@ -162,7 +162,11 @@ internal fun LaunchFailureNoticeHost() {
         }.apply {
             priority = Thread.MIN_PRIORITY
         }.start()
-        failure = readLastLaunchFailure(context)
+        // 有崩溃诊断文件时，交给 CrashReportHost 弹详细结论 ——
+        // 两个弹窗叠在一起会互相压暗，而且笼统提示不如直接给主因。
+        if (!File(context.filesDir, "last-crash-diagnosis.json").isFile) {
+            failure = readLastLaunchFailure(context)
+        }
     }
 
     val f = failure ?: return
@@ -239,6 +243,29 @@ internal fun CrashReportHost(
     val api = remember(bridge) { QookixApi(bridge) }
     var notice by remember { mutableStateOf<CrashNotice?>(null) }
     var diagnosticsFor by remember { mutableStateOf<String?>(null) }
+
+    // 权威来源：Rust 在 `report_crash` 里落盘的诊断文件。
+    //
+    // 安卓端游戏 JVM 和启动器同进程，崩溃时进程常常一起没了 —— 事件送不到，
+    // 或者送到了但 GameGuard 拉回来的是新进程，内存状态已丢。所以这里在
+    // 组合挂载时先读文件；事件监听只作为「同进程内 UI 还活着」时的快速通道。
+    LaunchedEffect(Unit) {
+        val file = File(context.filesDir, "last-crash-diagnosis.json")
+        if (!file.isFile) return@LaunchedEffect
+        runCatching {
+            val o = JSONObject(file.readText())
+            val diagObj = o.optJSONObject("diagnosis") ?: return@runCatching
+            val filename = o.optString("filename").ifBlank { "crash-report.txt" }
+            notice = CrashNotice(
+                instanceId = o.optString("instanceId"),
+                filename = filename,
+                diagnosis = parseCrashDiagnosis(filename, diagObj),
+            )
+            // 有详细诊断时不要再弹「上次启动没有成功」那条笼统提示，两个弹窗会叠。
+            clearLastLaunchFailure(context)
+        }.onFailure { Log.w(TAG, "解析 last-crash-diagnosis 失败", it) }
+        file.delete()
+    }
 
     DisposableEffect(bridgeReady) {
         if (!bridgeReady) {
