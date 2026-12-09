@@ -3,7 +3,6 @@ package com.zhayi.qookix.compose.pages
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -12,9 +11,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -37,6 +36,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.zhayi.qookix.R
 import com.zhayi.qookix.compose.theme.QkRadius
@@ -44,7 +44,6 @@ import com.zhayi.qookix.compose.theme.QkSpacing
 import com.zhayi.qookix.compose.ui.QkButton
 import com.zhayi.qookix.compose.ui.QkButtonTone
 import com.zhayi.qookix.compose.ui.QkCard
-import com.zhayi.qookix.compose.ui.QkDialog
 import org.json.JSONObject
 
 data class CrashCauseUi(
@@ -213,20 +212,45 @@ fun CrashDiagnosisDialog(
     var showStack by remember(diagnosis.filename) { mutableStateOf(false) }
     val (sevBg, sevFg) = severityColors(diagnosis.severity)
 
-    // 弹窗高度必须按屏幕算：横屏只有 ~486dp 高，写死内容高度会撑出屏幕被裁
-    //（第一版用 height(360.dp)，底部「关联模组」整块被切掉）。
-    // 头部 ≈ 76dp、底部按钮 ≈ 48dp、内边距 ≈ 64dp，扣掉之后才是内容可用高度。
-    val screenHeight = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
-    val contentHeight = (screenHeight * 0.92f - 188.dp).coerceIn(200.dp, 460.dp)
+    // 弹窗给**确定高度**，内容区才能拿到确定高度。
+    //
+    // ⚠️ 2026-12-10 修（用户反馈「右半边滑不到底」）：
+    // 上一版给两栏 Row 写了一个算出来的高度（屏高 × 0.92 − 188dp），
+    // 但外层的 `QkDialog` 里内容盒是 `weight(1f, fill = false)` ——
+    // 它能用的高度取决于标题和按钮实际占多少，和那个估算值不一定相等。
+    // 估算偏大时 Row 比可见区域高，底部被父布局裁掉，而栏自己的滚动区
+    // 按 Row 的高度算 → 永远滚不到最后一行。
+    //
+    // 现在把弹窗高度定死为屏高 90%，内容盒拿到的是「剩余空间」这个确定值，
+    // 两栏直接 fillMaxHeight 对齐，不再有估算误差。
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    val screenHeight = config.screenHeightDp.dp
+    // 两栏的阈值取 680dp：再窄下去左右各 300dp 出头，摘录的等宽文本会频繁折行。
+    // 用屏宽算而不是 `BoxWithConstraints.maxWidth` —— 那个是 SubcomposeLayout，
+    // 放进 `weight(1f)` 的高度链里会让内容拿不到确定高度，滚动直接失效。
+    val twoPane = (config.screenWidthDp.dp * 0.94f) >= 680.dp
 
-    QkDialog(
+    // 用原生 Dialog + Surface 自绘容器，而不是复用 QkDialog。
+    //
+    // ⚠️ 为什么：QkDialog 内部的内容盒是 `weight(1f, fill = false)` —— 高度由
+    // 内容自己决定、只是被上限截断。在这种盒子里放 `fillMaxHeight` 的两栏，
+    // 两栏的高度会等于**内容高度**而不是**可视高度**，于是永远不溢出、
+    // 也就永远滚不动，多出来的部分是被父层裁掉的（用户看到的「滑不到底」）。
+    // 这里要的是「定高容器 + 内部滚动」，QkDialog 的语义不适用。
+    Dialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier
-            .widthIn(max = 1080.dp)
-            .fillMaxWidth(0.94f)
-            .heightIn(max = screenHeight * 0.92f),
         properties = DialogProperties(usePlatformDefaultWidth = false),
-        title = {
+    ) {
+        Surface(
+            modifier = Modifier
+                .widthIn(max = 1080.dp)
+                .fillMaxWidth(0.94f)
+                .height(screenHeight * 0.90f),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp,
+        ) {
+            Column(modifier = Modifier.fillMaxSize().padding(QkSpacing.xl)) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -258,13 +282,10 @@ fun CrashDiagnosisDialog(
                     maxLines = 1,
                 )
             }
-        },
-        text = {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                // 两栏的阈值取 680dp：再窄下去左右各 300dp 出头，摘录的
-                // 等宽文本会频繁折行，反而不如单列。
-                val twoPane = maxWidth >= 680.dp
-
+            Spacer(Modifier.height(QkSpacing.md))
+            // weight(1f) 在外层定高 Column 里拿到的是**确定高度**，
+            // 两栏 fillMaxHeight 后才能真正溢出并滚动。
+            Box(Modifier.fillMaxWidth().weight(1f)) {
                 val left: @Composable ColumnScope.() -> Unit = {
                     if (diagnosis.reason.isNotBlank()) {
                         Text(
@@ -406,7 +427,7 @@ fun CrashDiagnosisDialog(
 
                 if (twoPane) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().height(contentHeight),
+                        modifier = Modifier.fillMaxWidth().fillMaxHeight(),
                         horizontalArrangement = Arrangement.spacedBy(QkSpacing.lg),
                     ) {
                         Column(
@@ -437,7 +458,7 @@ fun CrashDiagnosisDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = contentHeight)
+                            .fillMaxHeight()
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
                     ) {
@@ -451,8 +472,7 @@ fun CrashDiagnosisDialog(
                     }
                 }
             }
-        },
-        confirmButton = {
+            Spacer(Modifier.height(QkSpacing.md))
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs, Alignment.End),
@@ -497,8 +517,9 @@ fun CrashDiagnosisDialog(
                     compact = true,
                 )
             }
-        },
-    )
+            }
+        }
+    }
 }
 
 @Composable
