@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -18,6 +20,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,23 +76,48 @@ fun QkCover(
     val file = remember(imagePath) {
         imagePath?.takeIf { it.isNotBlank() }?.let(::File)?.takeIf { it.isFile }
     }
-    Box(modifier = modifier.clipToBounds()) {
-        if (file != null) {
-            QkImage(
-                model = file,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                cornerRadius = 0.dp,
-            )
-        } else {
-            GeneratedCover(name, colorHex, seedKey, glyphScale, Modifier.fillMaxSize())
+    // 只有「生成图 + 浅色主题」这一种组合是浅底。真实图片不可预判明暗，
+    // 一律按深底处理（白字 + 黑 scrim）—— 那是任何封面图都成立的组合。
+    val onLight = file == null && isLightTheme()
+    CompositionLocalProvider(LocalQkCoverOnLight provides onLight) {
+        Box(modifier = modifier.clipToBounds()) {
+            if (file != null) {
+                QkImage(
+                    model = file,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    cornerRadius = 0.dp,
+                )
+            } else {
+                GeneratedCover(name, colorHex, seedKey, glyphScale, Modifier.fillMaxSize())
+            }
+            if (scrim) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(if (onLight) QkCoverScrimLight else QkCoverScrim),
+                )
+            }
+            content()
         }
-        if (scrim) {
-            Box(Modifier.fillMaxSize().background(QkCoverScrim))
-        }
-        content()
     }
 }
+
+/**
+ * 当前封面是否浅底 —— 供压在封面上的文字/按钮选颜色。
+ *
+ * 深色主题下是真的（生成图是深色渐变）；真实图片永远是 false。
+ */
+val LocalQkCoverOnLight = staticCompositionLocalOf { false }
+
+@Composable
+fun qkCoverOnLight(): Boolean = LocalQkCoverOnLight.current
+
+/** 主题是不是浅色。用 background 的亮度判断，而不是 `isSystemInDarkTheme()`
+ *  —— 用户可以在设置里强制深浅，和系统无关。 */
+@Composable
+private fun isLightTheme(): Boolean =
+    MaterialTheme.colorScheme.background.luminance() > 0.5f
 
 /**
  * 封面底部压暗渐变。
@@ -103,6 +131,19 @@ internal val QkCoverScrim: Brush = Brush.verticalGradient(
     0.62f to Color.Black.copy(alpha = 0.48f),
     0.82f to Color.Black.copy(alpha = 0.74f),
     1.00f to Color.Black.copy(alpha = 0.90f),
+)
+
+/**
+ * 浅底封面的 scrim：把底部**推向白色**，配深色文字。
+ *
+ * 浅色主题下封面是浅色渐变，再压黑会变成一块脏灰；这里反向压白，
+ * 底部趋近于卡片底色，深色正文才压得住。
+ */
+internal val QkCoverScrimLight: Brush = Brush.verticalGradient(
+    0.00f to Color.Transparent,
+    0.50f to Color.White.copy(alpha = 0.10f),
+    0.78f to Color.White.copy(alpha = 0.52f),
+    1.00f to Color.White.copy(alpha = 0.82f),
 )
 
 /**
@@ -166,13 +207,22 @@ private fun GeneratedCover(
     val accent = remember(colorHex, seedKey, name) {
         parseHexColorOrNull(colorHex) ?: CoverAccents[accentIndex(seedKey ?: name)]
     }
-    val top = remember(accent) {
+    val light = qkCoverOnLight()
+    val top = remember(accent, light) {
         val hsl = accent.toHsl()
-        Hsl(hsl.h, (hsl.s * 0.62f).coerceIn(0.18f, 0.60f), 0.210f).toColor()
+        if (light) {
+            Hsl(hsl.h, (hsl.s * 0.52f).coerceIn(0.14f, 0.46f), 0.900f).toColor()
+        } else {
+            Hsl(hsl.h, (hsl.s * 0.62f).coerceIn(0.18f, 0.60f), 0.210f).toColor()
+        }
     }
-    val bottom = remember(accent) {
+    val bottom = remember(accent, light) {
         val hsl = accent.toHsl()
-        Hsl(hsl.h, (hsl.s * 0.72f).coerceIn(0.20f, 0.66f), 0.055f).toColor()
+        if (light) {
+            Hsl(hsl.h, (hsl.s * 0.70f).coerceIn(0.16f, 0.56f), 0.760f).toColor()
+        } else {
+            Hsl(hsl.h, (hsl.s * 0.72f).coerceIn(0.20f, 0.66f), 0.055f).toColor()
+        }
     }
 
     BoxWithConstraints(modifier) {
@@ -195,7 +245,9 @@ private fun GeneratedCover(
                         if (n < 0.45f) continue
                         val a = (n - 0.45f) / 0.55f
                         drawRect(
-                            color = Color.White.copy(alpha = 0.010f + a * 0.038f),
+                            // 深底用白点、浅底用黑点 —— 同一个 alpha 在浅底上会看不见
+                            color = (if (light) Color.Black else Color.White)
+                                .copy(alpha = 0.010f + a * 0.038f),
                             topLeft = Offset(x * cell + cell * 0.14f, y * cell + cell * 0.14f),
                             size = Size(cell * 0.72f, cell * 0.72f),
                         )
@@ -214,7 +266,7 @@ private fun GeneratedCover(
         Text(
             text = iconGlyph(name),
             modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
-            color = Color.White.copy(alpha = 0.13f),
+            color = if (light) Color.Black.copy(alpha = 0.11f) else Color.White.copy(alpha = 0.13f),
             style = MaterialTheme.typography.displayLarge.copy(fontSize = glyphSize.value.sp),
             textAlign = TextAlign.End,
         )

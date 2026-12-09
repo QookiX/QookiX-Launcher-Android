@@ -58,6 +58,7 @@ import com.zhayi.qookix.compose.ui.QkCard
 import com.zhayi.qookix.compose.ui.QkCover
 import com.zhayi.qookix.compose.ui.QkEmpty
 import com.zhayi.qookix.compose.ui.QkProgressBar
+import com.zhayi.qookix.compose.ui.qkCoverOnLight
 
 /**
  * 首页主卡：当前实例的**满幅封面**。
@@ -118,8 +119,13 @@ internal fun CurrentInstanceCard(
                 glyphScale = 0.55f,
                 modifier = Modifier.fillMaxSize(),
             ) {
+                // 封面是浅底（浅色主题 + 生成图）时，压在图上的文字与按钮全部反色。
+                // 由 QkCover 通过 CompositionLocal 告知 —— 真实封面图永远按深底处理。
+                val onLight = qkCoverOnLight()
+                val fg = if (onLight) Color(0xFF17130F) else Color.White
                 if (running) {
                     RunningPill(
+                        onLight = onLight,
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .padding(QkSpacing.md),
@@ -135,7 +141,7 @@ internal fun CurrentInstanceCard(
                     Text(
                         text = instanceDisplayName(inst.name),
                         style = MaterialTheme.typography.headlineSmall,
-                        color = Color.White,
+                        color = fg,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -144,7 +150,7 @@ internal fun CurrentInstanceCard(
                         Text(
                             text = inst.subtitle,
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.78f),
+                            color = fg.copy(alpha = 0.78f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -167,10 +173,14 @@ internal fun CurrentInstanceCard(
                             icon = Icons.Filled.PlayArrow,
                             enabled = !launching,
                             loading = launching,
-                            // 压在封面上：用白底 + 近黑字，而不是主题色。
-                            // 浅色模式下 primary 是深棕色，压在同样深的封面上几乎看不见。
-                            containerColor = Color.White.copy(alpha = 0.94f),
-                            contentColor = Color(0xFF17130F),
+                            // 跟随主题色（QkButtonTone.Filled = primary/onPrimary）。
+                            //
+                            // 试过「按封面明度反相」的纯黑白方案，理由是怕主题色和
+                            // 封面强调色撞色；但这个理由站不住 —— 封面强调色是按实例
+                            // 挑的（绿/蓝/紫…），主操作如果跟着封面变就失去了品牌性，
+                            // 彩色封面上放品牌色按钮是相册类产品的通行做法。
+                            // 明度对比由主题色自身的 tone 保证：深色主题 primary 是
+                            // tone 80 的亮色，浅色主题是 tone 40 的深色，两边都压得住。
                             modifier = Modifier
                                 .weight(1f)
                                 .height(if (compact) 48.dp else 54.dp),
@@ -183,13 +193,17 @@ internal fun CurrentInstanceCard(
                                 .clip(MaterialTheme.shapes.extraLarge)
                                 .qkPressable { onSwitch() },
                             shape = MaterialTheme.shapes.extraLarge,
-                            color = Color.White.copy(alpha = 0.16f),
+                            color = if (onLight) {
+                                Color.Black.copy(alpha = 0.07f)
+                            } else {
+                                Color.White.copy(alpha = 0.16f)
+                            },
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Filled.SwapHoriz,
                                     contentDescription = stringResource(R.string.home_switch_instance),
-                                    tint = Color.White,
+                                    tint = fg,
                                 )
                             }
                         }
@@ -211,11 +225,11 @@ internal fun CurrentInstanceCard(
 
 /** 封面上的状态徽标（运行中 / 正在启动）。 */
 @Composable
-private fun RunningPill(modifier: Modifier = Modifier) {
+private fun RunningPill(onLight: Boolean, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(QkRadius.pill),
-        color = Color.Black.copy(alpha = 0.45f),
+        color = if (onLight) Color.White.copy(alpha = 0.72f) else Color.Black.copy(alpha = 0.45f),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = QkSpacing.sm, vertical = QkSpacing.xxs + 2.dp),
@@ -230,7 +244,7 @@ private fun RunningPill(modifier: Modifier = Modifier) {
             Text(
                 text = stringResource(R.string.home_running),
                 style = MaterialTheme.typography.labelMedium,
-                color = Color.White,
+                color = if (onLight) Color(0xFF17130F) else Color.White,
             )
         }
     }

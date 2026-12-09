@@ -69,9 +69,6 @@ enum class QkButtonTone {
  *
  * @param loading 转圈并自动禁用（防止重复点击）
  * @param compact 紧凑模式（36dp 高，用于工具栏/行内次级按钮）
- * @param containerColor 覆盖容器色（null = 按 [tone] 取主题色）。用于**压在图片
- *        上的按钮** —— 主题色在浅色模式下是深色，压在深色封面上对比度不够。
- * @param contentColor 覆盖文字/图标色（null = 按 [tone] 取主题色）。
  */
 @Composable
 fun QkButton(
@@ -83,19 +80,17 @@ fun QkButton(
     enabled: Boolean = true,
     loading: Boolean = false,
     compact: Boolean = false,
-    containerColor: Color? = null,
-    contentColor: Color? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val interactive = enabled && !loading
 
-    val container = containerColor ?: when (tone) {
+    val container = when (tone) {
         QkButtonTone.Filled -> colors.primary
         QkButtonTone.Tonal -> colors.primaryContainer
         QkButtonTone.Danger -> colors.error
         QkButtonTone.Outlined, QkButtonTone.Text -> Color.Transparent
     }
-    val content = contentColor ?: when (tone) {
+    val content = when (tone) {
         QkButtonTone.Filled -> colors.onPrimary
         QkButtonTone.Tonal -> colors.onPrimaryContainer
         QkButtonTone.Danger -> colors.onError
