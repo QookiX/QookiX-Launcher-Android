@@ -113,6 +113,7 @@ internal fun CurrentInstanceCard(
                 imagePath = inst.iconPath,
                 name = inst.name,
                 colorHex = inst.colorHex,
+                seedKey = inst.id,
                 // 主卡尺寸大，水印太大会变成噪点
                 glyphScale = 0.55f,
                 modifier = Modifier.fillMaxSize(),
@@ -259,6 +260,7 @@ internal fun InstanceCoverCard(
             imagePath = inst.iconPath,
             name = inst.name,
             colorHex = inst.colorHex,
+            seedKey = inst.id,
             glyphScale = 0.46f,
             // 卡面本身没有压在图上的一段长文字，不需要压暗；
             // 保留水印字母，网格里靠它区分实例。

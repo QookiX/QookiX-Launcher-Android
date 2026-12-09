@@ -141,7 +141,11 @@ private fun retunedSurfaces(
     dark: Boolean,
 ): androidx.compose.material3.ColorScheme {
     val hue = base.primary.toHsl().h
-    val sat = if (dark) 0.16f else 0.09f
+    // ⚠️ 2026-12-09：0.16 → 0.055。
+    // 0.16 在深色底上生成出来的 surfaceContainerHigh 是 #423930 —— 明显发褐，
+    // 整屏（背景 + 侧栏 + 卡片）叠在一起就是"一片土黄"，比原来的纯灰更难看。
+    // 现在只保留一丝暖调（约 5% 彩度），层次仍然靠明度差，但不会染色。
+    val sat = if (dark) 0.055f else 0.05f
     // 索引：0 背景 / 1 侧栏(surface) / 2 低卡 / 3 卡片 / 4 高卡 / 5 最高
     val ladder = if (dark) {
         floatArrayOf(0.050f, 0.088f, 0.128f, 0.174f, 0.224f, 0.274f)
