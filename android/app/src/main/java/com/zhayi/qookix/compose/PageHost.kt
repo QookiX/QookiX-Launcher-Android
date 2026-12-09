@@ -101,6 +101,7 @@ import com.zhayi.qookix.compose.pages.InstanceDetailToolbar
 import com.zhayi.qookix.compose.pages.FileReportUi
 import com.zhayi.qookix.compose.pages.MissingItemUi
 import com.zhayi.qookix.compose.pages.InstanceDetailUiState
+import com.zhayi.qookix.compose.pages.InstanceEntry
 import com.zhayi.qookix.compose.pages.ControlButtonUi
 import com.zhayi.qookix.compose.pages.SharedUsageUi
 import com.zhayi.qookix.compose.pages.rememberInstanceSettings
@@ -1148,7 +1149,18 @@ private fun InstanceDetailRoute(
     val api = remember(bridge) { QookixApi(bridge) }
     val repo = remember(api) { InstanceDetailRepo(api, context) }
 
-    var state by remember(instanceId) { mutableStateOf(InstanceDetailUiState(id = instanceId, contentKind = initialContentKind)) }
+    var state by remember(instanceId) {
+        // 崩溃弹窗的「查看日志 / 崩溃分析」走一次性凭据进来：初始 tab 直接落到
+        // 目标页。consume 取走即清空，正常从侧栏进入不会带上一次的残留 tab。
+        val entryTab = InstanceEntry.consume(instanceId)
+        mutableStateOf(
+            InstanceDetailUiState(
+                id = instanceId,
+                contentKind = initialContentKind,
+                tab = entryTab ?: InstanceTab.Content,
+            ),
+        )
+    }
 
     // ── 按键布局导入：选完文件后的结果接收 ──────────────────────────────
     //
@@ -1804,6 +1816,40 @@ private fun InstanceDetailRoute(
     var showDiagnostics by remember { mutableStateOf(false) }
     var cloudSyncWorld by remember { mutableStateOf<String?>(null) }
 
+    // 崩溃分析结果缓存：崩溃报告文件名 → 结论。
+    //
+    // 一次分析要读崩溃日志全文再跑 60 条规则，而用户会来回切 tab、反复点开
+    // 同一份报告 —— 每次都重算纯属浪费。但报告内容可能变（补完模组又崩了），
+    // 所以「重新分析」用 force=true 绕过缓存，失败时也顺手把旧结论失效掉。
+    val crashAnalysisCache = remember(instanceId) {
+        mutableMapOf<String, com.zhayi.qookix.compose.pages.CrashDiagnosisUi>()
+    }
+
+    fun analyzeCrash(file: String, force: Boolean) {
+        if (!force) {
+            crashAnalysisCache[file]?.let { cached ->
+                state = state.copy(crashDiagnosis = cached, crashHint = cached.toPlainSummary())
+                return
+            }
+        }
+        api.analyzeCrashLog(instanceId, file) { r ->
+            r.fold(
+                onSuccess = { o ->
+                    val diag = com.zhayi.qookix.compose.pages.parseCrashDiagnosis(file, o)
+                    crashAnalysisCache[file] = diag
+                    state = state.copy(crashDiagnosis = diag, crashHint = diag.toPlainSummary())
+                },
+                onFailure = { e ->
+                    crashAnalysisCache.remove(file)
+                    state = state.copy(
+                        crashDiagnosis = null,
+                        crashHint = context.getString(R.string.crash_analyze_failed, e.message),
+                    )
+                },
+            )
+        }
+    }
+
     InstanceDetailPage(
         state = state,
         onTabChange = { state = state.copy(tab = it) },
@@ -1827,6 +1873,9 @@ private fun InstanceDetailRoute(
         onViewCrashRaw = { filename, onResult ->
             api.getCrashReportContent(instanceId, filename, onResult)
         },
+        // 只清界面里已加载的行，磁盘上的 launch-*.log / latest.log 保持不动 ——
+        // 崩溃分析还要读它们，而且桌面端「清空」也同样是清内存缓冲。
+        onClearLog = { state = state.copy(logs = emptyList()) },
         onRepair = repairAction,
         onLaunchWorld = { world ->
             launchingWorld = world
@@ -2312,26 +2361,8 @@ private fun InstanceDetailRoute(
         settingsCanSave = settingsCtl.canSave,
         onSettingsRetry = settingsCtl::retry,
         onSettingsDiscard = settingsCtl::discard,
-        onAnalyzeCrash = { file ->
-            android.util.Log.i("QkCrash", "analyze file=[" + file + "] len=" + file.length)
-            api.analyzeCrashLog(instanceId, file) { r ->
-                r.fold(
-                    onSuccess = { o ->
-                        val diag = com.zhayi.qookix.compose.pages.parseCrashDiagnosis(file, o)
-                        state = state.copy(
-                            crashDiagnosis = diag,
-                            crashHint = diag.toPlainSummary(),
-                        )
-                    },
-                    onFailure = { e ->
-                        state = state.copy(
-                            crashDiagnosis = null,
-                            crashHint = context.getString(R.string.crash_analyze_failed, e.message),
-                        )
-                    },
-                )
-            }
-        },
+        onAnalyzeCrash = { file -> analyzeCrash(file, force = false) },
+        onReanalyzeCrash = { file -> analyzeCrash(file, force = true) },
         onDeleteCrash = { file ->
             api.deleteCrashLog(instanceId, file) { r ->
                 r.fold(

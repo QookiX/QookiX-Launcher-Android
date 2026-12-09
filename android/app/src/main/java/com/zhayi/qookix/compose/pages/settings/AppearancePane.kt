@@ -1,5 +1,7 @@
 package com.zhayi.qookix.compose.pages.settings
 
+import com.zhayi.qookix.compose.crashAutoDialogEnabled
+import com.zhayi.qookix.compose.setCrashAutoDialog
 import com.zhayi.qookix.compose.theme.Hsl
 import com.zhayi.qookix.compose.theme.QkSpacing
 import com.zhayi.qookix.compose.theme.QookiXGold
@@ -337,6 +339,36 @@ fun AppearancePane(
                     onCheckedChange = { onChange(SettingsPatch.ShowNews(it)) },
                 )
             }
+        }
+
+        CrashAutoDialogSettings()
+    }
+}
+
+/**
+ * 崩溃后是否自动弹诊断（对应桌面端 `suppressCrashDialog`）。
+ *
+ * 这个开关存在 SharedPreferences 里而不是 Rust 的 settings 里：
+ * 它只决定「本机这个进程要不要主动打扰用户」，不参与云同步，也没有
+ * 任何后端逻辑依赖它 —— 崩溃报告与诊断照常生成。
+ */
+@Composable
+private fun CrashAutoDialogSettings() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var enabled by remember { mutableStateOf(crashAutoDialogEnabled(context)) }
+    SettingsGroup("崩溃诊断") {
+        SettingsRow(
+            title = "崩溃后自动弹出诊断",
+            subtitle = "关闭后崩溃报告仍会生成，只是不再主动弹窗",
+            showDivider = false,
+        ) {
+            Switch(
+                checked = enabled,
+                onCheckedChange = {
+                    enabled = it
+                    setCrashAutoDialog(context, it)
+                },
+            )
         }
     }
 }

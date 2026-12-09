@@ -1,5 +1,7 @@
 package com.zhayi.qookix.compose.pages
 
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -25,18 +27,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zhayi.qookix.R
+import com.zhayi.qookix.compose.ComposeMainActivity
 import com.zhayi.qookix.compose.bridge.QookixApi
 import com.zhayi.qookix.compose.bridge.collectDiagnostics
 import com.zhayi.qookix.compose.bridge.deleteDiagnosticReport
 import com.zhayi.qookix.compose.bridge.listDiagnosticReports
 import com.zhayi.qookix.compose.bridge.readDiagnosticReport
 import com.zhayi.qookix.compose.bridge.saveDiagnosticReport
+import com.zhayi.qookix.compose.bridge.saveTextFile
 import com.zhayi.qookix.compose.theme.QkSpacing
 import com.zhayi.qookix.compose.ui.QkBusy
 import com.zhayi.qookix.compose.ui.QkButton
@@ -68,6 +73,48 @@ private data class DiagHistoryEntryUi(
     val size: Long,
 )
 
+/**
+ * 环境诊断的内存缓存。
+ *
+ * 采集要扫实例目录（自检）+ 并发探测 5 个下载源，最坏要等 3 秒；
+ * 而「另存为 / 复制 / 来回关开弹窗」都会重开这个对话框 —— 每次都重扫
+ * 纯属浪费。按实例缓存 3 分钟，超过就当作过期，「重新采集」永远绕过缓存。
+ *
+ * 不落盘：诊断里含设备路径等信息，没必要留痕；进程退出即失效。
+ */
+private object DiagCache {
+    private const val TTL_MS = 3 * 60 * 1000L
+
+    private class Entry(val report: DiagReportUi, val at: Long)
+
+    private val entries = mutableMapOf<String, Entry>()
+
+    fun get(key: String): DiagReportUi? {
+        val e = entries[key] ?: return null
+        if (System.currentTimeMillis() - e.at > TTL_MS) {
+            entries.remove(key)
+            return null
+        }
+        return e.report
+    }
+
+    fun put(key: String, report: DiagReportUi) {
+        entries[key] = Entry(report, System.currentTimeMillis())
+    }
+}
+
+/**
+ * 从 Compose 的 Context 里剥出宿主 Activity。
+ *
+ * `LocalContext.current` 在对话框/主题包装里拿到的常常是 `ContextThemeWrapper`，
+ * 直接 `as ComposeMainActivity` 会失败 —— 那样「另存为」按钮就永远不出现。
+ */
+private tailrec fun Context.findComposeActivity(): ComposeMainActivity? = when (this) {
+    is ComposeMainActivity -> this
+    is ContextWrapper -> baseContext.findComposeActivity()
+    else -> null
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DiagnosticsDialog(
@@ -77,9 +124,13 @@ fun DiagnosticsDialog(
     onDismiss: () -> Unit,
 ) {
     var tab by remember { mutableIntStateOf(0) } // 0 = 当前诊断, 1 = 历史报告
+    val context = LocalContext.current
+    val activity = remember(context) { context.findComposeActivity() }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var report by remember { mutableStateOf<DiagReportUi?>(null) }
+    /** 当前展示的是不是缓存（后面标一句来源，免得用户以为网络结果是实时的）。 */
+    var fromCache by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
 
     var history by remember { mutableStateOf<List<DiagHistoryEntryUi>>(emptyList()) }
@@ -87,7 +138,17 @@ fun DiagnosticsDialog(
     var viewingFile by remember { mutableStateOf<String?>(null) }
     var viewingContent by remember { mutableStateOf<String?>(null) }
 
-    fun collectNow() {
+    fun collectNow(force: Boolean = false) {
+        val key = instanceId ?: "device"
+        if (!force) {
+            DiagCache.get(key)?.let { cached ->
+                loading = false
+                error = null
+                report = cached
+                fromCache = true
+                return
+            }
+        }
         loading = true
         error = null
         api.collectDiagnostics(instanceId) { r ->
@@ -109,12 +170,15 @@ fun DiagnosticsDialog(
                             }
                         }
                     }
-                    report = DiagReportUi(
+                    val rep = DiagReportUi(
                         generatedAt = o.optLong("generated_at", System.currentTimeMillis() / 1000L),
                         sections = sections,
                         markdown = o.optString("markdown"),
                         redactedCount = o.optInt("redacted_count", 0),
                     )
+                    report = rep
+                    fromCache = false
+                    DiagCache.put(key, rep)
                 },
                 onFailure = { e -> error = e.message ?: "诊断采集失败" },
             )
@@ -228,6 +292,13 @@ fun DiagnosticsDialog(
                         )
                         report != null -> {
                             val rep = report!!
+                            if (fromCache) {
+                                Text(
+                                    text = "3 分钟内采集过，直接复用结果；点「重新采集」可强制重扫",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             if (rep.redactedCount > 0) {
                                 Text(
                                     text = "已自动脱敏 ${rep.redactedCount} 处路径/令牌等敏感信息",
@@ -338,7 +409,7 @@ fun DiagnosticsDialog(
                 if (tab == 0) {
                     QkButton(
                         text = "重新采集",
-                        onClick = { collectNow() },
+                        onClick = { collectNow(force = true) },
                         tone = QkButtonTone.Text,
                         enabled = !loading,
                         compact = true,
@@ -363,6 +434,33 @@ fun DiagnosticsDialog(
                         enabled = !loading && !saving && report != null,
                         compact = true,
                     )
+                    // 另存为 .md：和桌面端 `save_report`（另存为文件）等价。
+                    // 复制全文适合聊天窗口，落成文件适合附到 issue / 发给别人。
+                    if (activity != null) {
+                        QkButton(
+                            text = "另存为…",
+                            onClick = {
+                                val rep = report ?: return@QkButton
+                                val stamp = SimpleDateFormat(
+                                    "yyyyMMdd-HHmmss",
+                                    Locale.US,
+                                ).format(Date())
+                                activity.createTextDocument(
+                                    "diagnostics-$stamp.md",
+                                    "text/markdown",
+                                ) { uri ->
+                                    if (uri == null) return@createTextDocument
+                                    api.saveTextFile(uri, rep.markdown) { r ->
+                                        r.onSuccess { QkFeedback.show("已保存诊断报告") }
+                                        r.onFailure { e -> QkFeedback.show(e.message ?: "保存失败") }
+                                    }
+                                }
+                            },
+                            tone = QkButtonTone.Text,
+                            enabled = report != null,
+                            compact = true,
+                        )
+                    }
                     QkButton(
                         text = "复制全文",
                         onClick = { report?.markdown?.let(onCopyText) },

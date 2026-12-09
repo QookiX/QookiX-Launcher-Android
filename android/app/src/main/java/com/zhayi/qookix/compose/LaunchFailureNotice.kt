@@ -20,9 +20,12 @@ import com.zhayi.qookix.compose.bridge.RustBridge
 import com.zhayi.qookix.compose.pages.CrashDiagnosisDialog
 import com.zhayi.qookix.compose.pages.CrashDiagnosisUi
 import com.zhayi.qookix.compose.pages.DiagnosticsDialog
+import com.zhayi.qookix.compose.pages.InstanceEntry
+import com.zhayi.qookix.compose.pages.InstanceTab
 import com.zhayi.qookix.compose.pages.parseCrashDiagnosis
 import com.zhayi.qookix.compose.ui.QkButton
 import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkFeedback
 import org.json.JSONObject
 import java.io.File
 
@@ -207,6 +210,25 @@ internal fun LaunchFailureNoticeHost() {
     )
 }
 
+private const val CRASH_PREFS = "qookix_crash"
+private const val KEY_AUTO_DIALOG = "auto_dialog"
+
+/**
+ * 崩溃后是否自动弹出诊断（默认开）。
+ *
+ * 对应桌面端的 `suppressCrashDialog`。存在的理由：崩溃发生在自动重试 / 连续
+ * 启动失败时，每一轮都弹一次会变成噪音，用户会「闭着眼睛点关闭」。
+ * 关掉后崩溃报告与诊断**照常生成**，只是不再主动打扰。
+ */
+internal fun crashAutoDialogEnabled(context: Context): Boolean =
+    context.getSharedPreferences(CRASH_PREFS, Context.MODE_PRIVATE)
+        .getBoolean(KEY_AUTO_DIALOG, true)
+
+internal fun setCrashAutoDialog(context: Context, enabled: Boolean) {
+    context.getSharedPreferences(CRASH_PREFS, Context.MODE_PRIVATE)
+        .edit().putBoolean(KEY_AUTO_DIALOG, enabled).apply()
+}
+
 /** 一次崩溃通知（`launch://crash` 的 payload）。 */
 private data class CrashNotice(
     val instanceId: String,
@@ -243,6 +265,7 @@ internal fun CrashReportHost(
     val api = remember(bridge) { QookixApi(bridge) }
     var notice by remember { mutableStateOf<CrashNotice?>(null) }
     var diagnosticsFor by remember { mutableStateOf<String?>(null) }
+    var autoEnabled by remember { mutableStateOf(crashAutoDialogEnabled(context)) }
 
     // 权威来源：Rust 在 `report_crash` 里落盘的诊断文件。
     //
@@ -252,9 +275,12 @@ internal fun CrashReportHost(
     LaunchedEffect(Unit) {
         val file = File(context.filesDir, "last-crash-diagnosis.json")
         if (!file.isFile) return@LaunchedEffect
+        val enabled = crashAutoDialogEnabled(context)
         runCatching {
             val o = JSONObject(file.readText())
             val diagObj = o.optJSONObject("diagnosis") ?: return@runCatching
+            // 用户关了自动弹窗：文件照样消费掉（不能留到下次），只是不展示。
+            if (!enabled) return@runCatching
             val filename = o.optString("filename").ifBlank { "crash-report.txt" }
             notice = CrashNotice(
                 instanceId = o.optString("instanceId"),
@@ -275,6 +301,8 @@ internal fun CrashReportHost(
                 runCatching {
                     val o = JSONObject(payload)
                     val diagObj = o.optJSONObject("diagnosis") ?: return@runCatching
+                    // 每次事件都重新读设置：用户可能刚在弹窗里关掉自动弹出。
+                    if (!crashAutoDialogEnabled(context)) return@runCatching
                     val filename = o.optString("filename").ifBlank { "crash-report.txt" }
                     notice = CrashNotice(
                         instanceId = o.optString("instanceId"),
@@ -294,9 +322,19 @@ internal fun CrashReportHost(
         }
     }
 
+    fun openTab(n: CrashNotice, tab: InstanceTab) {
+        notice = null
+        if (n.instanceId.isBlank()) return
+        // 一次性凭据：详情页挂载时取走并落到指定 tab
+        InstanceEntry.openWithTab(n.instanceId, tab)
+        onOpenInstance(n.instanceId)
+    }
+
     notice?.let { n ->
         CrashDiagnosisDialog(
             diagnosis = n.diagnosis,
+            onOpenLogs = { openTab(n, InstanceTab.Logs) },
+            onOpenCrashes = { openTab(n, InstanceTab.Crash) },
             onOpenInstance = {
                 notice = null
                 onOpenInstance(n.instanceId)
@@ -306,6 +344,16 @@ internal fun CrashReportHost(
             onOpenDiagnostics = {
                 notice = null
                 diagnosticsFor = n.instanceId
+            },
+            onDisableAuto = if (autoEnabled) {
+                {
+                    setCrashAutoDialog(context, false)
+                    autoEnabled = false
+                    notice = null
+                    QkFeedback.show("已关闭崩溃自动弹窗，可在「设置 → 外观 → 崩溃诊断」重新开启")
+                }
+            } else {
+                null
             },
             onCopyText = ::copy,
             onDismiss = { notice = null },

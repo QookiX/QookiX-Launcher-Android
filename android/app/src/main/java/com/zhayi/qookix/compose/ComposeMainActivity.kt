@@ -912,12 +912,18 @@ class ComposeMainActivity : ComponentActivity() {
      * 返回的是 SAF 的 content:// URI —— 由 [writeTextToUri]（经 Rust 的
      * save_text_file）写回。
      */
-    fun createTextDocument(suggestedName: String, onResult: (String?) -> Unit) {
+    fun createTextDocument(
+        suggestedName: String,
+        // ⚠️ 必须和文件后缀对得上：系统「文件」App 会按 MIME 补后缀，
+        // 传 text/plain 却给个 `.md` 的名字，最后会存成 `xxx.md.txt`。
+        mimeType: String = "text/plain",
+        onResult: (String?) -> Unit,
+    ) {
         pendingSaveCallback = onResult
         runCatching {
             val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
-                type = "text/plain"
+                type = mimeType
                 putExtra(Intent.EXTRA_TITLE, suggestedName)
             }
             @Suppress("DEPRECATION")

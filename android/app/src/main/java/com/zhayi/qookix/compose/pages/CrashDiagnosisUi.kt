@@ -206,6 +206,15 @@ fun CrashDiagnosisDialog(
     onOpenDiagnostics: (() -> Unit)? = null,
     /** 传了就多一个「打开实例」入口（自动弹窗用，手动打开的场景本来就在实例页）。 */
     onOpenInstance: (() -> Unit)? = null,
+    /** 直达实例详情的「日志」页 —— 桌面端 CrashDialog 的「查看日志」。 */
+    onOpenLogs: (() -> Unit)? = null,
+    /** 直达实例详情的「崩溃」页 —— 桌面端 CrashDialog 的「崩溃分析」。 */
+    onOpenCrashes: (() -> Unit)? = null,
+    /**
+     * 「不再自动弹出」。只在崩溃后自动弹出的场景给（手动打开的窗口没有这个语义）。
+     * 关掉后仍会保留崩溃报告与诊断，只是不再主动打扰。
+     */
+    onDisableAuto: (() -> Unit)? = null,
     onCopyText: ((String) -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
@@ -479,11 +488,35 @@ fun CrashDiagnosisDialog(
                 horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs, Alignment.End),
                 verticalArrangement = Arrangement.spacedBy(QkSpacing.xs),
             ) {
+                if (onOpenLogs != null) {
+                    QkButton(
+                        text = "查看日志",
+                        onClick = onOpenLogs,
+                        tone = QkButtonTone.Tonal,
+                        compact = true,
+                    )
+                }
+                if (onOpenCrashes != null) {
+                    QkButton(
+                        text = "崩溃分析",
+                        onClick = onOpenCrashes,
+                        tone = QkButtonTone.Tonal,
+                        compact = true,
+                    )
+                }
                 if (onOpenInstance != null) {
                     QkButton(
                         text = "打开实例",
                         onClick = onOpenInstance,
                         tone = QkButtonTone.Tonal,
+                        compact = true,
+                    )
+                }
+                if (onDisableAuto != null) {
+                    QkButton(
+                        text = "不再自动弹出",
+                        onClick = onDisableAuto,
+                        tone = QkButtonTone.Text,
                         compact = true,
                     )
                 }

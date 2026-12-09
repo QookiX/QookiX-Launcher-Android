@@ -76,6 +76,7 @@ import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.DeleteOutline
 import com.zhayi.qookix.compose.pages.settings.ConfirmDialog
 import com.zhayi.qookix.compose.ui.QkEmpty
+import com.zhayi.qookix.compose.ui.QkFeedback
 import com.zhayi.qookix.compose.ui.QkIconButton
 import com.zhayi.qookix.compose.ui.QkIconButton
 import com.zhayi.qookix.compose.ui.QkProgressBar
@@ -217,8 +218,24 @@ internal fun InstanceDetailPage(
     onExportLog: () -> Unit = {},
     /** D5a「另存为」：把日志文本存成 .txt（弹系统新建文档对话框）。 */
     onSaveLog: (() -> Unit)? = null,
+    /**
+     * 清空日志页**当前显示的内容**（只清列表，不动磁盘文件）。
+     *
+     * 和桌面端 `LogViewer.vue` 的「清空」一致：那边清的是 `tasks.clearLogs`
+     * 里的内存缓冲。日志文件本身还要留着给崩溃分析用，不能在这里删。
+     */
+    onClearLog: (() -> Unit)? = null,
     onLoadCrashes: () -> Unit,
     onAnalyzeCrash: (String) -> Unit,
+    /**
+     * 强制重新分析（跳过缓存）。
+     *
+     * 崩溃分析结果按 `实例 + 崩溃文件名` 缓存 —— 用户来回切 tab / 反复点开
+     * 同一份报告时不该每次都读一遍日志文件跑一遍规则引擎。但日志是可能变的
+     * （比如用户刚补完模组又崩了一次、或替换了报告），所以「重新分析」按钮
+     * 必须能绕过缓存。
+     */
+    onReanalyzeCrash: ((String) -> Unit)? = null,
     onDeleteCrash: ((String) -> Unit)? = null,
     onOpenDiagnostics: (() -> Unit)? = null,
     // 实例设置 tab
@@ -564,11 +581,20 @@ internal fun InstanceDetailPage(
                     // 传 null 即不渲染该卡；这块信息后面要挪到设置页再看。
                     usage = null,
                 )
-                InstanceTab.Logs -> LogsTab(state, onLoadLog, onExportLog, onSaveLog, onOpenDiagnostics)
+                InstanceTab.Logs -> LogsTab(
+                    state = state,
+                    onLoadLog = onLoadLog,
+                    onExportLog = onExportLog,
+                    onSaveLog = onSaveLog,
+                    onOpenDiagnostics = onOpenDiagnostics,
+                    onCopyText = onCopyCrashText,
+                    onClearLog = onClearLog,
+                )
                 InstanceTab.Crash -> CrashTab(
                     state = state,
                     onLoadCrashes = onLoadCrashes,
                     onAnalyze = onAnalyzeCrash,
+                    onReanalyze = onReanalyzeCrash,
                     onDeleteCrash = onDeleteCrash,
                     onOpenDiagnostics = onOpenDiagnostics,
                     onCopyCrashText = onCopyCrashText,
@@ -1349,6 +1375,10 @@ private fun LogsTab(
     onExportLog: () -> Unit = {},
     onSaveLog: (() -> Unit)? = null,
     onOpenDiagnostics: (() -> Unit)? = null,
+    /** 复制整份日志到剪贴板（求助时贴给别人的最快方式）。 */
+    onCopyText: ((String) -> Unit)? = null,
+    /** 清空当前显示的日志（只清列表，不删文件）。 */
+    onClearLog: (() -> Unit)? = null,
 ) {
     // ⚠️ key 必须带 state.id：切到另一个实例时组合树可能不销毁（tab 没变），
     // Unit 会让日志/崩溃列表一直显示上一个实例的
@@ -1401,6 +1431,31 @@ private fun LogsTab(
                 QkButton(
                     text = "诊断",
                     onClick = onOpenDiagnostics,
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
+            }
+            if (onCopyText != null) {
+                QkButton(
+                    text = "复制",
+                    onClick = {
+                        val text = state.logs.joinToString("\n")
+                        if (text.isNotEmpty()) {
+                            onCopyText(text)
+                            QkFeedback.show("已复制 ${state.logs.size} 行日志")
+                        }
+                    },
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
+            }
+            if (onClearLog != null) {
+                QkButton(
+                    text = "清空",
+                    onClick = {
+                        onClearLog()
+                        QkFeedback.show("已清空显示（日志文件未删除，可点「重新读取」恢复）")
+                    },
                     tone = QkButtonTone.Text,
                     compact = true,
                 )
@@ -1475,6 +1530,8 @@ private fun CrashTab(
     state: InstanceDetailUiState,
     onLoadCrashes: () -> Unit,
     onAnalyze: (String) -> Unit,
+    /** 强制重算（绕过分析缓存）；不传就退回 [onAnalyze]。 */
+    onReanalyze: ((String) -> Unit)? = null,
     onDeleteCrash: ((String) -> Unit)? = null,
     onOpenDiagnostics: (() -> Unit)? = null,
     /** 复制崩溃报告正文（拿去求助用）。 */
@@ -1491,7 +1548,7 @@ private fun CrashTab(
     if (diag != null && !dismissed) {
         CrashDiagnosisDialog(
             diagnosis = diag,
-            onReanalyze = { onAnalyze(diag.filename) },
+            onReanalyze = { (onReanalyze ?: onAnalyze)(diag.filename) },
             onOpenDiagnostics = onOpenDiagnostics,
             onCopyText = onCopyCrashText,
             onDismiss = { dismissed = true },
