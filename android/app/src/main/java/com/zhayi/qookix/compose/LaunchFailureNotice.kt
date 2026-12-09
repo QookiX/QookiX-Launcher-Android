@@ -6,13 +6,21 @@ import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.zhayi.qookix.R
+import com.zhayi.qookix.compose.bridge.QookixApi
+import com.zhayi.qookix.compose.bridge.RustBridge
+import com.zhayi.qookix.compose.pages.CrashDiagnosisDialog
+import com.zhayi.qookix.compose.pages.CrashDiagnosisUi
+import com.zhayi.qookix.compose.pages.DiagnosticsDialog
+import com.zhayi.qookix.compose.pages.parseCrashDiagnosis
 import com.zhayi.qookix.compose.ui.QkButton
 import com.zhayi.qookix.compose.ui.QkButtonTone
 import org.json.JSONObject
@@ -193,4 +201,96 @@ internal fun LaunchFailureNoticeHost() {
             )
         },
     )
+}
+
+/** 一次崩溃通知（`launch://crash` 的 payload）。 */
+private data class CrashNotice(
+    val instanceId: String,
+    val filename: String,
+    val diagnosis: CrashDiagnosisUi,
+)
+
+/**
+ * 崩溃实时弹窗 —— 桌面端 `CrashDialog.vue` 的等价物。
+ *
+ * ## 为什么要有
+ *
+ * Rust 侧 `crash::report_crash` 在退出码非 0 时会跑一遍规则引擎并写报告文件，
+ * 但在此之前**没有任何地方通知前端**：用户闪退后只能自己进实例页 → 崩溃 tab →
+ * 找最新报告 → 点分析，四步才能看到「是哪个模组/内存/渲染器的问题」。
+ *
+ * 现在报告写完后顺手发一个 `launch://crash`，这里收到就直接把结论弹出来。
+ *
+ * ## 边界
+ *
+ * - 游戏跑在独立的 `GameActivity` 上，本文件挂在启动器的根组合里，所以
+ *   事件到达时弹窗只是**静默入队**，用户按返回键回到启动器才看到 —— 这正是
+ *   想要的效果，不要在游戏上面盖一层对话框。
+ * - payload 里带的是**已经算好的诊断**，不在这里重新分析（避免重复跑规则引擎）。
+ * - 「环境诊断」复用 [DiagnosticsDialog]，和实例详情页里那个是同一份实现。
+ */
+@Composable
+internal fun CrashReportHost(
+    bridge: RustBridge,
+    bridgeReady: Boolean,
+    onOpenInstance: (String) -> Unit = {},
+) {
+    val context = LocalContext.current
+    val api = remember(bridge) { QookixApi(bridge) }
+    var notice by remember { mutableStateOf<CrashNotice?>(null) }
+    var diagnosticsFor by remember { mutableStateOf<String?>(null) }
+
+    DisposableEffect(bridgeReady) {
+        if (!bridgeReady) {
+            onDispose { }
+        } else {
+            val sub = bridge.listen("launch://crash") { payload ->
+                runCatching {
+                    val o = JSONObject(payload)
+                    val diagObj = o.optJSONObject("diagnosis") ?: return@runCatching
+                    val filename = o.optString("filename").ifBlank { "crash-report.txt" }
+                    notice = CrashNotice(
+                        instanceId = o.optString("instanceId"),
+                        filename = filename,
+                        diagnosis = parseCrashDiagnosis(filename, diagObj),
+                    )
+                }.onFailure { Log.w(TAG, "解析 launch://crash 失败", it) }
+            }
+            onDispose { bridge.unlisten(sub) }
+        }
+    }
+
+    fun copy(text: String) {
+        runCatching {
+            context.getSystemService(android.content.ClipboardManager::class.java)
+                ?.setPrimaryClip(android.content.ClipData.newPlainText("QookiX", text))
+        }
+    }
+
+    notice?.let { n ->
+        CrashDiagnosisDialog(
+            diagnosis = n.diagnosis,
+            onOpenInstance = {
+                notice = null
+                onOpenInstance(n.instanceId)
+            },
+            // 先收起崩溃弹窗再开诊断：两个 QkDialog 同时叠着会互相压暗，
+            // 而且诊断弹窗自己就是全屏级的，用户看不到底下的结论。
+            onOpenDiagnostics = {
+                notice = null
+                diagnosticsFor = n.instanceId
+            },
+            onCopyText = ::copy,
+            onDismiss = { notice = null },
+        )
+    }
+
+    diagnosticsFor?.let { id ->
+        DiagnosticsDialog(
+            api = api,
+            instanceId = id,
+            onCopyText = ::copy,
+            onDismiss = { diagnosticsFor = null },
+        )
+    }
 }

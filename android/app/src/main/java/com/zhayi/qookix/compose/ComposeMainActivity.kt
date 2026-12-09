@@ -1638,6 +1638,16 @@ private fun LauncherRoot(bridge: RustBridge, activity: ComposeMainActivity) {
             com.zhayi.qookix.compose.motion.SharedHeroOverlay(origin = androidx.compose.ui.geometry.Offset.Zero)
             FirstRunSetupHost(bridge = bridge, bridgeReady = bridgeReady)
             LaunchFailureNoticeHost()
+            // 崩溃诊断结果弹窗（`launch://crash`）：桌面端 CrashDialog.vue 的等价物。
+            // 放在 LauncherShell 之后，保证它盖在导航与内容之上。
+            CrashReportHost(
+                bridge = bridge,
+                bridgeReady = bridgeReady,
+                onOpenInstance = { id ->
+                    selectedInstanceId = id
+                    navigate(NavDestination.InstanceDetail)
+                },
+            )
         }
         }
     }

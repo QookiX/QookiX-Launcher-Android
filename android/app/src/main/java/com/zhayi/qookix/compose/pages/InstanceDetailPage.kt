@@ -1622,9 +1622,11 @@ private fun CrashTab(
             loading = aiLoading,
             error = aiError,
             analysis = aiResult,
-            onFeedback = { helpful ->
+            onFeedback = { helpful, reason, detail ->
                 val hash = aiResult?.hash ?: return@QookixCrashAiDialog
-                aiScope.launch { runCatching { qookixAccount?.submitCrashAiFeedback(hash, helpful) } }
+                aiScope.launch {
+                    runCatching { qookixAccount?.submitCrashAiFeedback(hash, helpful, reason, detail) }
+                }
             },
             onDismiss = { aiTargetFile = null },
         )

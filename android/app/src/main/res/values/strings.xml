@@ -514,6 +514,9 @@
     <string name="qookix_crash_ai_helpful">有帮助</string>
     <string name="qookix_crash_ai_unhelpful">没帮助</string>
     <string name="qookix_crash_ai_feedback_sent">感谢反馈</string>
+    <string name="qookix_crash_ai_feedback_reason">哪里不准？</string>
+    <string name="qookix_crash_ai_feedback_detail">补充说明（可选）</string>
+    <string name="qookix_crash_ai_feedback_submit">提交反馈</string>
     <string name="qookix_friend_rooms">好友房间</string>
     <string name="qookix_friend_rooms_empty">当前没有可加入的好友房间</string>
     <string name="qookix_friend_room_untitled">未命名房间</string>

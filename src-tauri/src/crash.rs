@@ -49,15 +49,38 @@ pub async fn report_crash(instance_id: &str, exit_code: i32) -> anyhow::Result<(
         content.push_str("\n===== 启动日志（尾部）=====\n");
         content.push_str(&crate::log_export::redact(&tail));
         content.push('\n');
+    }
 
-        let diag = analyze_text(&content, Some(exit_code));
-        if let Some(cause) = diag.causes.first() {
-            content.push_str("\n===== 启动器诊断 =====\n");
-            content.push_str(&format!("{}\n原因：{}\n建议：{}\n", cause.title, cause.reason, cause.advice));
-        }
+    // 诊断一次、两处复用：写进报告文件，同时推给前端。
+    //
+    // 以前这段在 `if !launch_log.is_empty()` 里面，没有启动日志的崩溃
+    // 就完全不做分析（连弹窗都没有可展示的结论）。挪出来之后，
+    // 「退出码非 0」这件事本身就足以给出一个兜底诊断。
+    let diag = analyze_text(&content, Some(exit_code));
+    if let Some(cause) = diag.causes.first() {
+        content.push_str("\n===== 启动器诊断 =====\n");
+        content.push_str(&format!("{}\n原因：{}\n建议：{}\n", cause.title, cause.reason, cause.advice));
     }
 
     fs::write(&crash_file, content).await?;
+
+    // 通知前端：诊断已经出来了，可以立刻弹窗。
+    //
+    // 这是桌面端 `CrashDialog.vue`（监听 `launch://crash`）的等价物 ——
+    // 之前安卓端**没有任何地方发这个事件**，用户闪退后要自己进实例页 →
+    // 崩溃 tab → 找报告 → 点分析，四步才能看到同样的结论。
+    //
+    // 事件在写文件之后发：前端可能会根据 filename 去读原文，
+    // 先发后写有概率读到半截文件。
+    crate::progress::push_ser(
+        "launch://crash",
+        serde_json::json!({
+            "instanceId": instance_id,
+            "exitCode": exit_code,
+            "filename": crash_file.file_name().and_then(|n| n.to_str()).unwrap_or_default(),
+            "diagnosis": diag,
+        }),
+    );
     Ok(())
 }
 

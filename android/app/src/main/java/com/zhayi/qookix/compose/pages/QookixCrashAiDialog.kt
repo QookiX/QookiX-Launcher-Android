@@ -100,16 +100,35 @@ internal fun buildCrashAiPayload(
         .put("log_tail", "")
 }
 
+/**
+ * 「没帮助」的原因选项（与桌面端 `aiFeedbackReasonKeys` 一致）。
+ *
+ * 负面反馈必须带原因 —— 只统计比例没有意义，要知道**差在哪**
+ * （判断错 / 和本地诊断重复 / 太笼统 / 没证据 / 太啰嗦）。
+ */
+private val CrashAiFeedbackReasons = listOf(
+    "wrong" to "判断有误",
+    "repeat" to "和本地诊断重复",
+    "generic" to "结论太笼统",
+    "no_evidence" to "缺少证据",
+    "verbose" to "内容太啰嗦",
+    "other" to "其他",
+)
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun QookixCrashAiDialog(
     filename: String,
     loading: Boolean,
     error: String?,
     analysis: CrashAiAnalysis?,
-    onFeedback: (helpful: Boolean) -> Unit,
+    onFeedback: (helpful: Boolean, reason: String, detail: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var feedbackSent by remember(analysis?.hash) { mutableStateOf(false) }
+    var reasonOpen by remember(analysis?.hash) { mutableStateOf(false) }
+    var reason by remember(analysis?.hash) { mutableStateOf<String?>(null) }
+    var detail by remember(analysis?.hash) { mutableStateOf("") }
 
     QkDialog(
         onDismissRequest = onDismiss,
@@ -190,17 +209,76 @@ internal fun QookixCrashAiDialog(
                             } else {
                                 com.zhayi.qookix.compose.ui.QkButton(
                                     text = stringResource(R.string.qookix_crash_ai_helpful),
-                                    onClick = { feedbackSent = true; onFeedback(true) },
+                                    onClick = {
+                                        feedbackSent = true
+                                        onFeedback(true, "", "")
+                                    },
                                     tone = com.zhayi.qookix.compose.ui.QkButtonTone.Outlined,
                                     compact = true,
                                 )
                                 com.zhayi.qookix.compose.ui.QkButton(
                                     text = stringResource(R.string.qookix_crash_ai_unhelpful),
-                                    onClick = { feedbackSent = true; onFeedback(false) },
+                                    onClick = { reasonOpen = true },
                                     tone = com.zhayi.qookix.compose.ui.QkButtonTone.Outlined,
                                     compact = true,
                                 )
                             }
+                        }
+                    }
+                    // 负面反馈要原因：只统计「多少人点了没帮助」没有意义，
+                    // 得知道差在哪（判断错 / 和本地诊断重复 / 太笼统 / 没证据 / 太啰嗦）。
+                    if (!feedbackSent && reasonOpen && item.hash.length >= 8) {
+                        Text(
+                            stringResource(R.string.qookix_crash_ai_feedback_reason),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        androidx.compose.foundation.layout.FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs),
+                            verticalArrangement = Arrangement.spacedBy(QkSpacing.xs),
+                        ) {
+                            CrashAiFeedbackReasons.forEach { (key, label) ->
+                                com.zhayi.qookix.compose.ui.QkButton(
+                                    text = label,
+                                    onClick = { reason = key },
+                                    tone = if (reason == key) {
+                                        com.zhayi.qookix.compose.ui.QkButtonTone.Tonal
+                                    } else {
+                                        com.zhayi.qookix.compose.ui.QkButtonTone.Outlined
+                                    },
+                                    compact = true,
+                                )
+                            }
+                        }
+                        androidx.compose.material3.OutlinedTextField(
+                            value = detail,
+                            onValueChange = { detail = it.take(300) },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(stringResource(R.string.qookix_crash_ai_feedback_detail)) },
+                            minLines = 2,
+                            maxLines = 4,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
+                            val canSubmit = reason != null
+                            com.zhayi.qookix.compose.ui.QkButton(
+                                text = stringResource(R.string.qookix_crash_ai_feedback_submit),
+                                onClick = {
+                                    if (canSubmit) {
+                                        feedbackSent = true
+                                        reasonOpen = false
+                                        onFeedback(false, reason.orEmpty(), detail.trim())
+                                    }
+                                },
+                                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
+                                enabled = canSubmit,
+                                compact = true,
+                            )
+                            com.zhayi.qookix.compose.ui.QkButton(
+                                text = stringResource(R.string.common_cancel),
+                                onClick = { reasonOpen = false },
+                                tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                                compact = true,
+                            )
                         }
                     }
                 }

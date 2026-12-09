@@ -155,8 +155,14 @@ private fun severityLabel(s: String): String = when (s) {
 @Composable
 fun CrashDiagnosisDialog(
     diagnosis: CrashDiagnosisUi,
-    onReanalyze: () -> Unit,
+    /**
+     * 「重新诊断」。传 null 就不显示这个按钮 ——
+     * 崩溃后自动弹出的场景里结果是刚算出来的，重算没有意义。
+     */
+    onReanalyze: (() -> Unit)? = null,
     onOpenDiagnostics: (() -> Unit)? = null,
+    /** 传了就多一个「打开实例」入口（自动弹窗用，手动打开的场景本来就在实例页）。 */
+    onOpenInstance: (() -> Unit)? = null,
     onCopyText: ((String) -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
@@ -365,6 +371,14 @@ fun CrashDiagnosisDialog(
                 horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs),
                 verticalArrangement = Arrangement.spacedBy(QkSpacing.xs),
             ) {
+                if (onOpenInstance != null) {
+                    QkButton(
+                        text = "打开实例",
+                        onClick = onOpenInstance,
+                        tone = QkButtonTone.Tonal,
+                        compact = true,
+                    )
+                }
                 if (onOpenDiagnostics != null) {
                     QkButton(
                         text = "环境诊断",
@@ -373,12 +387,14 @@ fun CrashDiagnosisDialog(
                         compact = true,
                     )
                 }
-                QkButton(
-                    text = "重新诊断",
-                    onClick = onReanalyze,
-                    tone = QkButtonTone.Text,
-                    compact = true,
-                )
+                if (onReanalyze != null) {
+                    QkButton(
+                        text = "重新诊断",
+                        onClick = onReanalyze,
+                        tone = QkButtonTone.Text,
+                        compact = true,
+                    )
+                }
                 if (onCopyText != null) {
                     QkButton(
                         text = stringResource(R.string.instance_detail_copy),
