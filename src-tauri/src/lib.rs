@@ -58,6 +58,8 @@ mod server_crash;
 mod instance_files;
 mod rcon;
 mod crash;
+mod diagnostics;
+mod cloud_sync;
 mod renderer_health;
 /// 按 MC 版本挑默认渲染器（1.21.x 的 GL4ES 崩溃判断）。
 mod renderer_pick;

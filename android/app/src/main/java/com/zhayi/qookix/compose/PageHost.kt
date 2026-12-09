@@ -1801,6 +1801,9 @@ private fun InstanceDetailRoute(
         settingsCtl.hint = null
     }
 
+    var showDiagnostics by remember { mutableStateOf(false) }
+    var cloudSyncWorld by remember { mutableStateOf<String?>(null) }
+
     InstanceDetailPage(
         state = state,
         onTabChange = { state = state.copy(tab = it) },
@@ -2314,18 +2317,75 @@ private fun InstanceDetailRoute(
             api.analyzeCrashLog(instanceId, file) { r ->
                 r.fold(
                     onSuccess = { o ->
-                        // 分析结果字段名不固定，优先找常见的几个
-                        val text = o.optString("analysis")
-                            .ifBlank { o.optString("summary") }
-                            .ifBlank { o.optString("reason") }
-                            .ifBlank { o.toString(2) }
-                        state = state.copy(crashHint = text)
+                        val diag = com.zhayi.qookix.compose.pages.parseCrashDiagnosis(file, o)
+                        state = state.copy(
+                            crashDiagnosis = diag,
+                            crashHint = diag.toPlainSummary(),
+                        )
                     },
-                    onFailure = { e -> state = state.copy(crashHint = context.getString(R.string.crash_analyze_failed, e.message)) },
+                    onFailure = { e ->
+                        state = state.copy(
+                            crashDiagnosis = null,
+                            crashHint = context.getString(R.string.crash_analyze_failed, e.message),
+                        )
+                    },
                 )
             }
         },
+        onDeleteCrash = { file ->
+            api.deleteCrashLog(instanceId, file) { r ->
+                r.fold(
+                    onSuccess = {
+                        QkFeedback.show("已删除 $file")
+                        api.listCrashLogs(instanceId) { lr ->
+                            lr.onSuccess { arr ->
+                                val list = buildList {
+                                    for (i in 0 until arr.length()) {
+                                        val s = arr.optJSONObject(i)?.optString("filename")
+                                            ?: arr.optString(i)
+                                        if (s.isNotBlank()) add(s)
+                                    }
+                                }
+                                state = state.copy(crashLogs = list)
+                            }
+                        }
+                    },
+                    onFailure = { e -> QkFeedback.show(e.message ?: "删除失败") },
+                )
+            }
+        },
+        onOpenDiagnostics = { showDiagnostics = true },
+        onCloudSync = { w -> cloudSyncWorld = w },
     )
+
+    if (showDiagnostics) {
+        com.zhayi.qookix.compose.pages.DiagnosticsDialog(
+            api = api,
+            instanceId = instanceId,
+            onCopyText = { text ->
+                QookixApi(bridge).writeClipboard(text) { _ ->
+                    QkFeedback.show("已复制到剪贴板")
+                }
+            },
+            onDismiss = { showDiagnostics = false },
+        )
+    }
+
+    cloudSyncWorld?.let { targetWorld ->
+        val mcVersion = state.subtitle.split(" · ").firstOrNull().orEmpty()
+        com.zhayi.qookix.compose.pages.CloudSyncDialog(
+            api = api,
+            bridge = bridge,
+            instanceId = instanceId,
+            instanceName = state.name.ifBlank { instanceId },
+            world = targetWorld,
+            gameVersion = mcVersion,
+            onOpenUrl = { url -> activity?.openExternalUrl(url) },
+            onCopyText = { text -> QookixApi(bridge).writeClipboard(text) { _ -> } },
+            onRestored = { savesReload += 1 },
+            onDismiss = { cloudSyncWorld = null },
+        )
+    }
 
     // 危险操作确认框。放在这里而不是各调用点内联，保证**所有**危险操作
     // 都走同一条确认路径，不会有漏网的。

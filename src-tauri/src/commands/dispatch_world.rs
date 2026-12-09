@@ -16,6 +16,12 @@ pub(crate) const HANDLED: &[&str] = &[
     "list_crash_logs",
     "analyze_crash_log",
     "get_crash_report_content",
+    "delete_crash_log",
+    "collect_diagnostics",
+    "save_diagnostic_report",
+    "list_diagnostic_reports",
+    "read_diagnostic_report",
+    "delete_diagnostic_report",
     "playtime_stats",
     "check_instance_files",
     "repair_instance_files",
@@ -76,6 +82,59 @@ async fn run(cmd: &str, p: &Value) -> String {
             };
             match get_crash_report_content(id, fname).await {
                 Ok(v) => ok(serde_json::Value::String(v)),
+                Err(e) => err(e),
+            }
+        }
+        "delete_crash_log" => {
+            let (Some(id), Some(fname)) =
+                (sarg(p, &["id"]), sarg(p, &["filename"]))
+            else {
+                return err("缺少 id / filename");
+            };
+            match delete_crash_log(id, fname).await {
+                Ok(()) => ok(serde_json::Value::Null),
+                Err(e) => err(e),
+            }
+        }
+        "collect_diagnostics" => {
+            let id = sarg(p, &["instanceId", "instance_id", "id"]);
+            match collect_diagnostics(id).await {
+                Ok(v) => ok(v),
+                Err(e) => err(e),
+            }
+        }
+        "save_diagnostic_report" => {
+            let Some(md) = sarg(p, &["markdown"]) else {
+                return err("缺少 markdown");
+            };
+            let ts = p.get("generatedAt")
+                .or_else(|| p.get("generated_at"))
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0);
+            match save_diagnostic_report(md, ts).await {
+                Ok(v) => ok(serde_json::Value::String(v)),
+                Err(e) => err(e),
+            }
+        }
+        "list_diagnostic_reports" => match list_diagnostic_reports().await {
+            Ok(v) => ok(v),
+            Err(e) => err(e),
+        },
+        "read_diagnostic_report" => {
+            let Some(fname) = sarg(p, &["filename"]) else {
+                return err("缺少 filename");
+            };
+            match read_diagnostic_report(fname).await {
+                Ok(v) => ok(serde_json::Value::String(v)),
+                Err(e) => err(e),
+            }
+        }
+        "delete_diagnostic_report" => {
+            let Some(fname) = sarg(p, &["filename"]) else {
+                return err("缺少 filename");
+            };
+            match delete_diagnostic_report(fname).await {
+                Ok(()) => ok(serde_json::Value::Null),
                 Err(e) => err(e),
             }
         }

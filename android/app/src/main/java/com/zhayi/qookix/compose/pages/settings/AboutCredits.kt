@@ -41,6 +41,12 @@ fun AboutCreditsSection(onOpenUrl: (String) -> Unit) {
             onOpenUrl = onOpenUrl,
         )
         CreditsRow(
+            name = "QookiX Launcher",
+            desc = "",
+            url = "https://github.com/weimosheng/QookiX-Launcher",
+            onOpenUrl = onOpenUrl,
+        )
+        CreditsRow(
             name = "Plain Craft Launcher 2",
             desc = stringResource(R.string.about_credits_pcl2),
             url = "https://github.com/Hex-Dragon/PCL2",
@@ -68,6 +74,12 @@ fun AboutCreditsSection(onOpenUrl: (String) -> Unit) {
             name = "Terracotta",
             desc = stringResource(R.string.about_credits_terracotta),
             url = "https://github.com/burningtnt/Terracotta",
+            onOpenUrl = onOpenUrl,
+        )
+        CreditsRow(
+            name = "Minecraft",
+            desc = "",
+            url = "https://www.minecraft.net/",
             onOpenUrl = onOpenUrl,
             showDivider = false,
         )

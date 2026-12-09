@@ -140,7 +140,15 @@ pub extern "C" fn Java_com_zhayi_qookix_tauri_TauriBridge_nativeInvoke(
             .unwrap_or_default();
         crate::commands::native_invoke(&cmd, &payload)
     }))
-    .unwrap_or_else(|_| r#"{"ok":false,"error":"nativeInvoke panic"}"#.to_string());
+    .unwrap_or_else(|e| {
+        let msg = e
+            .downcast_ref::<&str>()
+            .map(|s| (*s).to_string())
+            .or_else(|| e.downcast_ref::<String>().cloned())
+            .unwrap_or_else(|| "unknown panic".to_string());
+        tracing::error!("nativeInvoke panic: {msg}");
+        format!(r#"{{"ok":false,"error":"nativeInvoke panic: {}"}}"#, msg.replace('"', "'"))
+    });
 
     env.new_string(result)
         .map(|s| s.into_raw())

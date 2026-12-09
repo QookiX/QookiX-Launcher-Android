@@ -127,6 +127,13 @@ src-tauri/gen/
 /COMPOSE-PHASE*.md
 /COMPOSE-*.md
 
+# 本机审计报告（和 docs/ 里的 audit-* 同类，开发过程产物）
+/UI_CONSISTENCY_AUDIT.md
+/AUDIT*.md
+
+# CodeBuddy IDE 的项目数据（记忆、目标锁状态等），只在本机有意义
+/.codebuddy/
+
 # Python 字节码（我跑过一次脚本留下的）
 __pycache__/
 *.pyc

@@ -68,7 +68,15 @@ import com.zhayi.qookix.compose.ui.QkBusy
 import com.zhayi.qookix.compose.ui.QkButton
 import com.zhayi.qookix.compose.ui.QkButtonTone
 import com.zhayi.qookix.compose.ui.QkCard
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.DeleteOutline
+import com.zhayi.qookix.compose.pages.settings.ConfirmDialog
 import com.zhayi.qookix.compose.ui.QkEmpty
+import com.zhayi.qookix.compose.ui.QkIconButton
 import com.zhayi.qookix.compose.ui.QkIconButton
 import com.zhayi.qookix.compose.ui.QkProgressBar
 import com.zhayi.qookix.compose.ui.QkTabContent
@@ -164,6 +172,7 @@ internal fun InstanceDetailPage(
     onLaunchWorld: ((String) -> Unit)? = null,
     /** 正在启动的世界名。 */
     launchingWorld: String? = null,
+    onCloudSync: ((String) -> Unit)? = null,
     // 按键
     onLayoutSelect: (String) -> Unit,
     onLayoutEdit: (String) -> Unit,
@@ -209,6 +218,8 @@ internal fun InstanceDetailPage(
     onSaveLog: (() -> Unit)? = null,
     onLoadCrashes: () -> Unit,
     onAnalyzeCrash: (String) -> Unit,
+    onDeleteCrash: ((String) -> Unit)? = null,
+    onOpenDiagnostics: (() -> Unit)? = null,
     // 实例设置 tab
     settings: InstanceSettingsUiState = InstanceSettingsUiState(),
     onSettingsChange: (InstanceSettingsPatch) -> Unit = {},
@@ -511,6 +522,7 @@ internal fun InstanceDetailPage(
                 onDeleteBackup = onDeleteBackup,
                 onLaunchWorld = onLaunchWorld,
                 launchingWorld = launchingWorld,
+                onCloudSync = onCloudSync,
             )
                 InstanceTab.Keys -> KeysTab(state, onLayoutSelect, onLayoutEdit, onLayoutRename, onLayoutDuplicate, onLayoutDelete, onLayoutImport, onLayoutExport, onLoadControlButtons, onSetControlPassthru)
                 InstanceTab.Content -> ContentTab(
@@ -551,8 +563,17 @@ internal fun InstanceDetailPage(
                     // 传 null 即不渲染该卡；这块信息后面要挪到设置页再看。
                     usage = null,
                 )
-                InstanceTab.Logs -> LogsTab(state, onLoadLog, onExportLog, onSaveLog)
-                InstanceTab.Crash -> CrashTab(state, onLoadCrashes, onAnalyzeCrash, onCopyCrashText, onViewCrashRaw, qookixAccount)
+                InstanceTab.Logs -> LogsTab(state, onLoadLog, onExportLog, onSaveLog, onOpenDiagnostics)
+                InstanceTab.Crash -> CrashTab(
+                    state = state,
+                    onLoadCrashes = onLoadCrashes,
+                    onAnalyze = onAnalyzeCrash,
+                    onDeleteCrash = onDeleteCrash,
+                    onOpenDiagnostics = onOpenDiagnostics,
+                    onCopyCrashText = onCopyCrashText,
+                    onViewRaw = onViewCrashRaw,
+                    qookixAccount = qookixAccount,
+                )
             }
         }
             }   // ← else（推迟一帧的 tab 内容）
@@ -579,6 +600,7 @@ internal fun InstanceDetailPage(
 
 // ── 存档 tab ────────────────────────────────────────────────────────────
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SavesTab(
     state: InstanceDetailUiState,
@@ -589,6 +611,7 @@ private fun SavesTab(
     /** 正在启动的世界名（用于按钮态）。 */
     launchingWorld: String? = null,
     onDeleteBackup: (String, String) -> Unit,
+    onCloudSync: ((String) -> Unit)? = null,
 ) {
     when {
         state.loading -> Column(modifier = Modifier.padding(QkSpacing.lg)) {
@@ -598,13 +621,38 @@ private fun SavesTab(
             QkEmpty(
                 text = stringResource(R.string.instance_detail_no_saves_title),
                 hint = stringResource(R.string.instance_detail_no_saves_desc),
+                actionText = if (onCloudSync != null) "从云端恢复存档" else null,
+                onAction = onCloudSync?.let { cb -> { cb("") } },
             )
         }
-        else -> LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(QkSpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
-        ) {
+        else -> Column(modifier = Modifier.fillMaxSize()) {
+            if (onCloudSync != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = QkSpacing.lg, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "共 ${state.worlds.size} 个存档",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    QkButton(
+                        text = "云端恢复",
+                        onClick = { onCloudSync("") },
+                        tone = QkButtonTone.Text,
+                        icon = Icons.Filled.CloudDownload,
+                        compact = true,
+                    )
+                }
+            }
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = QkSpacing.lg, vertical = QkSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
+            ) {
             items(state.worlds, key = { it.name }) { w ->
                 QkCard(
                     modifier = Modifier.fillMaxWidth().animateItem(),
@@ -628,7 +676,10 @@ private fun SavesTab(
                         )
                     }
                     Spacer(Modifier.height(QkSpacing.sm))
-                    Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(QkSpacing.xs),
+                    ) {
                         if (onLaunchWorld != null) {
                             QkButton(
                                 text = stringResource(R.string.instance_detail_enter_world),
@@ -647,6 +698,15 @@ private fun SavesTab(
                             icon = Icons.Filled.Save,
                             compact = true,
                         )
+                        if (onCloudSync != null) {
+                            QkButton(
+                                text = "云同步",
+                                onClick = { onCloudSync(w.name) },
+                                tone = QkButtonTone.Tonal,
+                                icon = Icons.Filled.CloudSync,
+                                compact = true,
+                            )
+                        }
                         if (w.backups.isNotEmpty()) {
                             QkButton(
                                 text = stringResource(R.string.instance_detail_restore_latest),
@@ -691,6 +751,7 @@ private fun SavesTab(
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -1286,10 +1347,18 @@ private fun LogsTab(
     onLoadLog: () -> Unit,
     onExportLog: () -> Unit = {},
     onSaveLog: (() -> Unit)? = null,
+    onOpenDiagnostics: (() -> Unit)? = null,
 ) {
     // ⚠️ key 必须带 state.id：切到另一个实例时组合树可能不销毁（tab 没变），
     // Unit 会让日志/崩溃列表一直显示上一个实例的
     LaunchedEffect(state.id) { onLoadLog() }
+    val listState = rememberLazyListState()
+    val logScope = rememberCoroutineScope()
+    LaunchedEffect(state.logs.size) {
+        if (state.logs.isNotEmpty()) {
+            listState.scrollToItem(state.logs.lastIndex)
+        }
+    }
 
     if (state.logs.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1300,6 +1369,15 @@ private fun LogsTab(
                     actionText = stringResource(R.string.instance_detail_reload),
                     onAction = onLoadLog,
                 )
+                if (onOpenDiagnostics != null) {
+                    Spacer(Modifier.height(QkSpacing.sm))
+                    QkButton(
+                        text = "环境诊断",
+                        onClick = onOpenDiagnostics,
+                        tone = QkButtonTone.Tonal,
+                        compact = true,
+                    )
+                }
             }
         }
         return
@@ -1317,6 +1395,24 @@ private fun LogsTab(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
+            )
+            if (onOpenDiagnostics != null) {
+                QkButton(
+                    text = "诊断",
+                    onClick = onOpenDiagnostics,
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
+            }
+            QkButton(
+                text = "到底部",
+                onClick = {
+                    logScope.launch {
+                        if (state.logs.isNotEmpty()) listState.animateScrollToItem(state.logs.lastIndex)
+                    }
+                },
+                tone = QkButtonTone.Text,
+                compact = true,
             )
             QkButton(
                 text = stringResource(R.string.instance_detail_export_log),
@@ -1340,6 +1436,7 @@ private fun LogsTab(
             )
         }
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = QkSpacing.sm, vertical = QkSpacing.xxs),
         ) {
@@ -1377,6 +1474,8 @@ private fun CrashTab(
     state: InstanceDetailUiState,
     onLoadCrashes: () -> Unit,
     onAnalyze: (String) -> Unit,
+    onDeleteCrash: ((String) -> Unit)? = null,
+    onOpenDiagnostics: (() -> Unit)? = null,
     /** 复制崩溃报告正文（拿去求助用）。 */
     onCopyCrashText: ((String) -> Unit)? = null,
     /** 查看崩溃报告原文（2026-10-21 补：getCrashReportContent 一直没 UI）。 */
@@ -1385,20 +1484,22 @@ private fun CrashTab(
 ) {
     LaunchedEffect(state.id) { onLoadCrashes() }
 
-    // 分析结果弹层。结果由 state.crashHint 承载，用局部 dismissed 标记避免重复弹出。
-    // ⚠️ 2026-10-29（外部审计 B22 核实成立）：`remember { }` 不带 key ——
-    // 用户关掉一次崩溃分析后 dismissed 永久为 true，之后**新的**崩溃结果
-    // 也不会再弹（得退出实例详情重进才恢复）。用 crashHint 做 key：
-    // 内容变了就是新结果，自动复位成「未关闭」。
-    var dismissed by remember(state.crashHint) { mutableStateOf(false) }
-    if (state.crashHint.isNotBlank() && !dismissed) {
+    // 分析结果弹层。结果由 state.crashDiagnosis / crashHint 承载。
+    var dismissed by remember(state.crashHint, state.crashDiagnosis) { mutableStateOf(false) }
+    val diag = state.crashDiagnosis
+    if (diag != null && !dismissed) {
+        CrashDiagnosisDialog(
+            diagnosis = diag,
+            onReanalyze = { onAnalyze(diag.filename) },
+            onOpenDiagnostics = onOpenDiagnostics,
+            onCopyText = onCopyCrashText,
+            onDismiss = { dismissed = true },
+        )
+    } else if (state.crashHint.isNotBlank() && !dismissed) {
         CrashReportDialog(
             title = stringResource(R.string.instance_detail_crash_analysis),
             body = state.crashHint,
             onDismiss = { dismissed = true },
-            // 崩溃报告是「要拿去求助」的内容，必须能复制（旧 UI 的 copyRaw）。
-            // 走 Rust 的 write_clipboard 桥 —— WebView 的 clipboard API 在这台设备上
-            // 没给权限（旧 UI 的 CodeEditor 注释里记过）。
             onCopy = onCopyCrashText?.let { cb -> { cb(state.crashHint) } },
         )
     }
@@ -1418,12 +1519,22 @@ private fun CrashTab(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(QkSpacing.md))
-                QkButton(
-                    text = stringResource(R.string.instance_detail_recheck),
-                    onClick = onLoadCrashes,
-                    tone = QkButtonTone.Tonal,
-                    compact = true,
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm)) {
+                    QkButton(
+                        text = stringResource(R.string.instance_detail_recheck),
+                        onClick = onLoadCrashes,
+                        tone = QkButtonTone.Tonal,
+                        compact = true,
+                    )
+                    if (onOpenDiagnostics != null) {
+                        QkButton(
+                            text = "环境诊断报告",
+                            onClick = onOpenDiagnostics,
+                            tone = QkButtonTone.Outlined,
+                            compact = true,
+                        )
+                    }
+                }
             }
         }
         return
@@ -1526,11 +1637,54 @@ private fun CrashTab(
         )
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(QkSpacing.lg),
-        verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
-    ) {
+    var pendingDeleteCrash by remember { mutableStateOf<String?>(null) }
+    pendingDeleteCrash?.let { fname ->
+        ConfirmDialog(
+            title = "删除崩溃报告",
+            message = "确定删除 $fname？删除后无法恢复。",
+            confirmText = "删除",
+            danger = true,
+            onDismiss = { pendingDeleteCrash = null },
+            onConfirm = {
+                pendingDeleteCrash = null
+                onDeleteCrash?.invoke(fname)
+            },
+        )
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = QkSpacing.lg, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "共 ${state.crashLogs.size} 份报告",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            if (onOpenDiagnostics != null) {
+                QkButton(
+                    text = "环境诊断",
+                    onClick = onOpenDiagnostics,
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
+            }
+            QkButton(
+                text = stringResource(R.string.instance_detail_refresh),
+                onClick = onLoadCrashes,
+                tone = QkButtonTone.Text,
+                compact = true,
+            )
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = QkSpacing.lg, vertical = QkSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
+        ) {
         // 报告名唯一，显式 key 避免列表刷新时按位置复用错位
         items(state.crashLogs, key = { it }) { name ->
             QkCard(
@@ -1590,8 +1744,17 @@ private fun CrashTab(
                         tone = QkButtonTone.Outlined,
                         compact = true,
                     )
+                    if (onDeleteCrash != null) {
+                        QkIconButton(
+                            icon = Icons.Filled.DeleteOutline,
+                            contentDescription = "删除崩溃报告",
+                            onClick = { pendingDeleteCrash = name },
+                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                    }
                 }
             }
+        }
         }
     }
 }
@@ -1784,6 +1947,7 @@ data class InstanceDetailUiState(
     val crashLogs: List<String> = emptyList(),
     /** 崩溃分析结果（点「分析」后由外层写入）。 */
     val crashHint: String = "",
+    val crashDiagnosis: CrashDiagnosisUi? = null,
 )
 
 /**

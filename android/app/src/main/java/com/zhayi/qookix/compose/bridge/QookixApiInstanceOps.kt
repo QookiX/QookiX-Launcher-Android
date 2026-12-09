@@ -227,3 +227,39 @@ fun QookixApi.getCrashReportContent(
     onResult: (Result<String>) -> Unit,
 ) = call("get_crash_report_content", JSONObject().put("id", instanceId).put("filename", filename), onResult)
 
+/** 删除单个崩溃报告或 JVM 错误日志。 */
+fun QookixApi.deleteCrashLog(
+    instanceId: String,
+    filename: String,
+    onResult: (Result<String>) -> Unit,
+) = call("delete_crash_log", JSONObject().put("id", instanceId).put("filename", filename), onResult)
+
+/** 采集全量环境诊断报告（含脱敏与最近日志/崩溃）。 */
+fun QookixApi.collectDiagnostics(
+    instanceId: String? = null,
+    onResult: (Result<JSONObject>) -> Unit,
+) = callObj("collect_diagnostics", JSONObject().put("instanceId", instanceId ?: JSONObject.NULL), onResult)
+
+/** 保存诊断报告到本地历史目录。 */
+fun QookixApi.saveDiagnosticReport(
+    markdown: String,
+    generatedAt: Long,
+    onResult: (Result<String>) -> Unit,
+) = call(
+    "save_diagnostic_report",
+    JSONObject().put("markdown", markdown).put("generatedAt", generatedAt),
+    onResult,
+)
+
+/** 列出已保存的历史诊断报告。 */
+fun QookixApi.listDiagnosticReports(onResult: (Result<JSONArray>) -> Unit) =
+    callArr("list_diagnostic_reports", null, onResult)
+
+/** 读取历史诊断报告原文。 */
+fun QookixApi.readDiagnosticReport(filename: String, onResult: (Result<String>) -> Unit) =
+    call("read_diagnostic_report", JSONObject().put("filename", filename), onResult)
+
+/** 删除历史诊断报告。 */
+fun QookixApi.deleteDiagnosticReport(filename: String, onResult: (Result<String>) -> Unit) =
+    call("delete_diagnostic_report", JSONObject().put("filename", filename), onResult)
+

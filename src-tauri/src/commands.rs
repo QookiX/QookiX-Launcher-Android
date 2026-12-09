@@ -11,6 +11,7 @@ mod dispatch_files;
 mod dispatch_server;
 mod dispatch_account;
 mod dispatch_lan;
+mod dispatch_cloud;
 
 use crate::models::*;
 use crate::settings;
@@ -233,6 +234,9 @@ pub fn native_invoke(cmd: &str, payload: &str) -> String {
             return r;
         }
         if let Some(r) = dispatch_lan::dispatch(cmd, &p).await {
+            return r;
+        }
+        if let Some(r) = dispatch_cloud::dispatch(cmd, &p).await {
             return r;
         }
         match cmd {
@@ -904,6 +908,26 @@ pub async fn analyze_crash_log(id: String, filename: String) -> Result<CrashDiag
 }
 pub async fn get_crash_report_content(id: String, filename: String) -> Result<String, String> {
     crash::get_report_content(&id, &filename).await
+}
+pub async fn delete_crash_log(id: String, filename: String) -> Result<(), String> {
+    crash::delete_crash_log(&id, &filename).await
+}
+
+// ==================== Diagnostics (全量环境诊断) ====================
+pub async fn collect_diagnostics(instance_id: Option<String>) -> Result<crate::diagnostics::DiagnosticReport, String> {
+    crate::diagnostics::collect(instance_id).await
+}
+pub async fn save_diagnostic_report(markdown: String, generated_at: u64) -> Result<String, String> {
+    crate::diagnostics::save_report(&markdown, generated_at).await
+}
+pub async fn list_diagnostic_reports() -> Result<Vec<crate::diagnostics::DiagnosticReportEntry>, String> {
+    crate::diagnostics::list_reports().await
+}
+pub async fn read_diagnostic_report(filename: String) -> Result<String, String> {
+    crate::diagnostics::read_report(&filename).await
+}
+pub async fn delete_diagnostic_report(filename: String) -> Result<(), String> {
+    crate::diagnostics::delete_report(&filename).await
 }
 
 // ==================== Skins (皮肤中心) ====================
