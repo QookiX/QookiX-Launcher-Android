@@ -1,6 +1,12 @@
 package com.zhayi.qookix.compose.pages.settings
 
+import com.zhayi.qookix.compose.theme.Hsl
 import com.zhayi.qookix.compose.theme.QkSpacing
+import com.zhayi.qookix.compose.theme.QookiXGold
+import com.zhayi.qookix.compose.theme.parseHexColorOrNull
+import com.zhayi.qookix.compose.theme.toColor
+import com.zhayi.qookix.compose.theme.toHex
+import com.zhayi.qookix.compose.theme.toHsl
 import com.zhayi.qookix.compose.ui.QkButton
 import com.zhayi.qookix.compose.ui.QkButtonTone
 
@@ -44,9 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.zhayi.qookix.R
-import kotlin.math.abs
-import kotlin.math.max
-import kotlin.math.min
+
 
 /**
  * 「外观」设置子页。
@@ -616,57 +620,7 @@ private fun ThemeColorSwatch(
     ) {}
 }
 
-/** 解析 `#RRGGBB` / `#AARRGGBB`；失败返回 null。 */
-internal fun parseHexColorOrNull(hex: String): Color? {
-    val h = hex.trim().removePrefix("#")
-    val v = h.toLongOrNull(16) ?: return null
-    return when (h.length) {
-        6 -> Color(0xFF000000L or v)
-        8 -> Color(v)
-        else -> null
-    }
-}
 
-/** 把 HSL 转成 `#RRGGBB`。 */
-private fun hslToHex(hDeg: Float, sPct: Float, lPct: Float): String {
-    val h = ((hDeg % 360f) + 360f) % 360f
-    val s = (sPct / 100f).coerceIn(0f, 1f)
-    val l = (lPct / 100f).coerceIn(0f, 1f)
-    val c = (1f - abs(2f * l - 1f)) * s
-    val x = c * (1f - abs(((h / 60f) % 2f) - 1f))
-    val m = l - c / 2f
-    val (r1, g1, b1) = when {
-        h < 60f -> Triple(c, x, 0f)
-        h < 120f -> Triple(x, c, 0f)
-        h < 180f -> Triple(0f, c, x)
-        h < 240f -> Triple(0f, x, c)
-        h < 300f -> Triple(x, 0f, c)
-        else -> Triple(c, 0f, x)
-    }
-    fun ch(v: Float) = (min(1f, max(0f, v + m)) * 255f + 0.5f).toInt()
-    // 必须固定 Locale.US：阿拉伯语等 locale 下 %X 会输出本地数字，parseHexColor 直接失败
-    return String.format(java.util.Locale.US, "#%02X%02X%02X", ch(r1), ch(g1), ch(b1))
-}
-/** 从 `#RRGGBB` 粗略反推 HSL（用于打开面板时预置滑杆位置）。 */
-private fun hexToHsl(hex: String): Triple<Float, Float, Float> {
-    val h = hex.trim().removePrefix("#")
-    val v = h.toLongOrNull(16) ?: 0xE89A4BL
-    val r = ((v shr 16) and 0xFF) / 255f
-    val g = ((v shr 8) and 0xFF) / 255f
-    val b = (v and 0xFF) / 255f
-    val mx = max(r, max(g, b))
-    val mn = min(r, min(g, b))
-    val l = (mx + mn) / 2f
-    val d = mx - mn
-    if (d == 0f) return Triple(0f, 0f, l * 100f)
-    val s = d / (1f - abs(2f * l - 1f))
-    val hDeg = when (mx) {
-        r -> 60f * (((g - b) / d) % 6f)
-        g -> 60f * (((b - r) / d) + 2f)
-        else -> 60f * (((r - g) / d) + 4f)
-    }
-    return Triple(((hDeg % 360f) + 360f) % 360f, s * 100f, l * 100f)
-}
 
 /**
  * 自定义取色面板（HSL 三滑杆）。
@@ -682,11 +636,13 @@ private fun HslColorPickerDialog(
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val start = remember { hexToHsl(initial) }
-    var h by remember { mutableStateOf(start.first) }
-    var s by remember { mutableStateOf(start.second) }
-    var l by remember { mutableStateOf(start.third) }
-    val hex = hslToHex(h, s, l)
+    // 滑杆用「0~360 度 / 0~100」这个人类习惯的单位表达，只在边界上和
+    // 统一的 [Hsl]（全部 0..1）换算一次 —— 不再各写一份 RGB↔HSL。
+    val start = remember { (parseHexColorOrNull(initial) ?: QookiXGold).toHsl() }
+    var h by remember { mutableStateOf(start.h * 360f) }
+    var s by remember { mutableStateOf(start.s * 100f) }
+    var l by remember { mutableStateOf(start.l * 100f) }
+    val hex = Hsl(h / 360f, s / 100f, l / 100f).toColor().toHex()
 
     QkDialog(
         onDismissRequest = onDismiss,

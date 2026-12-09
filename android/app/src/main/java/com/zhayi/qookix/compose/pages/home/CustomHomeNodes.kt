@@ -61,7 +61,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.zhayi.qookix.R
 import com.zhayi.qookix.compose.motion.QookiX
-import com.zhayi.qookix.compose.pages.settings.parseHexColorOrNull
+import com.zhayi.qookix.compose.theme.parseHexColorOrNull
 import com.zhayi.qookix.compose.theme.QkSpacing
 import com.zhayi.qookix.compose.ui.QkButton
 import com.zhayi.qookix.compose.ui.QkButtonTone

@@ -1,23 +1,9 @@
 package com.zhayi.qookix.compose.pages
 
 import com.zhayi.qookix.compose.theme.QkSpacing
-import com.zhayi.qookix.compose.theme.QkRadius
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
-import com.zhayi.qookix.compose.motion.pressScale
-import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -26,59 +12,44 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import com.zhayi.qookix.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.zhayi.qookix.R
 import com.zhayi.qookix.compose.ui.QkAppear
 import com.zhayi.qookix.compose.ui.QkButton
 import com.zhayi.qookix.compose.ui.QkButtonTone
 import com.zhayi.qookix.compose.ui.QkCard
 import com.zhayi.qookix.compose.ui.QkProgressBar
 import com.zhayi.qookix.compose.ui.QkSection
+import com.zhayi.qookix.compose.ui.scaledScreenWidthDp
 
 /**
  * 首页（门面）。
  *
  * ── 设计取向：游戏启动器的门面感 ────────────────────────────────────────
- * 这是用户明确要的「混合风格」里的**游戏感那一半**：
- *   - 左侧：当前实例的**主卡片** —— 大、突出、带醒目的「启动游戏」大按钮
- *   - 右侧：最近实例的横向卡片列表 + 进行中任务 + 最新新闻
+ * 横屏（本项目优先）下左右分栏：
+ *   - 左栏：当前实例的**满幅封面主卡**，文字与「启动游戏」按钮压在图上；
+ *   - 右栏：置顶 / 最近实例的**封面网格** + 进行中任务 + 最新新闻。
  *
- * 横屏（本项目优先）下左右分栏；竖屏时自然堆叠成单列。
- *
- * ── 为什么这样布局 ─────────────────────────────────────────────────────
- * 横屏宽度充裕（本机 ~1800dp 可用宽），把「当前实例 + 启动」放左侧固定宽度，
- * 视线不用横跨整屏就能完成最高频动作；右侧放次要信息（可滚动）。
- *
- * 全部用 MD3 组件：Card / Button / LinearProgressIndicator，
- * 靠 surface-container 明度差分层，不画描边。
+ * ── 2026-12-09 版式重做 ────────────────────────────────────────────────
+ * 上一版是「左侧一个居中卡片 + 右侧一排 150dp 小卡」。实测两个问题：
+ *   1. 左栏被 `coerceIn(300, 420)` 夹在 420dp，横屏 853dp 下只占 42%，
+ *      屏幕上没有任何一处占据视觉重心 —— 全屏都是同构的小块，看着"空"；
+ *   2. 右栏的横排小卡只有 150dp 宽，封面根本看不清，退化成图标 + 两行字。
+ * 现在左栏放到 46%（320~480dp），右栏按可用宽度自动 1/2/3 列封面网格。
  */
 @Composable
 fun HomePage(
@@ -98,108 +69,77 @@ fun HomePage(
 ) {
     // ── 响应式：横屏左右分栏，竖屏改单列 ────────────────────────────────
     //
-    // ⚠️ 2026-10-15 真机竖屏实测：左栏原写死 width(360.dp)，而竖屏可用宽度只有 384dp，
-    // 右栏只剩 24dp，文字被压成竖条。判据用「宽度够不够并排」而不是「是不是竖屏」。
     // ⚠️ 用缩放感知的宽度：界面缩放 125% 时 853dp 横屏实际只剩 682dp，
-    // 按原始 screenWidthDp 判断会让左栏（42%）算得过宽、右栏溢出。
-    val scaledW = com.zhayi.qookix.compose.ui.scaledScreenWidthDp()
+    // 按原始 screenWidthDp 判断会让左栏（比例算）算得过宽、右栏溢出。
+    val scaledW = scaledScreenWidthDp()
     val compactHero = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 430
     val wideEnough = scaledW >= 600
 
     if (wideEnough) {
+        // 主卡宽度：可用宽（总宽 - 侧栏 88 - 左右各 20 边距）的 46%，
+        // 并保证右栏至少还剩三张卡的宽度才不缩小主卡。
+        val heroW = (scaledW * 0.46f).coerceIn(320f, 480f)
         Row(modifier = Modifier.fillMaxSize()) {
-            // ── 左栏：当前实例主卡片（门面）─────────────────────────────
             Column(
                 modifier = Modifier
-                    // ⚠️ 2026-10-18：左栏宽度改为「可用宽度的 42%，夹在 300~420dp」。
-                    // 写死 360dp 时，600~720dp 的窄平板/分屏下右栏只剩 240~360，
-                    // 卡片长文本开始逐字换行，更窄时内容直接被挤出边界。
-                    .width(
-                        (scaledW * 0.42f).coerceIn(300f, 420f).dp,
-                    )
+                    .width(heroW.dp)
                     .fillMaxHeight()
-                    .verticalScroll(rememberScrollState())
-                    .padding(QkSpacing.lg),
+                    // 注意：这里**不能**加 verticalScroll ——
+                    // 主卡用 fillMaxSize 吃掉剩余高度，放进滚动容器会被测成无限高。
+                    // 左栏只有这一张卡，本来也不需要滚动。
+                    .padding(start = QkSpacing.lg, top = QkSpacing.lg, bottom = QkSpacing.lg),
             ) {
-                QkAppear(scope = "home", index = 0) {
-                    CurrentInstanceCard(
-                        inst = state.current,
-                        launching = state.launching,
-                        launchStage = launchStage,
-                        launchProgress = launchProgress,
-                        running = state.current?.id == state.runningInstanceId,
-                        onLaunch = onLaunch,
-                        onSwitch = onSwitchInstance,
-                        onCreateInstance = onCreateInstance,
-                        compact = compactHero,
-                    )
-                }
+                CurrentInstanceCard(
+                    inst = state.current,
+                    launching = state.launching,
+                    launchStage = launchStage,
+                    launchProgress = launchProgress,
+                    running = state.current?.id == state.runningInstanceId,
+                    onLaunch = onLaunch,
+                    onSwitch = onSwitchInstance,
+                    onCreateInstance = onCreateInstance,
+                    compact = compactHero,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
 
             // ── 右栏：次要信息 ───────────────────────────────────────────
+            // 右栏可用宽 = 总宽 - 侧栏 - 页面左右边距 - 主卡 - 两栏之间的 20dp
+            val rightW = scaledW - 88f - QkSpacing.lg.value * 2 - heroW - QkSpacing.lg.value
+            val columns = when {
+                rightW >= 520f -> 3
+                rightW >= 290f -> 2
+                else -> 1
+            }
             Column(
                 modifier = Modifier
-                    // ⚠️ weight(1f) 而非 fillMaxSize()：左边是固定 360dp 的实例栏，
-                    // fillMaxSize() 会和它抢宽度（竖屏/大缩放时右栏被压成一条）。
                     .weight(1f)
                     .fillMaxHeight()
                     .verticalScroll(rememberScrollState())
-                    // start 原来是 QkSpacing.xxs（4dp）—— 右栏几乎贴着主卡片，
-                    // 两个区块看起来是"一个整体被切开"，不是"两块独立内容"。
-                    // ZL2 的留白是 20dp 起，这里对齐。
-                    .padding(start = QkSpacing.lg, end = QkSpacing.lg, top = QkSpacing.lg, bottom = QkSpacing.lg),
+                    .padding(
+                        start = QkSpacing.lg,
+                        end = QkSpacing.lg,
+                        top = QkSpacing.lg,
+                        bottom = QkSpacing.lg,
+                    ),
                 verticalArrangement = Arrangement.spacedBy(QkSpacing.lg),
             ) {
-                // 置顶实例（2026-10-21 补：getPins/setPins 一直没 UI）
-                if (state.pinned.isNotEmpty()) {
-                    QkSection(stringResource(R.string.home_pinned))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm)) {
-                        itemsIndexed(state.pinned, key = { _, it -> it.id }) { index, inst ->
-                            QkAppear(scope = "home", index = index) {
-                                RecentInstanceCard(inst) { onOpenInstance(inst.id) }
-                            }
-                        }
-                    }
-                }
-                // 横屏时「最近实例」用横向滚动更省纵向空间
-                if (state.recent.isNotEmpty()) {
-                    QkSection(stringResource(R.string.home_recent_instances))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm)) {
-                        itemsIndexed(state.recent, key = { _, it -> it.id }) { index, inst ->
-                            // 统一走 QkAppear（全项目唯一一套入场）。
-                            // 和实例列表的 QkAppear 是两套实现（时长/曲线都不同）。
-                            QkAppear(index = index, scope = "home") {
-                                RecentInstanceCard(inst) { onOpenInstance(inst.id) }
-                            }
-                        }
-                    }
-                }
-
-                if (state.tasks.isNotEmpty()) {
-                    QkSection(stringResource(R.string.home_in_progress))
-                    state.tasks.forEach { t -> TaskRow(t, onCancel = { onCancelTask(t.id) }) }
-                }
-
-                if (state.news.isNotEmpty()) {
-                    QkSection(
-                        title = stringResource(R.string.home_latest_news),
-                        actionText = stringResource(R.string.home_view_all),
-                        onAction = onOpenNews,
-                    )
-                    state.news.take(4).forEach { n -> NewsRow(n) }
-                }
-
-                // ⚠️ 这里原来还有一次 `EmptyHint()` —— 与上面 HeroCard 的空态分支
-                // **重复显示同样的话**。实机验证（2026-10-14）看到的效果是：
-                // 卡片里正常显示两行，右侧还多出一列被挤成竖排的同样文字。
-                // 空态由 HeroCard 一处承担就够了，这里不再重复。
+                HomeSecondaryContent(
+                    state = state,
+                    columns = columns,
+                    onOpenInstance = onOpenInstance,
+                    onOpenNews = onOpenNews,
+                    onCancelTask = onCancelTask,
+                )
             }
         }
     } else {
         // ── 窄屏（竖屏 / 小窗）：单列纵向排布 ──────────────────────────
         //
-        // 主卡片 + 次要信息依次堆叠、整页滚动。
-        // 窄屏下并排必然把内容压扁，纵向排列是唯一可读的选择。
+        // 主卡 + 次要信息依次堆叠、整页滚动。
+        // ⚠️ 主卡在这种场景下用 aspectRatio 定死高度：父容器是滚动容器，
+        // 主卡内部的 fillMaxSize 拿不到有界高度。4:3 是「竖屏里够高、
+        // 又不至于把首屏全占满」的折中。
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -210,50 +150,62 @@ fun HomePage(
                 CurrentInstanceCard(
                     inst = state.current,
                     launching = state.launching,
-                        launchStage = launchStage,
-                        launchProgress = launchProgress,
+                    launchStage = launchStage,
+                    launchProgress = launchProgress,
                     running = state.current?.id == state.runningInstanceId,
                     onLaunch = onLaunch,
                     onSwitch = onSwitchInstance,
                     onCreateInstance = onCreateInstance,
+                    compact = true,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f),
                 )
             }
 
             Spacer(Modifier.height(QkSpacing.lg))
-            HomeSecondaryContent(state, onOpenInstance, onOpenNews, onCancelTask)
+            HomeSecondaryContent(
+                state = state,
+                columns = 2,
+                onOpenInstance = onOpenInstance,
+                onOpenNews = onOpenNews,
+                onCancelTask = onCancelTask,
+            )
         }
     }
 }
 
 /**
- * 首页次要区（最近实例 / 进行中 / 最新新闻）。
+ * 首页次要区（置顶 / 最近实例 / 进行中 / 最新新闻 / 游玩统计）。
  *
  * 抽出来是为了**横屏右栏**与**窄屏单列**共用同一份内容 ——
  * 否则两套布局各写一遍，将来加一个区块就会漏掉一边。
+ *
+ * @param columns 实例网格列数。由调用方按实际可用宽度决定，这里不做猜测。
  */
 @Composable
 private fun HomeSecondaryContent(
     state: HomeUiState,
+    columns: Int,
     onOpenInstance: (String) -> Unit,
     onOpenNews: () -> Unit,
     onCancelTask: (Long) -> Unit = {},
 ) {
     if (state.pinned.isNotEmpty()) {
         QkSection(stringResource(R.string.home_pinned))
-        state.pinned.forEach { inst ->
-            RecentInstanceCard(inst) { onOpenInstance(inst.id) }
-            Spacer(Modifier.height(QkSpacing.sm))
-        }
+        InstanceGrid(
+            instances = state.pinned,
+            columns = columns,
+            onOpen = onOpenInstance,
+            scope = "home_pinned",
+        )
     }
     if (state.recent.isNotEmpty()) {
         QkSection(stringResource(R.string.home_recent_instances))
-        // 横屏时用横向滚动更省纵向空间；窄屏用纵向列表更易读。
-        // 这里统一走纵向 —— 窄屏是它的主场，横屏下也只是多占一点高度。
-        state.recent.forEachIndexed { index, inst ->
-            QkAppear(index = index, scope = "home") {
-                RecentInstanceCard(inst) { onOpenInstance(inst.id) }
-            }
-        }
+        InstanceGrid(
+            instances = state.recent,
+            columns = columns,
+            onOpen = onOpenInstance,
+            scope = "home",
+        )
     }
 
     if (state.tasks.isNotEmpty()) {
@@ -387,13 +339,3 @@ data class HomeUiState(
     /** 总游玩时长（秒）；0 = 不显示统计卡。 */
     val playtimeSeconds: Long = 0L,
 )
-
-/**
- * 由实例名生成图标短标记。
- *
- * 实例名常是版本号（「26.3」「1.20.1」）或带前缀的名字（「Fabric 1.20.1」）。
- * 规则：
- *   - 有字母 → 取首个字母（大写）
- *   - 纯数字/版本号 → 取主版本号（「26.3」→「26」），最多 2 字符
- * 目的是让图标一眼可辨，而不是孤零零一个 "2"。
- */

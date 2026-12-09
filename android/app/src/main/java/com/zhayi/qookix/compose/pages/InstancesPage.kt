@@ -5,6 +5,8 @@ import com.zhayi.qookix.compose.bridge.*
 import com.zhayi.qookix.compose.theme.QkSpacing
 
 import com.zhayi.qookix.compose.theme.QkRadius
+import com.zhayi.qookix.compose.theme.parseHexColorOrNull
+import com.zhayi.qookix.compose.ui.iconGlyph
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -455,7 +457,7 @@ private fun InstanceCard(
     // ── 共享元素：起飞点（2026-10-27）─────────────────────────────────
     // 图标在窗口里的位置 + 颜色，点击瞬间交给 SharedHero；详情页 hero 布局完
     // 后上报落点，浮层才开始飞（两段式，避免"先飞到占位位置再跳一下"）。
-    val iconBg = parseHexColor(inst.colorHex) ?: MaterialTheme.colorScheme.primaryContainer
+    val iconBg = parseHexColorOrNull(inst.colorHex) ?: MaterialTheme.colorScheme.primaryContainer
     val iconFg = MaterialTheme.colorScheme.onPrimaryContainer
     var iconRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     // LocalDensity.current 是 @Composable 的读取，不能写在点击回调里 —— 先取好。
@@ -545,7 +547,7 @@ private fun InstanceCard(
                     Surface(
                         modifier = Modifier.fillMaxSize(),
                         shape = RoundedCornerShape(QkRadius.medium),
-                        color = parseHexColor(inst.colorHex)
+                        color = parseHexColorOrNull(inst.colorHex)
                             ?: MaterialTheme.colorScheme.primaryContainer,
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -619,22 +621,6 @@ private fun InstanceCard(
                 )
             }
         }
-    }
-}
-
-/** 解析 "#RRGGBB" 形式的颜色；失败返回 null。 */
-private fun parseHexColor(hex: String?): Color? {
-    if (hex.isNullOrBlank()) return null
-    return try {
-        val s = hex.removePrefix("#")
-        val v = s.toLong(16)
-        when (s.length) {
-            6 -> Color(0xFF000000L or v)
-            8 -> Color(v)
-            else -> null
-        }
-    } catch (_: Exception) {
-        null
     }
 }
 

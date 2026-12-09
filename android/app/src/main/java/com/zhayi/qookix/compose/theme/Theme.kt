@@ -39,7 +39,8 @@ import androidx.compose.ui.platform.LocalContext
  */
 val QookiXGold = Color(0xFFE89A4B)
 
-private val FallbackDark = darkColorScheme(
+private val FallbackDark = retunedSurfaces(
+    darkColorScheme(
     primary = Color(0xFFE8B48B),
     onPrimary = Color(0xFF442B10),
     primaryContainer = Color(0xFF61401F),
@@ -74,9 +75,12 @@ private val FallbackDark = darkColorScheme(
     onError = Color(0xFF690005),
     errorContainer = Color(0xFF93000A),
     onErrorContainer = Color(0xFFFFDAD6),
+    ),
+    dark = true,
 )
 
-private val FallbackLight = lightColorScheme(
+private val FallbackLight = retunedSurfaces(
+    lightColorScheme(
     primary = Color(0xFF81551F),
     onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFFFFDCC0),
@@ -110,7 +114,52 @@ private val FallbackLight = lightColorScheme(
     onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFFFFDAD6),
     onErrorContainer = Color(0xFF410002),
+    ),
+    dark = false,
 )
+
+/**
+ * 重排 surface 阶梯：**带上主色相**，并把相邻两档拉开。
+ *
+ * ── 为什么必须做这一步 ────────────────────────────────────────────────
+ * 2026-12-09 对比 ZL2 后确认的观感问题：整屏「卡片和背景糊成一片」。
+ * 根因是两条一起犯：
+ *   1. surface 系列是**纯灰**（R/G/B 三通道差 3~7），没有色调倾向，
+ *      看上去像「同一块灰刷了几遍」；
+ *   2. 相邻两档明度只差 ~2~4 个百分点（container → high 只有 1.9），
+ *      在手机上低于人眼可辨阈，于是层级消失了。
+ *
+ * 现在统一在 HSL 里重算：色相取 primary 的色相，彩度固定一个很低的值
+ * （深色 0.16 / 浅色 0.09 —— 再高就发脏），明度按固定阶梯排，
+ * 相邻两档差 ≥ 3.5 个百分点。
+ *
+ * 这样**换壁纸、换主题色时整屏的色调倾向跟着变**，而不是只有按钮变色。
+ * 与 ZL2 一致：它的配色也是系统按壁纸生成的（见文件顶部注释）。
+ */
+private fun retunedSurfaces(
+    base: androidx.compose.material3.ColorScheme,
+    dark: Boolean,
+): androidx.compose.material3.ColorScheme {
+    val hue = base.primary.toHsl().h
+    val sat = if (dark) 0.16f else 0.09f
+    // 索引：0 背景 / 1 侧栏(surface) / 2 低卡 / 3 卡片 / 4 高卡 / 5 最高
+    val ladder = if (dark) {
+        floatArrayOf(0.050f, 0.088f, 0.128f, 0.174f, 0.224f, 0.274f)
+    } else {
+        floatArrayOf(0.988f, 0.974f, 0.950f, 0.924f, 0.896f, 0.862f)
+    }
+    fun at(i: Int) = Hsl(hue, sat, ladder[i]).toColor()
+    return base.copy(
+        background = at(0),
+        surface = at(1),
+        surfaceContainerLowest = at(0),
+        surfaceContainerLow = at(2),
+        surfaceContainer = at(3),
+        surfaceContainerHigh = at(4),
+        surfaceContainerHighest = at(5),
+        outlineVariant = Hsl(hue, sat, if (dark) 0.32f else 0.80f).toColor(),
+    )
+}
 
 /** 动态取色是否可用（Android 12+）。 */
 val dynamicColorAvailable: Boolean
@@ -146,25 +195,17 @@ private fun seedToScheme(seed: Color, dark: Boolean): androidx.compose.material3
     // tone 上，层次和对比度天然成立。
     //
     // TonalSpot 是 M3 默认风格（色相不跑偏、够克制）；想更鲜艳可以换 Vibrant。
-    return com.materialkolor.dynamicColorScheme(
-        primary = seed,
-        isDark = dark,
-        // 纯黑底：OLED 省电，但深色层次会消失（surface 全黑，卡片分不出来）。
-        // 我们要 ZL2 那种「一档亮度分层」，所以不开。
-        isAmoled = false,
-        style = com.materialkolor.PaletteStyle.TonalSpot,
+    return retunedSurfaces(
+        com.materialkolor.dynamicColorScheme(
+            primary = seed,
+            isDark = dark,
+            // 纯黑底：OLED 省电，但深色层次会消失（surface 全黑，卡片分不出来）。
+            // 我们要 ZL2 那种「一档亮度分层」，所以不开。
+            isAmoled = false,
+            style = com.materialkolor.PaletteStyle.TonalSpot,
+        ),
+        dark = dark,
     )
-}
-
-/** 解析 `#RRGGBB` / `#AARRGGBB`；失败返回 null。 */
-private fun parseHexOrNull(hex: String): Color? {
-    val h = hex.trim().removePrefix("#")
-    val v = h.toLongOrNull(16) ?: return null
-    return when (h.length) {
-        6 -> Color(0xFF000000L or v)
-        8 -> Color(v)
-        else -> null
-    }
 }
 
 /**
@@ -200,15 +241,18 @@ fun QookiXTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val seed = remember(themeColor) {
-        themeColor.takeIf { it.isNotBlank() }?.let { parseHexOrNull(it) }
-    }
+    val seed = remember(themeColor) { parseHexColorOrNull(themeColor) }
     val colorScheme = when {
         // 用户选了主题色 → 由它派生的配色（深浅各自一套）
         seed != null -> seedToScheme(seed, darkTheme)
 
         dynamicColor && dynamicColorAvailable ->
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            // 动态取色也要过一遍 surface 重排：系统给的那套 surface 同样是
+            // 低彩度 + 档差过小，不重排会和静态回退色板观感不一致。
+            retunedSurfaces(
+                if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context),
+                dark = darkTheme,
+            )
 
         darkTheme -> FallbackDark
         else -> FallbackLight

@@ -190,3 +190,18 @@ LGPL 义务的履行方式与其他 LGPL 组件一致：**以独立 `.so` 形式
   只需保留版权与许可声明 —— 已随包分发于上述文件。
 - **本项目自写部分**：`skin3d.js`（宿主：加载皮肤、拖拽旋转、离屏取帧）、
   `index.html`（最小宿主页）—— 本项目 GPL-3.0-or-later。
+
+## 界面字体（得意黑 / Smiley Sans）
+
+- **用途**：启动器的展示字体（Display / Headline 档位的大标题）——
+  首页主卡的实例名、各页大标题。正文仍用系统字体。
+- **来源与许可**：
+
+  | 字体 | 作者 / 版权 | 仓库 | 许可 |
+  |---|---|---|---|
+  | 得意黑 Smiley Sans | Copyright © 2022 atelier-anchor | https://github.com/atelier-anchor/smiley-sans | SIL Open Font License 1.1 |
+
+- **分发形式**：`android/app/src/main/res/font/smileysans_oblique.otf`
+  （1.9 MB，打包进 APK 随包分发，未做子集化）。
+- **与 GPL-3.0 的兼容性**：✔ OFL-1.1 属宽松许可，允许随 GPL 程序分发，
+  只需保留版权与许可声明。

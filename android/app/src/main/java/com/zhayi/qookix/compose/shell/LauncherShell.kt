@@ -59,6 +59,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import com.zhayi.qookix.compose.theme.QkRadius
 import androidx.compose.foundation.background
@@ -351,14 +352,37 @@ private fun LauncherContent(
 ) {
     Box(Modifier.fillMaxSize().padding(inner)) {
         if (backgroundImage.isNotBlank()) {
-            // Let the theme background show through so unboxed text remains readable.
-            // A missing or unreadable file simply leaves the original scaffold color.
+            // 背景图分两层画：图本身 + 一层纵向 scrim。
+            //
+            // ⚠️ 2026-12-09 修：原来只有一层 `alpha = 0.30f`。
+            // 30% 的图直接压在纯色底上，出来的效果是「一层脏灰膜」——
+            // 既没有图的氛围（细节全被压没了），也不够干净（底色和图的色相打架，
+            // 整屏发浑）。这是用户设置背景图后观感反而变差的原因。
+            //
+            // 现在按「图要真看得见、文字要压得住」分成两步：
+            //   1. 图用 55% 不透明画出来，顶部保留细节；
+            //   2. 在图上盖一层从透明到背景色的纵向渐变 —— 顶部几乎不压，
+            //      底部压到 82%，正好是内容区文字最密的地方。
+            // 这样顶部有氛围、底部可读，而不是整屏均匀发灰。
+            // 文件缺失或读不出来就只剩底色，与之前一致。
             AsyncImage(
                 model = remember(backgroundImage) { File(backgroundImage) },
                 contentDescription = null,
                 modifier = Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop,
-                alpha = 0.30f,
+                alpha = 0.55f,
+            )
+            val scrim = MaterialTheme.colorScheme.background
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.00f to scrim.copy(alpha = 0.18f),
+                            0.45f to scrim.copy(alpha = 0.52f),
+                            1.00f to scrim.copy(alpha = 0.82f),
+                        ),
+                    ),
             )
         }
         content()
