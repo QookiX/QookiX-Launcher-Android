@@ -20,7 +20,7 @@ use serde_json::Value;
 use zip::ZipArchive;
 
 /// 缓存格式版本：改动提取逻辑 / 图集布局 / 面映射规则时递增，旧缓存自动作废。
-const RESOURCE_CACHE_VERSION: &str = "a1-cube-faces";
+const RESOURCE_CACHE_VERSION: &str = "a2-block-names";
 
 /// 提取结果的路径集合（Kotlin 侧直接读这些文件）。
 #[derive(Clone, Debug, Serialize)]
@@ -31,6 +31,8 @@ pub struct ResourcePaths {
     pub atlas: String,
     pub layout: String,
     pub faces: String,
+    /// 方块中文名（从客户端语言文件取；没有就是空表）
+    pub names: String,
 }
 
 struct TextureEntry {
@@ -68,6 +70,7 @@ pub async fn ensure(data_dir: &str) -> Result<ResourcePaths, String> {
         atlas: cache.join("texture-atlas.png").to_string_lossy().to_string(),
         layout: cache.join("texture-layout.json").to_string_lossy().to_string(),
         faces: cache.join("block-faces.json").to_string_lossy().to_string(),
+        names: cache.join("block-names.json").to_string_lossy().to_string(),
     })
 }
 
@@ -180,6 +183,7 @@ fn is_cache_complete(cache_dir: &Path) -> bool {
         ("texture-atlas.png", 10_000),
         ("texture-layout.json", 1_000),
         ("block-faces.json", 100),
+        ("block-names.json", 10),
         ("_debug.json", 10),
     ];
     files.iter().all(|(f, min)| {
@@ -203,6 +207,9 @@ fn extract_from_jar(jar_path: &Path, cache_dir: &Path) -> Result<(), String> {
     let mut textures: Vec<TextureEntry> = Vec::new();
     let mut animated: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     let mut tex_fail = 0;
+    // 中文名优先，没有就退回英文
+    let mut lang_zh: Option<Value> = None;
+    let mut lang_en: Option<Value> = None;
 
     for i in 0..archive.len() {
         let mut entry = archive
@@ -247,6 +254,10 @@ fn extract_from_jar(jar_path: &Path, cache_dir: &Path) -> Result<(), String> {
                 }),
                 Err(_) => tex_fail += 1,
             }
+        } else if name == "assets/minecraft/lang/zh_cn.json" {
+            lang_zh = serde_json::from_slice::<Value>(&buf).ok();
+        } else if name == "assets/minecraft/lang/en_us.json" {
+            lang_en = serde_json::from_slice::<Value>(&buf).ok();
         } else if name.starts_with("assets/minecraft/textures/") && name.ends_with(".png.mcmeta") {
             let key = name
                 .strip_prefix("assets/minecraft/textures/")
@@ -306,6 +317,13 @@ fn extract_from_jar(jar_path: &Path, cache_dir: &Path) -> Result<(), String> {
     )
     .map_err(|e| format!("写入面纹理索引失败: {e}"))?;
 
+    let names = build_block_names(lang_zh.as_ref().or(lang_en.as_ref()), &state_index);
+    std::fs::write(
+        cache_dir.join("block-names.json"),
+        serde_json::to_string(&names).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| format!("写入方块名称索引失败: {e}"))?;
+
     let debug = serde_json::json!({
         "models": model_index.len(),
         "states": state_index.len(),
@@ -313,6 +331,7 @@ fn extract_from_jar(jar_path: &Path, cache_dir: &Path) -> Result<(), String> {
         "textures_fail": tex_fail,
         "animated_cropped": cropped,
         "faces": faces.len(),
+        "names": names.len(),
         "atlas": [atlas_w, atlas_h],
     });
     std::fs::write(cache_dir.join("_debug.json"), debug.to_string())
@@ -326,6 +345,30 @@ fn extract_from_jar(jar_path: &Path, cache_dir: &Path) -> Result<(), String> {
 // ---------------------------------------------------------------------------
 // 方块 → 三面纹理
 // ---------------------------------------------------------------------------
+
+/// 从语言文件生成「方块名 → 中文名」。
+///
+/// 键是 `block.minecraft.<方块名>`（1.13+ 扁平化命名）。只保留 blockstates
+/// 里真实存在的方块，避免把语言文件的几千条全塞进去。
+fn build_block_names(
+    lang: Option<&Value>,
+    states: &BTreeMap<String, Value>,
+) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    let Some(lang) = lang.and_then(|v| v.as_object()) else {
+        return out;
+    };
+    for name in states.keys() {
+        let key = format!("block.minecraft.{name}");
+        if let Some(v) = lang.get(&key).and_then(|v| v.as_str()) {
+            let text = v.trim();
+            if !text.is_empty() {
+                out.insert(name.clone(), text.to_string());
+            }
+        }
+    }
+    out
+}
 
 /// 从 blockstates + models 生成「方块名 → 顶/底/侧纹理」。
 ///
@@ -702,6 +745,24 @@ mod tests {
         let f = faces.get("oak_stairs").unwrap();
         assert!(!f.cube);
         assert_eq!(f.side, "block/oak_planks");
+    }
+
+    #[test]
+    fn block_names_come_from_language_file() {
+        let lang = model(r#"{"block.minecraft.stone":"石头","item.minecraft.stone":"石头（物品）"}"#);
+        let mut states = BTreeMap::new();
+        states.insert(
+            "stone".to_string(),
+            model(r#"{"variants":{"":{"model":"block/stone"}}}"#),
+        );
+        states.insert(
+            "dirt".to_string(),
+            model(r#"{"variants":{"":{"model":"block/dirt"}}}"#),
+        );
+        let names = build_block_names(Some(&lang), &states);
+        assert_eq!(names.get("stone").map(|s| s.as_str()), Some("石头"));
+        // 语言文件里没有的方块不该出现（靠原始 ID 兜底）
+        assert!(!names.contains_key("dirt"));
     }
 
     #[test]

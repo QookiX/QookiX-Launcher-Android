@@ -25,6 +25,8 @@ internal class SchematicMaterials(
     val atlas: Bitmap,
     private val layout: Map<String, IntArray>,
     private val faces: Map<String, Face>,
+    /** 方块名 → 中文名（来自客户端 zh_cn.json，可能为空）。 */
+    private val names: Map<String, String>,
 ) {
     /** 一个方块三面用的图集贴图键（如 `block/oak_planks`）。 */
     data class Face(
@@ -38,6 +40,18 @@ internal class SchematicMaterials(
 
     /** 贴图在图集里的像素矩形 `[x, y, w, h]`。 */
     fun rect(textureKey: String): IntArray? = layout[textureKey]
+
+    /** 清单里显示的方块名：有中文用中文，否则 null（调用方回退 ID）。 */
+    fun displayName(blockName: String): String? = names[blockName]?.takeIf { it.isNotBlank() }
+
+    /**
+     * 清单行首的小图标：优先侧面纹理（草方块有草边、玻璃有框，比顶面更好认），
+     * 没有侧面就退顶面；都没有返回 null，调用方画纯色块。
+     */
+    fun iconRect(blockName: String): IntArray? {
+        val face = faces[blockName] ?: return null
+        return layout[face.side] ?: layout[face.up]
+    }
 
     companion object {
         private const val TAG = "QkSchematicMat"
@@ -57,6 +71,7 @@ internal class SchematicMaterials(
                     Log.w(TAG, "材质文件不全，回退纯色：$root")
                     return null
                 }
+                val namesFile = File(dir, "block-names.json")
                 val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
                 val atlas = BitmapFactory.decodeFile(atlasFile.absolutePath, opts)
                     ?: return null
@@ -83,8 +98,23 @@ internal class SchematicMaterials(
                     if (up.isBlank() || down.isBlank() || side.isBlank()) continue
                     faces[k] = Face(up, down, side, o.optBoolean("cube", false))
                 }
-                Log.i(TAG, "材质就绪：图集 ${atlas.width}×${atlas.height}，贴图 ${layout.size}，方块 ${faces.size}")
-                SchematicMaterials(atlas, layout, faces)
+                val names = HashMap<String, String>()
+                if (namesFile.isFile) {
+                    val namesObj = runCatching { JSONObject(namesFile.readText()) }.getOrNull()
+                    if (namesObj != null) {
+                        val nkeys = namesObj.keys()
+                        while (nkeys.hasNext()) {
+                            val k = nkeys.next()
+                            val v = namesObj.optString(k)
+                            if (v.isNotBlank()) names[k] = v
+                        }
+                    }
+                }
+                Log.i(
+                    TAG,
+                    "材质就绪：图集 ${atlas.width}×${atlas.height}，贴图 ${layout.size}，方块 ${faces.size}，中文名 ${names.size}",
+                )
+                SchematicMaterials(atlas, layout, faces, names)
             }.getOrNull()
         }
     }

@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -265,8 +266,9 @@ private fun SchematicPreviewPage(
         val wide = maxWidth >= 700.dp
         Column(modifier = Modifier.fillMaxSize()) {
             // ── 信息条：文件名 + 尺寸/用量 + 重新解析 ────────────────
-            // 返回交给顶栏（NavDestination 自带），这里不再放第二个返回箭头
-            Row(
+            // 返回交给顶栏（NavDestination 自带），这里不再放第二个返回箭头。
+            // 键盘弹出时（横屏只剩 ~340px 高）连这条也收掉，把高度全留给清单。
+            if (!imeVisible) Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = QkSpacing.sm, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -305,7 +307,7 @@ private fun SchematicPreviewPage(
                     compact = true,
                 )
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            if (!imeVisible) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             when {
                 state.error != null && manifest == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -320,32 +322,38 @@ private fun SchematicPreviewPage(
                     CircularProgressIndicator()
                 }
                 wide -> Row(modifier = Modifier.fillMaxSize()) {
-                    PreviewPane(
-                        voxels = state.voxels,
-                        materials = materials,
-                        view = view,
-                        layer = layer,
-                        zoom = zoom,
-                        pan = pan,
-                        onViewChange = {
-                            view = it
-                            zoom = 1f
-                            pan = Offset.Zero
-                        },
-                        onLayerChange = { layer = it },
-                        onTransform = { z, p ->
-                            zoom = (zoom * z).coerceIn(1f, 6f)
-                            pan = if (zoom <= 1.01f) Offset.Zero else pan + p
-                        },
-                        onResetZoom = {
-                            zoom = 1f
-                            pan = Offset.Zero
-                        },
-                        modifier = Modifier.weight(1.25f).fillMaxHeight(),
-                    )
-                    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    // 横屏键盘一弹，剩余高度只剩 ~380px：这时候再留一栏预览，
+                    // 清单会被压得只剩一行。搜索期间把整宽让给清单。
+                    if (!imeVisible) {
+                        PreviewPane(
+                            voxels = state.voxels,
+                            materials = materials,
+                            view = view,
+                            layer = layer,
+                            zoom = zoom,
+                            pan = pan,
+                            onViewChange = {
+                                view = it
+                                zoom = 1f
+                                pan = Offset.Zero
+                            },
+                            onLayerChange = { layer = it },
+                            onTransform = { z, p ->
+                                zoom = (zoom * z).coerceIn(1f, 6f)
+                                pan = if (zoom <= 1.01f) Offset.Zero else pan + p
+                            },
+                            onResetZoom = {
+                                zoom = 1f
+                                pan = Offset.Zero
+                            },
+                            modifier = Modifier.weight(1.25f).fillMaxHeight(),
+                        )
+                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
                     MaterialPanel(
                         manifest = manifest,
+                        materials = materials,
+                        compact = imeVisible,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                         onCopyText = onCopyText,
                     )
@@ -377,6 +385,8 @@ private fun SchematicPreviewPage(
                     if (!imeVisible) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     MaterialPanel(
                         manifest = manifest,
+                        materials = materials,
+                        compact = imeVisible,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         onCopyText = onCopyText,
                     )
@@ -564,57 +574,72 @@ private fun LayerSlider(
 @Composable
 private fun MaterialPanel(
     manifest: SchematicManifestUi,
+    materials: SchematicMaterials?,
+    /** 键盘弹出（横屏只剩 ~340px 高）时只留搜索框和列表，标题/按钮/统计都藏起来。 */
+    compact: Boolean,
     modifier: Modifier,
     onCopyText: (String) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
     var byCount by remember { mutableStateOf(true) }
 
-    val filtered = remember(manifest.materials, query, byCount) {
+    val filtered = remember(manifest.materials, materials, query, byCount) {
+        // materials 里的 name 带 `minecraft:` 前缀，而 faces / names 的键没有 ——
+        // 统一去掉前缀再查，否则材质图标和中文名都匹配不上。
         manifest.materials
-            .filter { query.isBlank() || it.name.contains(query, ignoreCase = true) }
-            .let { list -> if (byCount) list.sortedByDescending { it.count } else list.sortedBy { it.name } }
+            .filter { m ->
+                val id = m.name.removePrefix("minecraft:")
+                query.isBlank() ||
+                    id.contains(query, ignoreCase = true) ||
+                    (materials?.displayName(id)?.contains(query, ignoreCase = true) == true)
+            }
+            .let { list ->
+                if (byCount) list.sortedByDescending { it.count }
+                else list.sortedBy { materials?.displayName(it.name.removePrefix("minecraft:")) ?: it.name }
+            }
     }
 
     Column(modifier = modifier.padding(QkSpacing.sm), verticalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
-        // 标题与按钮**分两行**：竖屏单列只有 ~180dp 宽，标题 + 两个按钮挤一行
-        // 会被压成竖排（实测过），所以按钮单独一行、文案也缩短。
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (!compact) {
+            // 标题与按钮**分两行**：竖屏单列只有 ~180dp 宽，标题 + 两个按钮挤一行
+            // 会被压成竖排（实测过），所以按钮单独一行、文案也缩短。
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "方块用量",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                )
+                QkButton(
+                    text = if (byCount) "按数量" else "按名称",
+                    onClick = { byCount = !byCount },
+                    tone = QkButtonTone.Text,
+                    compact = true,
+                )
+                QkButton(
+                    text = "复制",
+                    onClick = {
+                        onCopyText(buildMaterialText(manifest, filtered, materials))
+                        QkFeedback.show("已复制 ${filtered.size} 项")
+                    },
+                    tone = QkButtonTone.Tonal,
+                    compact = true,
+                )
+            }
             Text(
-                text = "方块用量",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
+                text = "${manifest.materials.size} 种 · 共 ${formatCount(manifest.blockCount)} 块",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
-            )
-            QkButton(
-                text = if (byCount) "按数量" else "按名称",
-                onClick = { byCount = !byCount },
-                tone = QkButtonTone.Text,
-                compact = true,
-            )
-            QkButton(
-                text = "复制",
-                onClick = {
-                    onCopyText(buildMaterialText(manifest, filtered))
-                    QkFeedback.show("已复制 ${filtered.size} 项")
-                },
-                tone = QkButtonTone.Tonal,
-                compact = true,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        Text(
-            text = "${manifest.materials.size} 种 · 共 ${formatCount(manifest.blockCount)} 块",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
             singleLine = true,
-            placeholder = { Text("搜索方块，如 stone / 羊毛", style = MaterialTheme.typography.bodySmall) },
+            placeholder = { Text("搜索方块：中文名或英文 ID", style = MaterialTheme.typography.bodySmall) },
             textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -624,21 +649,32 @@ private fun MaterialPanel(
             }
             else -> LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 items(filtered, key = { it.name }) { m ->
+                    val id = m.name.removePrefix("minecraft:")
+                    val cn = materials?.displayName(id)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier
-                                .size(14.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(rgb(m.color)),
-                        )
+                        BlockIcon(materials = materials, block = id, color = m.color)
                         Spacer(Modifier.width(QkSpacing.xs))
-                        Text(
-                            text = m.name.removePrefix("minecraft:"),
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                // 有中文名就显示中文，否则退回英文 ID
+                                text = cn ?: id,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (cn != null) {
+                                Text(
+                                    text = id,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(QkSpacing.xs))
                         Text(
                             text = formatCount(m.count),
                             style = MaterialTheme.typography.labelMedium,
@@ -651,10 +687,56 @@ private fun MaterialPanel(
     }
 }
 
-private fun buildMaterialText(manifest: SchematicManifestUi, list: List<MaterialUi>): String = buildString {
+/** 清单行首的方块图标：有材质就裁图集，没有就画纯色块。 */
+@Composable
+private fun BlockIcon(
+    materials: SchematicMaterials?,
+    block: String,
+    color: Int,
+) {
+    val icon = remember(materials, block) {
+        val rect = materials?.iconRect(block) ?: return@remember null
+        runCatching {
+            Bitmap.createBitmap(
+                materials.atlas,
+                rect[0].coerceIn(0, materials.atlas.width - 1),
+                rect[1].coerceIn(0, materials.atlas.height - 1),
+                rect[2].coerceAtMost(materials.atlas.width),
+                rect[3].coerceAtMost(materials.atlas.height),
+            )
+        }.getOrNull()
+    }
+    if (icon == null) {
+        Box(
+            Modifier
+                .size(16.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(rgb(color)),
+        )
+    } else {
+        Image(
+            bitmap = icon.asImageBitmap(),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            filterQuality = FilterQuality.None,
+            modifier = Modifier
+                .size(16.dp)
+                .clip(RoundedCornerShape(3.dp)),
+        )
+    }
+}
+
+private fun buildMaterialText(
+    manifest: SchematicManifestUi,
+    list: List<MaterialUi>,
+    materials: SchematicMaterials?,
+): String = buildString {
     append("方块用量（共 ${manifest.blockCount} 块，${manifest.materials.size} 种）\n")
-    list.forEach {
-        append(it.name).append(" ×").append(it.count).append('\n')
+    list.forEach { m ->
+        val id = m.name.removePrefix("minecraft:")
+        val cn = materials?.displayName(id)
+        if (cn != null) append(cn).append("（").append(id).append("）") else append(id)
+        append(" ×").append(m.count).append('\n')
     }
 }
 
