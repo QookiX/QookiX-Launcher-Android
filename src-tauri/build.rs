@@ -17,6 +17,13 @@
 //! 现在写进 build.rs：本地与 CI 走同一份链接参数。
 
 fn main() {
+    // `option_env!` 在编译期读这些变量；cargo 默认不因环境变量变化重编译，
+    // 必须在此声明依赖，否则改了 CI Secret 后包里仍是旧凭证。
+    // 放在 android 早返回之前：宿主跑 cargo test 时也要声明。
+    for key in ["SHIMU_CLIENT_ID", "SHIMU_CLIENT_SECRET"] {
+        println!("cargo:rerun-if-env-changed={key}");
+    }
+
     let target = std::env::var("TARGET").unwrap_or_default();
     if !target.contains("android") {
         return;
