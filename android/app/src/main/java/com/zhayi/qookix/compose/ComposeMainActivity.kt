@@ -179,7 +179,11 @@ class ComposeMainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         // 局域网同步 deep link：qookix://lan/pair?host=…&port=…&token=…
         // singleTask 下已在运行时扫码走这里（不重建 Activity）
-        intent.data?.let { com.zhayi.qookix.compose.lansync.LanSyncDeepLink.handle(it) }
+        intent.data?.let { uri ->
+            if (!com.zhayi.qookix.compose.lansync.LanSyncDeepLink.handle(uri)) {
+                com.zhayi.qookix.compose.shimu.ShimuDeepLink.handle(uri)
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -191,7 +195,11 @@ class ComposeMainActivity : ComponentActivity() {
         TauriBridge.attach(this)
 
         // 冷启动由 deep link 唤起时，intent.data 就是 qookix://lan/pair?…
-        intent?.data?.let { com.zhayi.qookix.compose.lansync.LanSyncDeepLink.handle(it) }
+        intent?.data?.let { uri ->
+            if (!com.zhayi.qookix.compose.lansync.LanSyncDeepLink.handle(uri)) {
+                com.zhayi.qookix.compose.shimu.ShimuDeepLink.handle(uri)
+            }
+        }
 
         // 游戏退出后重启进程（否则第二次启动必崩，见 watchGameExitAndRestart 的注释）
         watchGameExitAndRestart()

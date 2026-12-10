@@ -896,10 +896,14 @@ internal fun BrowseRoute(
     /** 进行中的任务快照（详情页显示安装进度，复用外层 TasksRepo）。 */
     tasks: DownloadsUiState = DownloadsUiState(),
     onCancelTask: (Long) -> Unit = {},
+    /** 发现页的投影资源来自拾木空间，点预览时交给宿主打开现有投影预览页。 */
+    instances: List<com.zhayi.qookix.compose.pages.InstanceUi> = emptyList(),
+    onOpenSchematic: (instanceId: String, relativePath: String) -> Unit = { _, _ -> },
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val api = remember(bridge) { QookixApi(bridge) }
     val repo = remember(api) { BrowseRepo(api) }
+    var showingShimu by rememberSaveable { mutableStateOf(false) }
     var showingFavorites by rememberSaveable { mutableStateOf(false) }
     var favoriteQuery by rememberSaveable { mutableStateOf("") }
     var favoriteType by rememberSaveable { mutableStateOf("") }
@@ -1052,6 +1056,8 @@ internal fun BrowseRoute(
 
     // 详情页自行注册顶栏。两个列表共用工具栏和网格样式，各自保留搜索和筛选。
     SideEffect {
+        // 投影页自己注册工具栏（搜索/排序/账号），这里不能覆盖它。
+        if (showingShimu) return@SideEffect
         onRegisterToolbar {
             com.zhayi.qookix.compose.pages.BrowseToolbar(
                 query = if (showingFavorites) favoriteQuery else state.query,
@@ -1083,34 +1089,59 @@ internal fun BrowseRoute(
         }
     }
 
-    val browsePager = androidx.compose.foundation.pager.rememberPagerState(initialPage = if (showingFavorites) 1 else 0) { 2 }
+    // 三个页签：发现 / 收藏 / 投影。投影来自拾木空间，数据集与另两个不同。
+    val browseTabs = listOf(0, 1, 2)
+    val selectedBrowseTab = if (showingShimu) 2 else if (showingFavorites) 1 else 0
+    val browsePager = androidx.compose.foundation.pager.rememberPagerState(initialPage = selectedBrowseTab) { browseTabs.size }
     Column(Modifier.fillMaxSize()) {
         com.zhayi.qookix.compose.ui.QkTabRow(
-            labels = listOf(stringResource(R.string.browse_discover), stringResource(R.string.browse_favorites)),
-            selectedIndex = if (showingFavorites) 1 else 0,
-            onSelect = { showingFavorites = it == 1 },
+            labels = listOf(
+                stringResource(R.string.browse_discover),
+                stringResource(R.string.browse_favorites),
+                stringResource(R.string.browse_type_shimu),
+            ),
+            selectedIndex = selectedBrowseTab,
+            onSelect = { idx ->
+                showingShimu = idx == 2
+                if (idx < 2) showingFavorites = idx == 1
+            },
             pagerState = browsePager,
         )
         QkTabContent(
-            tabs = listOf(false, true),
-            selected = showingFavorites,
-            onSelect = { showingFavorites = it },
+            tabs = browseTabs,
+            selected = selectedBrowseTab,
+            onSelect = { idx ->
+                showingShimu = idx == 2
+                if (idx < 2) showingFavorites = idx == 1
+            },
             modifier = Modifier.weight(1f),
             pagerState = browsePager,
-        ) { favoriteTab ->
-            BrowsePage(
-                state = if (favoriteTab) favoritesState else state,
-                showingFavorites = favoriteTab,
-                emptyMessage = if (!favoriteTab) null
-                    else if (favorites.items.isEmpty()) R.string.browse_favorites_empty else R.string.browse_no_results,
-                gridState = if (favoriteTab) favoritesGridState else gridState,
-                onSearch = onSearch,
-                onOpenProject = { p -> onOpenContent(p, if (favoriteTab) p.projectType else state.type) },
-                onInstall = { p -> installTarget = ContentSelection(p, if (favoriteTab) p.projectType else state.type) },
-                onLoadMore = { loadMore() },
-                loadingMore = !favoriteTab && loadingMore,
-                hasMore = !favoriteTab && hasMore,
-            )
+        ) { tab ->
+            if (tab == 2) {
+                com.zhayi.qookix.compose.pages.ShimuRoute(
+                    api = api,
+                    bridgeReady = ready,
+                    instances = instances,
+                    onOpenSchematic = onOpenSchematic,
+                    openUrl = openUrl ?: { },
+                    onRegisterToolbar = onRegisterToolbar,
+                )
+            } else {
+                val favoriteTab = tab == 1
+                BrowsePage(
+                    state = if (favoriteTab) favoritesState else state,
+                    showingFavorites = favoriteTab,
+                    emptyMessage = if (!favoriteTab) null
+                        else if (favorites.items.isEmpty()) R.string.browse_favorites_empty else R.string.browse_no_results,
+                    gridState = if (favoriteTab) favoritesGridState else gridState,
+                    onSearch = onSearch,
+                    onOpenProject = { p -> onOpenContent(p, if (favoriteTab) p.projectType else state.type) },
+                    onInstall = { p -> installTarget = ContentSelection(p, if (favoriteTab) p.projectType else state.type) },
+                    onLoadMore = { loadMore() },
+                    loadingMore = !favoriteTab && loadingMore,
+                    hasMore = !favoriteTab && hasMore,
+                )
+            }
         }
     }
 

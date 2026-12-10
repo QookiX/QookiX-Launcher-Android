@@ -112,6 +112,8 @@ mod netdl;
 /// 局域网直传同步：安卓端 HTTP 客户端（连桌面端起的 HTTP 服务拉实例）。
 mod lan_sync;
 mod lan_sync_upload;
+/// 拾木空间投影资源（OAuth 授权 + 开放 API），从桌面端移植。
+mod shimu;
 
 #[cfg(target_os = "android")]
 mod jni_bridge;

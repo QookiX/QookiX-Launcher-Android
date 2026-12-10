@@ -2,7 +2,7 @@
 
 [package]
 name = "qookix-launcher"
-version = "0.2.4-alpha5"
+version = "0.2.4-alpha6"
 edition = "2021"
 rust-version = "1.77"
 description = "QookiX Launcher - Minecraft Launcher for Android and Desktop"
@@ -45,6 +45,7 @@ md-5 = "0.10"
 anyhow = "1"
 thiserror = "1"
 urlencoding = "2.1"
+percent-encoding = "2.3"
 
 
 
@@ -62,6 +63,7 @@ fastnbt = "2"
 
 # Async utilities
 futures = "0.3"
+futures-util = "0.3"
 
 # Lazy static
 lazy_static = "1.4"

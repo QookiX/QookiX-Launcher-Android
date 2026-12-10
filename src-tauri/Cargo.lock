@@ -1148,7 +1148,7 @@ dependencies = [
 
 [[package]]
 name = "qookix-launcher"
-version = "0.2.4-alpha5"
+version = "0.2.4-alpha6"
 dependencies = [
  "anyhow",
  "base64",
@@ -1158,12 +1158,14 @@ dependencies = [
  "fastnbt",
  "flate2",
  "futures",
+ "futures-util",
  "jni",
  "lazy_static",
  "libc",
  "libloading 0.8.9",
  "md-5",
  "nix",
+ "percent-encoding",
  "png",
  "regex",
  "reqwest",

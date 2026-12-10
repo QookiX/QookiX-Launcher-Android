@@ -137,6 +137,18 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="qookix" android:host="lan" />
             </intent-filter>
+            <!--
+              拾木空间 OAuth 回调：浏览器授权后站点 302 回
+              `qookix://oauth/callback?code=..&state=..`，由 ComposeMainActivity
+              交给 ShimuDeepLink 解析，再调 shimu_oauth_complete 换 token。
+              singleTask 下已在运行时走 onNewIntent，不会丢页面状态。
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="qookix" android:host="oauth" android:path="/callback" />
+            </intent-filter>
         </activity>
 
         <!--

@@ -1796,6 +1796,62 @@
 
     <string name="server_admin_plugin_disable">禁用</string>
     <string name="server_admin_plugin_enable">启用</string>
+
+    <!-- 拾木空间投影库（发现页「投影」tab） -->
+    <string name="browse_type_shimu">投影</string>
+    <string name="browse_load_more">加载更多</string>
+    <string name="shimu_search_hint">搜索投影帖（标题 / 关键词）</string>
+    <string name="shimu_sort_hot">热门</string>
+    <string name="shimu_sort_new">最新</string>
+    <string name="shimu_sort_featured">精选</string>
+    <string name="shimu_post_count">共 %1$d 个帖子</string>
+    <string name="shimu_empty">没有找到投影帖子</string>
+    <string name="shimu_guest">游客浏览</string>
+    <string name="shimu_login">登录拾木空间</string>
+    <string name="shimu_reauth">重新授权</string>
+    <string name="shimu_logout">退出登录</string>
+    <string name="shimu_login_hint">未登录可浏览；下载投影需先授权拾木空间</string>
+    <string name="shimu_need_login_download">下载投影需要先登录拾木空间</string>
+    <string name="shimu_login_success">拾木空间登录成功</string>
+    <string name="shimu_login_cancelled">已取消拾木空间授权</string>
+    <string name="shimu_logged_out">已退出拾木空间账号</string>
+    <string name="shimu_login_waiting">已打开浏览器，请在授权页点「允许」，完成后自动回到启动器</string>
+    <string name="shimu_advanced">接入设置（client_id / client_secret）</string>
+    <string name="shimu_client_id">client_id</string>
+    <string name="shimu_client_secret">client_secret（留空表示不改）</string>
+    <string name="shimu_creds_save">保存凭证</string>
+    <string name="shimu_creds_saved">凭证已保存</string>
+    <string name="shimu_creds_hint">拾木空间分配的接入凭证；正式包建议在打包时注入</string>
+    <string name="shimu_manual_callback">手动粘贴回调地址（浏览器授权后跳转的地址）</string>
+    <string name="shimu_manual_done">手动完成</string>
+    <string name="shimu_err_not_logged_in">尚未登录拾木空间，请先授权登录</string>
+    <string name="shimu_err_expired">拾木空间登录已过期，请重新授权</string>
+    <string name="shimu_err_bad_callback">回调地址格式不正确，请粘贴完整地址</string>
+    <string name="shimu_err_no_code">回调地址里没有授权码</string>
+    <string name="shimu_err_denied">已在授权页取消</string>
+    <string name="shimu_stats">浏览 %1$d · 点赞 %2$d</string>
+    <string name="shimu_attachments">帖子附件</string>
+    <string name="shimu_kind_schematic">投影</string>
+    <string name="shimu_kind_image">图片</string>
+    <string name="shimu_kind_archive">压缩包</string>
+    <string name="shimu_kind_file">附件</string>
+    <string name="shimu_download">下载</string>
+    <string name="shimu_preview">预览</string>
+    <string name="shimu_downloaded">已下载 %1$s</string>
+    <string name="shimu_select_instance">选择要安装到的实例</string>
+    <string name="shimu_no_instance">暂无可用实例</string>
+    <string name="shimu_install_to">安装到「%1$s」</string>
+    <string name="shimu_installed">已安装到实例「%1$s」</string>
+    <string name="shimu_no_schematic">该帖没有可安装的投影附件</string>
+    <string name="shimu_open_post">打开原帖</string>
+    <string name="shimu_paid_file">付费下载 %1$s</string>
+    <string name="shimu_paid_content">付费阅读 %1$s</string>
+    <string name="shimu_locked_pay">该帖为付费内容，请到拾木空间购买后查看</string>
+    <string name="shimu_locked_reply">该帖需要评论后才能查看，请到拾木空间评论</string>
+    <string name="shimu_account_title">拾木空间账号</string>
+    <string name="shimu_points">积分 %1$s</string>
+    <string name="shimu_balance">余额 ¥%1$s</string>
+    <string name="shimu_disclaimer">投影资源来自拾木空间第三方平台，与本启动器及 Mojang / Microsoft 无关；交易与售后由拾木空间独立运营。</string>
 </resources>
 
 
