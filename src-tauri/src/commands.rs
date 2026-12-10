@@ -8,6 +8,7 @@ mod dispatch_world;
 mod dispatch_terracotta;
 mod dispatch_controls;
 mod dispatch_files;
+mod dispatch_schematic;
 mod dispatch_server;
 mod dispatch_account;
 mod dispatch_lan;
@@ -201,6 +202,9 @@ pub fn native_invoke(cmd: &str, payload: &str) -> String {
             return r;
         }
         if let Some(r) = dispatch_files::dispatch(cmd, &p).await {
+            return r;
+        }
+        if let Some(r) = dispatch_schematic::dispatch(cmd, &p).await {
             return r;
         }
         if let Some(r) = dispatch_server::dispatch(cmd, &p).await {

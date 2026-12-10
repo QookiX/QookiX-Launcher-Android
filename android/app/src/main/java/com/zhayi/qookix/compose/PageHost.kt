@@ -75,6 +75,7 @@ import com.zhayi.qookix.compose.pages.BrowseUiState
 import com.zhayi.qookix.compose.pages.CreateInstancePage
 import com.zhayi.qookix.compose.pages.CreateRepo
 import com.zhayi.qookix.compose.pages.ServerCreatePage
+import com.zhayi.qookix.compose.pages.SchematicPreviewRoute
 import com.zhayi.qookix.compose.pages.ServerCreateUiState
 import com.zhayi.qookix.compose.pages.loadServerVersions
 import com.zhayi.qookix.compose.pages.CreateUiState
@@ -284,6 +285,17 @@ fun PageHost(
      */
     selectedContent: ContentSelection? = null,
     onSelectedContentChange: (ContentSelection?) -> Unit = {},
+    /**
+     * 正在预览的投影（实例 id + 实例内相对路径）。
+     *
+     * 与 [selectedContent] 同理：带参数、要跨横竖屏重建存活，所以放在 Activity 层。
+     */
+    schematicInstanceId: String? = null,
+    schematicRelativePath: String? = null,
+    /** 从文件页打开投影（切到预览页）。 */
+    onOpenSchematic: (instanceId: String, relativePath: String) -> Unit = { _, _ -> },
+    /** 退出预览（清掉上面两个参数）。 */
+    onCloseSchematic: () -> Unit = {},
 ) {
     // i18n（2026-10-17）：错误消息在非 Composable 的 lambda 里拼，
     // `stringResource` 用不了，只能靠 Context。这里取一次全程复用。
@@ -803,6 +815,11 @@ fun PageHost(
                     bridgeReady = bridgeReady,
                     ops = remember(id) { InstanceFileOps(QookixApi(bridge), id) },
                     onBack = { fileBrowserTarget = null },
+                    // 从独立文件浏览页点投影 → 直接换页（先退出文件浏览层）
+                    onOpenSchematic = { rel ->
+                        fileBrowserTarget = null
+                        onOpenSchematic(id, rel)
+                    },
                 )
             } else {
                 InstanceDetailRoute(
@@ -830,6 +847,7 @@ fun PageHost(
                     onRegisterToolbar = onRegisterToolbar,
                     // 换图标后要让实例列表重载（D3）
                     onInstanceChanged = { instancesReloadKey++ },
+                    onOpenSchematic = onOpenSchematic,
                 )
             }
         }
@@ -999,6 +1017,34 @@ fun PageHost(
             onBack = { onNavigate(NavDestination.Account) },
         )
 
+        NavDestination.SchematicPreview -> {
+            val sid = schematicInstanceId
+            val srel = schematicRelativePath
+            if (sid.isNullOrBlank() || srel.isNullOrBlank()) {
+                LaunchedEffect(Unit) { onNavigate(NavDestination.Instances) }
+            } else {
+                // 顶栏返回 / 系统返回都会 pop 掉这一页（不走 onBack），
+                // 这里兜底清参数，避免残留到下一次打开。
+                // 进预览页时就登记「下次进详情落在文件页」。
+                //
+                // ⚠️ 不能放到 onDispose 里：pop 回详情页时，Compose 先组合新分支
+                // （InstanceDetailRoute 在那一刻 consume 凭据）再 dispose 旧分支 ——
+                // 写在 dispose 里就晚了一拍，实测返回后会掉回「内容」页。
+                LaunchedEffect(sid) { InstanceEntry.openWithTab(sid, InstanceTab.Files) }
+                DisposableEffect(Unit) { onDispose { onCloseSchematic() } }
+                SchematicPreviewRoute(
+                    bridge = bridge,
+                    bridgeReady = bridgeReady,
+                    instanceId = sid,
+                    relativePath = srel,
+                    onCopyText = { text ->
+                        activity?.copyToClipboard("QookiX", text)
+                            ?: QkFeedback.show("当前环境不支持复制")
+                    },
+                )
+            }
+        }
+
         else -> PlaceholderPage(dest)
     }
 
@@ -1144,6 +1190,8 @@ private fun InstanceDetailRoute(
      * 只能靠这个回调触发一次重载，否则回到列表还是旧图标。
      */
     onInstanceChanged: () -> Unit = {},
+    /** 文件页里点了投影文件（.litematic / .schem）→ 打开预览。 */
+    onOpenSchematic: (instanceId: String, relativePath: String) -> Unit = { _, _ -> },
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val api = remember(bridge) { QookixApi(bridge) }
@@ -1876,6 +1924,8 @@ private fun InstanceDetailRoute(
         // 只清界面里已加载的行，磁盘上的 launch-*.log / latest.log 保持不动 ——
         // 崩溃分析还要读它们，而且桌面端「清空」也同样是清内存缓冲。
         onClearLog = { state = state.copy(logs = emptyList()) },
+        // 文件页点了 .litematic / .schem → 换页到投影预览
+        onOpenSchematicPreview = { rel -> onOpenSchematic(instanceId, rel) },
         onRepair = repairAction,
         onLaunchWorld = { world ->
             launchingWorld = world

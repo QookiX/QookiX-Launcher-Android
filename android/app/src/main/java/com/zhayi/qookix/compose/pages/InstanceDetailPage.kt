@@ -225,6 +225,12 @@ internal fun InstanceDetailPage(
      * 里的内存缓冲。日志文件本身还要留着给崩溃分析用，不能在这里删。
      */
     onClearLog: (() -> Unit)? = null,
+    /**
+     * 文件页点了投影（.litematic / .schem）→ 打开固定视角预览。
+     *
+     * 投影是二进制 NBT，进文本编辑器只会看到乱码，必须先在这里分流。
+     */
+    onOpenSchematicPreview: ((relativePath: String) -> Unit)? = null,
     onLoadCrashes: () -> Unit,
     onAnalyzeCrash: (String) -> Unit,
     /**
@@ -576,6 +582,7 @@ internal fun InstanceDetailPage(
                 InstanceTab.Files -> FilesTab(
                     ops = fileOps,
                     onOpenSystemFiles = onOpenFiles,
+                    onOpenSchematic = onOpenSchematicPreview,
                     // ⚠️ 2026-10-27 按用户要求移除：文件页顶部那张「共享游戏文件」
                     // 占用卡（版本/Java/库/素材）太占地方，把下面的文件列表挤没了。
                     // 传 null 即不渲染该卡；这块信息后面要挪到设置页再看。
@@ -1202,6 +1209,8 @@ private fun FilesTab(
     onOpenSystemFiles: () -> Unit,
     /** 共享游戏文件占用（非 null 时显示占用卡片）。 */
     usage: SharedUsageUi? = null,
+    /** 点了投影文件 → 交给外层换页预览（null 时退回文本编辑器）。 */
+    onOpenSchematic: ((String) -> Unit)? = null,
 ) {
     val ctx = LocalContext.current
     var path by remember { mutableStateOf("") }
@@ -1305,7 +1314,9 @@ private fun FilesTab(
             state = state.copy(path = path),
             onOpenDir = { path = it },
             onOpenFile = { e ->
-                if (!editor.open(e)) {
+                if (onOpenSchematic != null && isSchematicFile(e.name)) {
+                    onOpenSchematic(e.rel)
+                } else if (!editor.open(e)) {
                     state = state.copy(error = ctx.getString(R.string.file_too_large, e.name, fmtBytes(e.size)))
                 }
             },

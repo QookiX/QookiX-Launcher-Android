@@ -1240,6 +1240,7 @@
 
     <!-- ── 局域网直传同步（LanSyncPage.kt）────────────────────────────── -->
     <string name="nav_lan_sync">局域网同步</string>
+    <string name="nav_schematic_preview">投影预览</string>
     <string name="lan_sync_desc">扫描桌面端二维码，把电脑上的实例同步到手机</string>
     <string name="lan_sync_scan">扫码配对</string>
     <string name="lan_sync_manual_input">手动输入</string>

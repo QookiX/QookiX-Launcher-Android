@@ -211,5 +211,6 @@ private fun titleFor(d: NavDestination): String = stringResource(
         NavDestination.FrpRooms -> R.string.shell_title_frp_rooms
         NavDestination.Frp -> R.string.shell_title_frp
         NavDestination.LanSync -> R.string.nav_lan_sync
+        NavDestination.SchematicPreview -> R.string.nav_schematic_preview
     }
 )

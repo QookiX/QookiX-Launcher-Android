@@ -72,6 +72,7 @@ import com.zhayi.qookix.compose.pages.BrowseRepo
 import com.zhayi.qookix.compose.pages.BrowseUiState
 import com.zhayi.qookix.compose.pages.CreateInstancePage
 import com.zhayi.qookix.compose.pages.CreateRepo
+import com.zhayi.qookix.compose.pages.isSchematicFile
 import com.zhayi.qookix.compose.pages.ServerCreatePage
 import com.zhayi.qookix.compose.pages.ServerCreateUiState
 import com.zhayi.qookix.compose.pages.loadServerVersions
@@ -241,6 +242,8 @@ internal fun FileBrowserRoute(
     bridgeReady: Boolean,
     ops: FileOps,
     onBack: () -> Unit,
+    /** 点了投影文件 → 交给外层换页预览（null 时退回文本编辑器）。 */
+    onOpenSchematic: ((String) -> Unit)? = null,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var path by remember { mutableStateOf("") }
@@ -295,8 +298,10 @@ internal fun FileBrowserRoute(
         state = state.copy(path = path),
         onOpenDir = { path = it },
         onOpenFile = { e ->
-            // 大文件不进编辑器（会把界面卡死），直接提示
-            if (!editor.open(e)) {
+            if (onOpenSchematic != null && isSchematicFile(e.name)) {
+                onOpenSchematic(e.rel)
+            } else if (!editor.open(e)) {
+                // 大文件不进编辑器（会把界面卡死），直接提示
                 state = state.copy(error = context.getString(R.string.file_too_large, e.name, fmtBytes(e.size)))
             }
         },

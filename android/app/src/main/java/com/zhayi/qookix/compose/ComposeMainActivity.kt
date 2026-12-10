@@ -1497,6 +1497,10 @@ private fun LauncherRoot(bridge: RustBridge, activity: ComposeMainActivity) {
     var selectedContent by rememberSaveable(stateSaver = ContentSelection.Saver) {
         mutableStateOf<ContentSelection?>(null)
     }
+    // 投影预览的入参：实例 + 实例内相对路径。同 selectedContent，
+    // 是带参数的会话状态，必须放这一层才能跨横竖屏重建存活。
+    var schematicInstanceId by rememberSaveable { mutableStateOf<String?>(null) }
+    var schematicRelativePath by rememberSaveable { mutableStateOf<String?>(null) }
         // 顶栏标题覆盖（文件浏览这类「非 NavDestination 的下钻层」用）
         var titleOverride by remember { mutableStateOf<String?>(null) }
         // PageHost 注册的「内部返回处理器」（文件浏览这类栈外下钻层用）
@@ -1521,6 +1525,8 @@ private fun LauncherRoot(bridge: RustBridge, activity: ComposeMainActivity) {
 
             fun parentOf(dest: NavDestination): NavDestination? = when (dest) {
                 NavDestination.CreateInstance, NavDestination.InstanceDetail -> NavDestination.Instances
+                // 投影预览是从实例文件页点进来的，返回就回实例详情
+                NavDestination.SchematicPreview -> NavDestination.InstanceDetail
                 NavDestination.ServerDetail, NavDestination.ServerCreate,
                 NavDestination.Frp, NavDestination.FrpRooms -> NavDestination.Multiplayer
                 NavDestination.Skins, NavDestination.News,
@@ -1629,6 +1635,17 @@ private fun LauncherRoot(bridge: RustBridge, activity: ComposeMainActivity) {
                     onSelectedInstanceIdChange = { selectedInstanceId = it },
                     selectedContent = selectedContent,
                     onSelectedContentChange = { selectedContent = it },
+                    schematicInstanceId = schematicInstanceId,
+                    schematicRelativePath = schematicRelativePath,
+                    onOpenSchematic = { id, rel ->
+                        schematicInstanceId = id
+                        schematicRelativePath = rel
+                        navigate(NavDestination.SchematicPreview)
+                    },
+                    onCloseSchematic = {
+                        schematicInstanceId = null
+                        schematicRelativePath = null
+                    },
                     activity = activity,
                     previewRenderMode = previewRenderMode,
                     onAppearanceChanged = { mode, color, scale, preview ->

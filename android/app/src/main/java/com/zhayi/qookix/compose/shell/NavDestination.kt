@@ -194,6 +194,18 @@ enum class NavDestination(
         selectedIcon = Icons.Filled.SwapHoriz,
         unselectedIcon = Icons.Outlined.SwapHoriz,
     ),
+    /**
+     * 投影预览（固定视角 + 方块用量）。
+     *
+     * 从实例文件页点 `.litematic` / `.schem` 进入；参数是
+     * (instanceId, 实例内相对路径)，与会话状态一起放在 Activity 层。
+     */
+    SchematicPreview(
+        route = "schematic-preview",
+        labelRes = R.string.nav_schematic_preview,
+        selectedIcon = Icons.Filled.GridView,
+        unselectedIcon = Icons.Outlined.GridView,
+    ),
     ;
 
     companion object {
@@ -222,6 +234,7 @@ fun NavDestination.rootTab(): NavDestination = when (this) {
     NavDestination.Instances,
     NavDestination.CreateInstance,
     NavDestination.InstanceDetail,
+    NavDestination.SchematicPreview,
     -> NavDestination.Instances
 
     NavDestination.Browse,

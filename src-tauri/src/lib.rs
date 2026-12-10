@@ -59,6 +59,10 @@ mod instance_files;
 mod rcon;
 mod crash;
 mod diagnostics;
+/// 投影文件（.litematic / .schem）解析与固定视角体素导出。
+mod schematic;
+/// 投影预览会话池（最多保留 2 份，按 session_id 取用）。
+mod preview_sessions;
 mod cloud_sync;
 mod renderer_health;
 /// 按 MC 版本挑默认渲染器（1.21.x 的 GL4ES 崩溃判断）。
