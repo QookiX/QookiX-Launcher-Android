@@ -12,6 +12,8 @@ pub(crate) const HANDLED: &[&str] = &[
     "schematic_open",
     "schematic_voxels",
     "schematic_close",
+    // 首次调用会解客户端 jar（几十秒），之后只读缓存
+    "schematic_resources",
 ];
 
 pub(crate) async fn dispatch(cmd: &str, p: &Value) -> Option<String> {
@@ -59,6 +61,18 @@ async fn run(cmd: &str, p: &Value) -> String {
                 return err("缺少 sessionId");
             };
             match crate::schematic::close(id) {
+                Ok(v) => ok(v),
+                Err(e) => err(e),
+            }
+        }
+        // 确保材质资源就绪，返回缓存目录与三个文件路径（Kotlin 直接读文件，
+        // 不走桥传图集二进制）。
+        "schematic_resources" => {
+            let data_dir = match crate::settings::get_data_dir().await {
+                Ok(d) => d,
+                Err(e) => return err(e),
+            };
+            match crate::schematic_resources::ensure(&data_dir).await {
                 Ok(v) => ok(v),
                 Err(e) => err(e),
             }

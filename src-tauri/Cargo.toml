@@ -68,6 +68,7 @@ lazy_static = "1.4"
 
 # Zip archive
 zip = { version = "0.6", features = ["deflate"] }
+png = "0.17"
 
 # Base64 (皮肤数据等)
 base64 = "0.22"

@@ -1026,7 +1026,7 @@ pub fn close(session_id: String) -> Result<(), String> {
 
 /// 一次最多返回多少个体素。
 ///
-/// 24k 个 × 4 字节 = 96KB，base64 后 128KB —— 走 JNI 字符串正好不卡
+/// 24k 个 × 5 字节 = 120KB，base64 后 160KB —— 走 JNI 字符串正好不卡
 /// （`Skin3dHost` 里有过 200KB 级 base64 触发 binder 流量保护把进程杀掉的
 /// 记录）。超出就把采样步长翻倍重算，宁可糊一点，不能传不回来。
 const MAX_VOXELS: usize = 24_000;
@@ -1043,9 +1043,13 @@ pub struct VoxelPayload {
     pub size: [u32; 3],
     /// 采样网格尺寸（每轴体素数），层切片的上界就是 `grid[1]`。
     pub grid: [u32; 3],
-    /// 去重后的颜色表（0xRRGGBB），`data` 里存的是它的下标。
-    pub colors: Vec<u32>,
-    /// base64：每个体素 4 字节 `[x, y, z, colorIndex]`（坐标是采样网格坐标）。
+    /// 体素实际用到的方块名（去 `minecraft:` 前缀），下标对应 `data` 里的 u16。
+    /// 只含用到的那些 —— 原始调色板可能有上万条，全传没有意义。
+    pub palette: Vec<String>,
+    /// 与 `palette` 一一对应的回退色（0xRRGGBB）：没有材质资源时画纯色。
+    pub palette_colors: Vec<u32>,
+    /// base64：每个体素 5 字节 `[x, y, z, paletteIdx(u16 LE)]`
+    /// （坐标是采样网格坐标）。
     pub data: String,
     /// 实际体素数。
     pub count: u32,
@@ -1064,14 +1068,6 @@ pub fn voxels(session_id: String, max_axis: u32) -> Result<VoxelPayload, String>
     let size = session.manifest.size;
     let longest = size[0].max(size[1]).max(size[2]).max(1);
     let mut step = ((longest as f64) / (max_axis as f64)).ceil().max(1.0) as u32;
-
-    // 调色板 → 颜色只算一次（可能几千条，逐体素重算纯属浪费）
-    let palette_colors: Vec<u32> = session
-        .manifest
-        .palette
-        .iter()
-        .map(|s| block_color(&s.name))
-        .collect();
 
     loop {
         let grid = [
@@ -1110,7 +1106,7 @@ pub fn voxels(session_id: String, max_axis: u32) -> Result<VoxelPayload, String>
         }
 
         if buckets.len() <= MAX_VOXELS || step >= MAX_STEP {
-            return Ok(encode_voxels(step, size, grid, buckets, &palette_colors));
+            return encode_voxels(step, size, grid, buckets, &session.manifest.palette);
         }
         step *= 2;
     }
@@ -1121,8 +1117,8 @@ fn encode_voxels(
     size: [u32; 3],
     grid: [u32; 3],
     buckets: HashMap<[u32; 3], u32>,
-    palette_colors: &[u32],
-) -> VoxelPayload {
+    palette: &[PreviewBlockState],
+) -> Result<VoxelPayload, String> {
     // 网格坐标塞进 1 字节，所以上限 255；`max_axis` 限了 128，正常不会越界。
     let mut items: Vec<([u32; 3], u32)> = buckets
         .into_iter()
@@ -1133,39 +1129,64 @@ fn encode_voxels(
     // 同深度再按坐标定序，保证同一份文件每次画面完全一致。
     items.sort_by_key(|(p, _)| (p[0] + p[1] + p[2], p[1], p[2], p[0]));
 
-    let mut colors: Vec<u32> = Vec::new();
-    let mut color_lookup: HashMap<u32, u8> = HashMap::new();
-    let mut bytes: Vec<u8> = Vec::with_capacity(items.len() * 4);
+    // 只导出**实际用到**的调色板条目，并把索引压到 0..n。
+    // 原始 palette 是「方块状态」级去重（含朝向等属性），可能上千条；
+    // 前端只按方块名查材质，属性差异先不追。
+    let mut used: Vec<u32> = items
+        .iter()
+        .map(|(_, p)| *p)
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    if used.len() > u16::MAX as usize {
+        return Err("投影里用到的方块种类过多，无法生成索引".into());
+    }
+    let lookup: HashMap<u32, u16> = used
+        .iter()
+        .enumerate()
+        .map(|(i, p)| (*p, i as u16))
+        .collect();
+
+    let names: Vec<String> = used
+        .iter()
+        .map(|p| {
+            palette
+                .get(*p as usize)
+                .map(|s| s.name.trim_start_matches("minecraft:").to_string())
+                .unwrap_or_else(|| "unknown".to_string())
+        })
+        .collect();
+    let colors: Vec<u32> = used
+        .iter()
+        .map(|p| {
+            palette
+                .get(*p as usize)
+                .map(|s| block_color(&s.name))
+                .unwrap_or(0x8A8A8A)
+        })
+        .collect();
+
+    let mut bytes: Vec<u8> = Vec::with_capacity(items.len() * 5);
     for (pos, palette_index) in &items {
-        let rgb = palette_colors
-            .get(*palette_index as usize)
-            .copied()
-            .unwrap_or(0x8A8A8A);
-        let index = match color_lookup.get(&rgb) {
-            Some(&i) => i,
-            None if colors.len() < 255 => {
-                colors.push(rgb);
-                let i = (colors.len() - 1) as u8;
-                color_lookup.insert(rgb, i);
-                i
-            }
-            // 颜色表满 255 后，多出来的颜色统一落到 0（近似色，不影响用量）
-            None => 0,
-        };
+        let index = lookup.get(palette_index).copied().unwrap_or(0);
         bytes.push(pos[0] as u8);
         bytes.push(pos[1] as u8);
         bytes.push(pos[2] as u8);
-        bytes.push(index);
+        bytes.push((index & 0xFF) as u8);
+        bytes.push((index >> 8) as u8);
     }
+    // `used` 在闭包外已排序，保证同一份文件每次给的 palette 顺序一致
+    used.clear();
 
-    VoxelPayload {
+    Ok(VoxelPayload {
         step,
         size,
         grid,
-        colors,
+        palette: names,
+        palette_colors: colors,
         data: base64::engine::general_purpose::STANDARD.encode(&bytes),
         count: items.len() as u32,
-    }
+    })
 }
 
 /// 方块名 → 预览色（0xRRGGBB）。
@@ -1448,9 +1469,10 @@ mod tests {
         let payload = voxels(id, 64).unwrap();
         assert_eq!(payload.count, 2);
         assert_eq!(payload.step, 1, "16³ 在 64 网格内不需要降采样");
-        assert_eq!(payload.colors.len(), 1, "同一种方块只该占一个颜色槽");
-        // 8 字节 → base64 每 3 字节一组，补到 12 个字符
-        assert_eq!(payload.data.len(), 12);
+        assert_eq!(payload.palette.len(), 1, "体素里只用到 stone 一种方块");
+        assert_eq!(payload.palette[0], "stone");
+        // 2 个体素 × 5 字节 = 10 字节 → base64 补到 16 个字符
+        assert_eq!(payload.data.len(), 16);
     }
 
 

@@ -56,6 +56,8 @@ class QookixApi(private val bridge: RustBridge) {
         private val LONG_TASK_EXACT = setOf(
             "check_updates", "check_for_update", "apply_update",
             "export_instance_logs", "export_control_layout",
+            // 首次提取投影材质要解 jar、解码几千张 PNG，低端机可能超过 2 分钟
+            "schematic_resources",
         )
 
         /**

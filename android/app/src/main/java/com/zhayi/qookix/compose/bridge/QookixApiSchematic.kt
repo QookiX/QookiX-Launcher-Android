@@ -55,3 +55,15 @@ fun QookixApi.closeSchematic(
 ) {
     callObj("schematic_close", JSONObject().put("sessionId", sessionId), onResult)
 }
+
+/**
+ * 确保投影材质资源就绪（首次会解客户端 jar，几十秒；之后读缓存）。
+ *
+ * 返回的是三个**文件路径**而不是图集内容：图集是几 MB 的 PNG，
+ * 走 JNI 传 base64 既慢又容易触发流量保护。Kotlin 直接 `decodeFile` 即可。
+ */
+fun QookixApi.ensureSchematicResources(
+    onResult: (Result<JSONObject>) -> Unit,
+) {
+    callObj("schematic_resources", JSONObject(), onResult)
+}

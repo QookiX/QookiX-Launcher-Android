@@ -63,6 +63,8 @@ mod diagnostics;
 mod schematic;
 /// 投影预览会话池（最多保留 2 份，按 session_id 取用）。
 mod preview_sessions;
+/// 从客户端 jar 提取投影材质（图集 + 方块面纹理索引），按版本缓存。
+mod schematic_resources;
 mod cloud_sync;
 mod renderer_health;
 /// 按 MC 版本挑默认渲染器（1.21.x 的 GL4ES 崩溃判断）。
