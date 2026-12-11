@@ -1,0 +1,14 @@
+name: Diag Fresh
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: lengths
+        env:
+          A: ${{ secrets.SHMU_CLIENT_ID }}
+          B: ${{ secrets.SHMU_CLIENT_SECRET }}
+          C: ${{ secrets.QOOKIX_KEYSTORE_PASSWORD }}
+        run: |
+          echo "A=${#A} B=${#B} C=${#C}"
