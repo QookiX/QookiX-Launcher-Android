@@ -167,6 +167,14 @@ jobs:
           workspaces: src-tauri
 
       # ① Rust：release 交叉编译
+      # 诊断：client_id 不是秘密，只报长度确认 Secret 是否传进了 job env。
+      - name: 校验拾木凭证注入
+        run: |
+          echo "SHIMU_CLIENT_ID len=${#SHIMU_CLIENT_ID}"
+          echo "SHIMU_CLIENT_SECRET len=${#SHIMU_CLIENT_SECRET}"
+          if [ -z "$SHIMU_CLIENT_ID" ] || [ -z "$SHIMU_CLIENT_SECRET" ]; then
+            echo "::warning::拾木凭证为空，包内将不含内置凭证"
+          fi
       - name: 构建 Rust 库
         working-directory: src-tauri
         run: cargo build --release --target aarch64-linux-android --target x86_64-linux-android
