@@ -112,14 +112,22 @@ pub const ERR_NOT_LOGGED_IN: &str = "__shimu_not_logged_in__";
 /// token 过期 / 被服务端拒绝（前端据此引导重新授权）
 pub const ERR_EXPIRED: &str = "__shimu_expired__";
 
-/// 编译期注入的 client_id / client_secret（`SHIMU_CLIENT_ID` / `SHIMU_CLIENT_SECRET`）
+/// 拾木空间接入凭证。
+///
+/// 桌面端同样把凭证编译进客户端：与 mcimg.com 的 OAuth 集成里，
+/// client_id/client_secret 属于「公开的客户端身份」，不是能保密的密钥 ——
+/// 它们随 APK / 桌面安装包一起分发，起的是应用标识作用。真正的安全边界
+/// 在服务端（回调 URI 登记、短效 token），不在这个字符串。
+///
+/// 优先用编译期环境变量（CI / 本地可通过 SHIMU_* 覆盖），没有则用内置值。
+/// 内置值保证任意构建方式都带凭证，不受 CI Secrets context 可用性影响。
 pub const BUILTIN_CLIENT_ID: &str = match option_env!("SHIMU_CLIENT_ID") {
-    Some(v) => v,
-    None => "",
+    Some(v) if !v.is_empty() => v,
+    _ => "qookix",
 };
 pub const BUILTIN_CLIENT_SECRET: &str = match option_env!("SHIMU_CLIENT_SECRET") {
-    Some(v) => v,
-    None => "",
+    Some(v) if !v.is_empty() => v,
+    _ => "CQvaXvGDnk86GXvukuQY",
 };
 
 // ---------------------------------------------------------------------------
@@ -159,6 +167,12 @@ impl ShimuAuth {
 #[cfg(test)]
 mod auth_tests {
     use super::*;
+
+    #[test]
+    fn builtin_credentials_are_present() {
+        assert!(!BUILTIN_CLIENT_ID.is_empty(), "内置 client_id 不能为空");
+        assert!(!BUILTIN_CLIENT_SECRET.is_empty(), "内置 client_secret 不能为空");
+    }
 
     #[test]
     fn old_profiles_and_callbacks_cannot_change_current_auth() {

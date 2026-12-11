@@ -1125,6 +1125,7 @@ internal fun BrowseRoute(
                     onOpenSchematic = onOpenSchematic,
                     openUrl = openUrl ?: { },
                     onRegisterToolbar = onRegisterToolbar,
+                    visible = selectedBrowseTab == 2,
                 )
             } else {
                 val favoriteTab = tab == 1

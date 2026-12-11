@@ -78,12 +78,8 @@ jobs:
       # 这里用「目标级 RUSTFLAGS」，只影响这两个安卓目标，不污染宿主的构建脚本。
       CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
       CARGO_TARGET_X86_64_LINUX_ANDROID_RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
-      # 拾木空间投影库的接入凭证：由 shimu.rs 的 option_env! 在编译期固化进 .so。
-      # 没有这两个 Secret 时为空串，用户仍可在 App 内自行填写。
-      # 注意：用 vars 而非 secrets —— 仓库转移后 Actions 读不到新建 secret，
-      # 而这两个值会被编译进公开 APK，本来也不算秘密（桌面端同样内置）。
-      SHIMU_CLIENT_ID: ${{ vars.SHMU_CLIENT_ID }}
-      SHIMU_CLIENT_SECRET: ${{ vars.SHMU_CLIENT_SECRET }}
+      # 拾木空间凭证已内置在 shimu.rs（随包分发的应用标识，非私密密钥）。
+      # CI 若配了 SHIMU_* 环境变量会覆盖内置值；不配则用内置值，构建不依赖 CI context。
     steps:
       # 整个作业要用 contents: write 的 token 发 Release，绝不能让这个 token 留在
       # .git/config 里被 cargo/gradle/node 这些第三方构建链路读到。
@@ -169,14 +165,6 @@ jobs:
           workspaces: src-tauri
 
       # ① Rust：release 交叉编译
-      # 诊断：client_id 不是秘密，只报长度确认 Secret 是否传进了 job env。
-      - name: 校验拾木凭证注入
-        run: |
-          echo "SHIMU_CLIENT_ID len=${#SHIMU_CLIENT_ID}"
-          echo "SHIMU_CLIENT_SECRET len=${#SHIMU_CLIENT_SECRET}"
-          if [ -z "$SHIMU_CLIENT_ID" ] || [ -z "$SHIMU_CLIENT_SECRET" ]; then
-            echo "::warning::拾木凭证为空，包内将不含内置凭证"
-          fi
       - name: 构建 Rust 库
         working-directory: src-tauri
         run: cargo build --release --target aarch64-linux-android --target x86_64-linux-android

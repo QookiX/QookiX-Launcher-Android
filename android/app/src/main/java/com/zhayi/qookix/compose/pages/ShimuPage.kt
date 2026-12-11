@@ -33,8 +33,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +64,7 @@ import com.zhayi.qookix.compose.shimu.ShimuDeepLink
 import com.zhayi.qookix.compose.theme.QkSpacing
 import com.zhayi.qookix.compose.ui.QkButton
 import com.zhayi.qookix.compose.ui.QkButtonTone
+import com.zhayi.qookix.compose.ui.QkCompactSearchField
 import com.zhayi.qookix.compose.ui.QkDialog
 import com.zhayi.qookix.compose.ui.QkIconButton
 import org.json.JSONArray
@@ -195,6 +196,13 @@ fun ShimuRoute(
     onOpenSchematic: (instanceId: String, relativePath: String) -> Unit,
     openUrl: (String) -> Unit,
     onRegisterToolbar: (@Composable () -> Unit) -> Unit,
+    /**
+     * 当前页签是否真的可见。
+     *
+     * pager 会保留相邻页的组合，投影页在「发现 / 收藏」被选中时仍然存活；
+     * 若它无条件注册工具栏，就会把 BrowseToolbar 覆盖掉（表现为顶栏空白）。
+     */
+    visible: Boolean = true,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var query by remember { mutableStateOf("") }
@@ -338,16 +346,36 @@ fun ShimuRoute(
         }
     }
 
-    // 顶栏复用内容中心那条注册通道，和「内容 / 收藏」同一行。
-    DisposableEffect(bridgeReady) {
+    // 顶栏复用内容中心那条注册通道。
+    //
+    // ⚠️ 用 SideEffect 而非 DisposableEffect：pager 切走投影页时会 dispose，
+    // DisposableEffect 的 onDispose 会把顶栏注册清空，切回「发现 / 收藏」就
+    // 变成空白（搜索框、翻译、紧凑切换全没了）。SideEffect 每次重组都重新
+    // 注册，切走时由 BrowseRoute 的 SideEffect 接管，两边不会互相清空。
+    SideEffect {
+        // 不可见时不注册：把顶栏让给「发现 / 收藏」那一侧。
+        if (!visible) return@SideEffect
         onRegisterToolbar {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(QkSpacing.xxs),
+            ) {
+                // 与「发现 / 收藏」共用同一种紧凑搜索框（40dp 高、extraLarge 圆角）。
+                QkCompactSearchField(
                     value = query,
                     onValueChange = { query = it },
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.shimu_search_hint)) },
+                    placeholder = stringResource(R.string.shimu_search_hint),
                     modifier = Modifier.weight(1f),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        imeAction = androidx.compose.ui.text.input.ImeAction.Search,
+                    ),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                        onSearch = {
+                            appliedQuery = query
+                            page = 1
+                            loadList(1)
+                        },
+                    ),
                 )
                 Box {
                     QkIconButton(
@@ -380,7 +408,6 @@ fun ShimuRoute(
                 )
             }
         }
-        onDispose { onRegisterToolbar {} }
     }
 
     LaunchedEffect(bridgeReady) {
@@ -722,42 +749,80 @@ private fun ShimuLoginDialog(
 ) {
     QkDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.shimu_account_title)) },
+        title = {
+            Text(
+                if (account.loggedIn) stringResource(R.string.shimu_account_title)
+                else stringResource(R.string.shimu_login),
+            )
+        },
         text = {
             Column {
-                Text(
-                    stringResource(R.string.shimu_login_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 if (account.loggedIn) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(stringResource(R.string.shimu_reauth) + "：" + account.nickname)
+                    // 已登录：只展示身份和有效期，不再显示「手动粘贴回调地址」。
+                    Text(
+                        account.nickname.ifBlank { stringResource(R.string.shimu_account_title) },
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        stringResource(R.string.shimu_logged_in_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Text(
+                        stringResource(R.string.shimu_login_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 if (message.isNotBlank()) {
                     Spacer(Modifier.height(8.dp))
-                    Text(message, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = manualCallback,
-                    onValueChange = onManualCallbackChange,
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.shimu_manual_callback)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
+                if (!account.loggedIn) {
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = manualCallback,
+                        onValueChange = onManualCallbackChange,
+                        singleLine = true,
+                        placeholder = { Text(stringResource(R.string.shimu_manual_callback)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
                 QkButton(text = stringResource(R.string.shimu_advanced), onClick = onConfig, tone = QkButtonTone.Text, compact = true)
             }
         },
-        confirmButton = { QkButton(text = stringResource(R.string.shimu_login), onClick = onStart, loading = busy) },
+        confirmButton = {
+            if (account.loggedIn) {
+                QkButton(
+                    text = stringResource(R.string.shimu_reauth),
+                    onClick = onStart,
+                    loading = busy,
+                )
+            } else {
+                QkButton(
+                    text = stringResource(R.string.shimu_login),
+                    onClick = onStart,
+                    loading = busy,
+                )
+            }
+        },
         dismissButton = {
-            Row {
-                QkButton(text = stringResource(R.string.shimu_manual_done), onClick = onManual, tone = QkButtonTone.Outlined, enabled = !busy)
-                if (account.loggedIn) {
-                    Spacer(Modifier.width(6.dp))
-                    QkButton(text = stringResource(R.string.shimu_logout), onClick = onLogout, tone = QkButtonTone.Text)
-                }
+            if (account.loggedIn) {
+                QkButton(text = stringResource(R.string.shimu_logout), onClick = onLogout, tone = QkButtonTone.Text)
+            } else {
+                QkButton(
+                    text = stringResource(R.string.shimu_manual_done),
+                    onClick = onManual,
+                    tone = QkButtonTone.Outlined,
+                    enabled = !busy,
+                )
             }
         },
     )
