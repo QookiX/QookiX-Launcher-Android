@@ -80,8 +80,10 @@ jobs:
       CARGO_TARGET_X86_64_LINUX_ANDROID_RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
       # 拾木空间投影库的接入凭证：由 shimu.rs 的 option_env! 在编译期固化进 .so。
       # 没有这两个 Secret 时为空串，用户仍可在 App 内自行填写。
-      SHIMU_CLIENT_ID: ${{ secrets.SHMU_CLIENT_ID }}
-      SHIMU_CLIENT_SECRET: ${{ secrets.SHMU_CLIENT_SECRET }}
+      # 注意：用 vars 而非 secrets —— 仓库转移后 Actions 读不到新建 secret，
+      # 而这两个值会被编译进公开 APK，本来也不算秘密（桌面端同样内置）。
+      SHIMU_CLIENT_ID: ${{ vars.SHMU_CLIENT_ID }}
+      SHIMU_CLIENT_SECRET: ${{ vars.SHMU_CLIENT_SECRET }}
     steps:
       # 整个作业要用 contents: write 的 token 发 Release，绝不能让这个 token 留在
       # .git/config 里被 cargo/gradle/node 这些第三方构建链路读到。
