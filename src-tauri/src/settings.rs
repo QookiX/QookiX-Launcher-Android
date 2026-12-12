@@ -424,8 +424,10 @@ pub async fn get_settings() -> Result<Settings> {
             dismissed_update_version: raw_str(&settings, &["dismissed_update_version", "dismissedUpdateVersion"]),
             auto_update: raw_bool(&settings, &["auto_update", "autoUpdate"], true),
             update_source: raw_str(&settings, &["update_source", "updateSource"]).unwrap_or_else(|| "auto".into()),
-            // 手机上启动器是「清单+操作」型界面，竖屏单列信息密度最合适（游戏自己会转横屏）
-            orientation: raw_str(&settings, &["orientation"]).unwrap_or_else(|| "portrait".into()),
+            // 默认横屏：与 ComposeMainActivity.applyStoredOrientation 的兜底值保持一致。
+            // 两边不一致会出现「启动时先横屏、settings 回来后又被转成竖屏」的闪动，
+            // 全新安装（settings.json 不存在）时尤其明显。
+            orientation: raw_str(&settings, &["orientation"]).unwrap_or_else(|| "landscape".into()),
             // 外观页滑杆写入的值；clamp 到滑杆范围，防手改 settings.json 写坏布局
             sidebar_width: raw_i64(&settings, &["sidebar_width", "sidebarWidth"], 168)
                 .clamp(140, 260) as i32,
@@ -476,7 +478,7 @@ pub async fn get_settings() -> Result<Settings> {
             auto_update: true,
             update_source: "auto".to_string(),
             sidebar_width: 168,
-            orientation: "portrait".to_string(),
+            orientation: "landscape".to_string(),
             update_channel: "stable".to_string(),
         })
     }
