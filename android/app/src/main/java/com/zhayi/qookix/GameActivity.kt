@@ -317,6 +317,29 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
         applyImmersiveMode()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
+        // 告诉 CallbackBridge 游戏实际加载的那份 libSDL3.so。
+        // SDL 全局状态按加载映射隔离：ART 侧 loadLibrary("SDL3")（APK 那份）和游戏 VM
+        // 从组件目录加载的是两份，若不同源，SDLActivity 的输入事件进不了游戏的事件队列
+        // （26.3 触屏/键盘全部失灵的根因）。这里把组件目录里的绝对路径交给它，
+        // System.load 同一文件时 dlopen 复用同一映射。
+        run {
+            val comp = java.io.File(filesDir, "plugins/qookix-components-lwjgl341")
+            val sdl = comp.listFiles { f -> f.isDirectory }
+                ?.asSequence()
+                ?.map { java.io.File(java.io.File(it, "libs"), "libSDL3.so") }
+                ?.firstOrNull { it.exists() }
+            if (sdl != null) {
+                // 反射设置：CallbackBridge 在 org.lwjgl 包（Java 源集），Kotlin 编译期
+                // 直接引用会 Unresolved，用反射避开编译顺序依赖。
+                runCatching {
+                    Class.forName("org.lwjgl.glfw.CallbackBridge")
+                        .getField("sGameSdl3Path")
+                        .set(null, sdl.absolutePath)
+                }
+                android.util.Log.i(TAG, "游戏侧 libSDL3 路径: ${sdl.absolutePath}")
+            }
+        }
+
         // 游戏目录（options.txt 读写用）。⚠️ 必须走 DataDirs（2026-10-17 目录改名）：
         // 原来硬编码 instances/ —— 用户把游戏目录改到外部、或目录改名后会指向不存在的路径。
         val gameDir = DataDirs.instanceDir(filesDir, instanceId)
@@ -328,6 +351,12 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
 
         setContentView(R.layout.activity_basemain)
         bindValues()
+
+        // 布局完成后打一行「视口诊断」：SDL 的 Window size 必须等于这里的 decor/GL 视图宽度。
+        // 26.3 曾出现 Window size 2277 / Device size 2400 —— 123 正是横屏左侧挖孔的宽度，
+        // 说明宽度是被 Tools.getDisplayMetrics 扣刘海扣掉的（不是导航栏挤的）。这行日志
+        // 让真机上「视口 / 系统栏 insets / 控制基线」三者一眼对上，别再靠猜。
+        mControlLayout.post { logViewportDiagnostics() }
 
         // ── 控制层接线（照 Pojav MainActivity.onCreate）──────────────────────
         CallbackBridge.addGrabListener(touchpad)
@@ -585,7 +614,12 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
         // 布局完成后再取显示度量，否则刘海/窗口尺寸都是错的
         LauncherPreferences.computeNotchSize(this)
         mControlLayout.post {
-            Tools.getDisplayMetrics(this)
+            // 用 updateWindowSize 而不是 getDisplayMetrics：前者把**当前视口**尺寸
+            // （沉浸式下就是整块屏 2400）写进 CallbackBridge.physicalWidth/Height，
+            // 控制按钮的 ${screen_width}/${right} 由它算出来。getDisplayMetrics 只更新
+            // 缓存、不写基线，而且按 Pojav 语义扣了刘海宽度（2400 → 2277），
+            // 靠右的按钮会整体左移 123px（「右侧空一块」）。
+            Tools.updateWindowSize(this)
             loadControls()
         }
     }
@@ -1225,6 +1259,38 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
         )
+    }
+
+    /**
+     * 一次性视口诊断（真机排查用，`adb logcat -s QookiXGame`）。
+     *
+     * 需要它是因为 `SDL: Window size: 2277x1080` 与 `Device size: 2400x1080` 的差额
+     * 有两种可能：导航栏把 Surface 挤窄了，或者有人把「真实屏宽 − 刘海宽度」当成了窗口宽度。
+     * 这里把 decor / content_frame / GL 视图 / systemBars insets / 控制基线一次性打全，
+     * 差 123px 到底是哪一种当场就能判出来（本机实测 decor=2400、insets 全 0，
+     * 2277 = 2400 − 123 是挖孔宽度，跟导航栏无关）。
+     */
+    private fun logViewportDiagnostics() {
+        try {
+            val decor = window.decorView
+            val bars = decor.rootWindowInsets?.let { raw ->
+                WindowInsetsCompat.toWindowInsetsCompat(raw, decor)
+                    .getInsets(WindowInsetsCompat.Type.systemBars())
+            }
+            val content = findViewById<FrameLayout>(R.id.content_frame)
+            Log.i(
+                TAG,
+                "视口诊断: decor=${decor.width}x${decor.height}" +
+                    " content=${content.width}x${content.height}" +
+                    " gl=${minecraftGLView.width}x${minecraftGLView.height}" +
+                    " systemBars=" + (
+                        bars?.let { "${it.left}/${it.top}/${it.right}/${it.bottom}" } ?: "n/a"
+                        ) +
+                    " controlBase=${CallbackBridge.physicalWidth}x${CallbackBridge.physicalHeight}"
+            )
+        } catch (t: Throwable) {
+            Log.w(TAG, "视口诊断失败", t)
+        }
     }
 
     // ------------------------------------------------------------------ 崩溃诊断

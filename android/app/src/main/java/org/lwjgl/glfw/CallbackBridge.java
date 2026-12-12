@@ -169,9 +169,10 @@ public class CallbackBridge {
 
     public static void sendMouseKeycode(int button, int modifiers, boolean isDown) {
         // if (isGrabbing()) DEBUG_STRING.append("MouseGrabStrace: " + android.util.Log.getStackTraceString(new Throwable()) + "\n");
-        if ((sDebugTick++ % 10) == 0)
-            inputDebugLog("ART: sendMouseButton btn=" + button + " down=" + isDown
-                    + " grabbing=" + isGrabbing + " sdl=" + MinecraftGLSurface.sdlEnabled);
+        // 排查用：不受限流，记录每次鼠标按键的真实坐标与状态。
+        inputDebugLog("ART: sendMouseKeycode btn=" + button + " down=" + isDown
+                + " x=" + mouseX + " y=" + mouseY + " grabbing=" + isGrabbing
+                + " sdl=" + MinecraftGLSurface.sdlEnabled);
         nativeSendMouseButton(button, isDown ? 1 : 0, modifiers);
         if (!MinecraftGLSurface.sdlEnabled) return;
         int aKey = -1;
@@ -303,6 +304,21 @@ public class CallbackBridge {
     /** SDL 动作：把文本框位置交给 SDL（当前未使用，保留与上游一致）。 */
     public static final int ACTION_SEND_TEXTBOX_RECT = 1;
 
+    /** 游戏实际使用的 libSDL3.so 绝对路径（由 GameActivity 在启动时算好并设置）。 */
+    public static volatile String sGameSdl3Path = null;
+
+    /** 解析游戏侧 libSDL3 路径：优先环境变量，其次组件插件目录，最后 null。 */
+    private static String resolveGameSdl3Path() {
+        if (sGameSdl3Path != null && new java.io.File(sGameSdl3Path).exists()) {
+            return sGameSdl3Path;
+        }
+        String env = System.getenv("POJAVEXEC_SDL3");
+        if (env != null && !env.isEmpty() && new java.io.File(env).exists()) {
+            return env;
+        }
+        return null;
+    }
+
     /**
      * JVM 侧（LWJGL/SDL）→ 启动器（dalvik 侧）的通知入口。
      * 由 `libpojavexec.so` 通过 JNI 调用（对应 nativeNotifyLauncher）。
@@ -317,8 +333,22 @@ public class CallbackBridge {
                 if (action.length > 0 && action[0] == ACTION_INIT_LAUNCHER_INTEGRATION) {
                     try {
                         // 有一部分模组会跳过加载，这里自己 load 一次（幂等）。
-                        System.loadLibrary("SDL3");
-                        inputDebugLog("SDL: loadLibrary(SDL3) OK");
+                        //
+                        // ⚠️ 必须加载「游戏真正用的那一份」libSDL3：SDL 的全局状态按
+                        // 加载映射隔离，ART 侧 loadLibrary("SDL3")（APK 里那份）和游戏 VM
+                        // 里 LWJGL 从组件目录加载的是两份不同映射。若这里用 APK 那份，
+                        // SDLActivity.onNativeMouse/onNativeKeyDown 会把事件塞进 APK 那份
+                        // 的队列，而游戏 poll 的是自己那份 → 事件永远收不到，表现为
+                        // 26.3 触屏/键盘全部失灵。POJAVEXEC_SDL3 是游戏会加载的绝对路径，
+                        // System.load 同一文件时 dlopen 复用同一映射。
+                        String sdlPath = resolveGameSdl3Path();
+                        if (sdlPath != null) {
+                            System.load(sdlPath);
+                            inputDebugLog("SDL: System.load(" + sdlPath + ") OK");
+                        } else {
+                            System.loadLibrary("SDL3");
+                            inputDebugLog("SDL: loadLibrary(SDL3) OK (未找到游戏侧路径)");
+                        }
                         org.libsdl.app.SDL.setupJNI();
                         inputDebugLog("SDL: setupJNI OK");
                         // 必须在游戏调用 SDL_Init 之前：我们不走 SDL_main，

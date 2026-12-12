@@ -94,6 +94,29 @@ public class MinecraftGLSurface extends View implements GrabListener, DirectGame
      * 老版本（GLFW 一系）永远不会置位，所有 SDL 分支都走不到。
      */
     public static boolean sdlEnabled = false;
+
+    /**
+     * SDL 的窗口尺寸 = **渲染视图的真实像素尺寸**（refreshSize 时刷新）。
+     *
+     * 为什么不能再用 `Tools.currentDisplayMetrics`：那份度量按 Pojav 上游语义
+     * 扣掉了刘海宽度（见 `Tools.getDisplayMetrics`）。本机横屏 2400×1080、挖孔在
+     * 左侧宽 123px → 它给出的宽度是 2277，而 Surface/触摸坐标系都是 2400。
+     * SDL 用 2277 排版 GUI 并做鼠标命中判定，触摸/虚拟鼠标发的却是 0..2400 的坐标
+     * → 主菜单按钮点不中（真机日志：`Window size: 2277x1080` / `Device size: 2400x1080`）。
+     * 用视图实测宽高就永远和触摸坐标同一套坐标系（导航栏真占了宽度时两者一起变小）。
+     */
+    private static int sSdlWindowWidth, sSdlWindowHeight;
+
+    private static int sdlWindowWidth() {
+        if (sSdlWindowWidth > 0) return sSdlWindowWidth;
+        return Tools.currentDisplayMetrics != null ? Tools.currentDisplayMetrics.widthPixels : 1;
+    }
+
+    private static int sdlWindowHeight() {
+        if (sSdlWindowHeight > 0) return sSdlWindowHeight;
+        return Tools.currentDisplayMetrics != null ? Tools.currentDisplayMetrics.heightPixels : 1;
+    }
+
     /** SDLActivity 提供的手柄/鼠标事件监听，手柄事件转发用。 */
     private static View.OnGenericMotionListener motionListener = (v, event) -> false;
     private final InGameEventProcessor mIngameProcessor = new InGameEventProcessor(mSensitivityFactor);
@@ -172,8 +195,8 @@ public class MinecraftGLSurface extends View implements GrabListener, DirectGame
         SDLSurface.setNativeSurface(mNativeSurface);
         if (SDLActivity.getSDLSurface() != null) {
             SDLActivity.getSDLSurface().surfaceChanged(null, 0,
-                    Tools.currentDisplayMetrics.widthPixels,
-                    Tools.currentDisplayMetrics.heightPixels);
+                    sdlWindowWidth(),
+                    sdlWindowHeight());
         }
         Log.i("MGLSurface", "已把 Surface 交给 SDL：" + mNativeSurface);
     }
@@ -267,8 +290,8 @@ public class MinecraftGLSurface extends View implements GrabListener, DirectGame
             JREUtils.setupBridgeWindow(surface);
             if (SDLActivity.getSDLSurface() != null) {
                 SDLSurface.setNativeSurface(surface);
-                int w = Tools.currentDisplayMetrics.widthPixels;
-                int h = Tools.currentDisplayMetrics.heightPixels;
+                int w = sdlWindowWidth();
+                int h = sdlWindowHeight();
                 SDLActivity.getSDLSurface().surfaceChanged(null, 0, w - 2, h - 2);
                 SDLActivity.getSDLSurface().surfaceChanged(null, 0, w, h);
             }
@@ -328,8 +351,8 @@ public class MinecraftGLSurface extends View implements GrabListener, DirectGame
                         if (sdlEnabled) SDLSurface.setNativeSurface(mNativeSurface);
                         // 26.3 黑屏修复：解锁后尺寸没变时 SDL 会继续用旧的 EGL surface，先报小一档再报真实尺寸逼它重建。
                         if (sdlEnabled && SDLActivity.getSDLSurface() != null) {
-                            int w = Tools.currentDisplayMetrics.widthPixels;
-                            int h = Tools.currentDisplayMetrics.heightPixels;
+                            int w = sdlWindowWidth();
+                            int h = sdlWindowHeight();
                             SDLActivity.getSDLSurface().surfaceChanged(null, 0, w - 2, h - 2);
                             SDLActivity.getSDLSurface().surfaceChanged(null, 0, w, h);
                         }
@@ -348,8 +371,8 @@ public class MinecraftGLSurface extends View implements GrabListener, DirectGame
                     // 给 SDL 的必须是真实屏幕像素，缩放后的游戏分辨率会渲染到离屏（全黑）。
                     if (sdlEnabled && SDLActivity.getSDLSurface() != null) {
                         SDLActivity.getSDLSurface().surfaceChanged(holder, format,
-                                Tools.currentDisplayMetrics.widthPixels,
-                                Tools.currentDisplayMetrics.heightPixels);
+                                sdlWindowWidth(),
+                                sdlWindowHeight());
                     }
                     refreshSize();
                 }
@@ -385,8 +408,8 @@ public class MinecraftGLSurface extends View implements GrabListener, DirectGame
                         if (sdlEnabled && SDLActivity.getSDLSurface() != null) {
                             SDLSurface.setNativeSurface(mNativeSurface);
                             SDLActivity.getSDLSurface().surfaceChanged(null, 0,
-                                    Tools.currentDisplayMetrics.widthPixels,
-                                    Tools.currentDisplayMetrics.heightPixels);
+                                    sdlWindowWidth(),
+                                    sdlWindowHeight());
                         }
                         refreshSize(true);
                         return;
@@ -401,8 +424,8 @@ public class MinecraftGLSurface extends View implements GrabListener, DirectGame
                 public void onSurfaceTextureSizeChanged(@NonNull SurfaceTexture surface, int width, int height) {
                     if (sdlEnabled && SDLActivity.getSDLSurface() != null) {
                         SDLActivity.getSDLSurface().surfaceChanged(null, 0,
-                                Tools.currentDisplayMetrics.widthPixels,
-                                Tools.currentDisplayMetrics.heightPixels);
+                                sdlWindowWidth(),
+                                sdlWindowHeight());
                     }
                     refreshSize();
                 }
@@ -623,6 +646,12 @@ public class MinecraftGLSurface extends View implements GrabListener, DirectGame
         if(isInLayout() && !immediate) {
             post(this::refreshSize);
             return;
+        }
+        // SDL 的窗口尺寸：视图的**未缩放**宽高（触摸坐标系就是这块视图）。
+        // 见 sSdlWindowWidth 的注释 —— 绝不能用扣过刘海的 currentDisplayMetrics。
+        if (getWidth() > 0 && getHeight() > 0) {
+            sSdlWindowWidth = getWidth();
+            sSdlWindowHeight = getHeight();
         }
         // Use the width and height of the View instead of display dimensions to avoid
         // getting squiched/stretched due to inconsistencies between the layout and

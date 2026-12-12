@@ -16,6 +16,7 @@ import android.os.Process;
 import android.provider.OpenableColumns;
 import android.util.DisplayMetrics;
 import android.util.Log;
+import android.view.View;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
@@ -177,6 +178,11 @@ public class Tools {
      * {@code getResources().getDisplayMetrics()}：后者会扣掉系统栏，算出来的
      * ${screen_width} / ${screen_height} 偏小，用 ${right} / ${bottom} 定位的控制按钮会整体偏移。
      * 多窗口 / 画中画下才退回窗口尺寸（此时「全屏」没有意义）。
+     *
+     * ⚠️ 这里仍保留了 Pojav 上游的「不忽略刘海就把刘海宽度从可用区里扣掉」。这会让
+     * 返回值**比真实视口窄一截**，所以只适合布局前的临时基线：真正写控制布局基线
+     * （{@link #updateWindowSize(Activity)}）和要求与触摸坐标对齐的 SDL 窗口尺寸，
+     * 都不能用它的宽度。需要不扣的数值请用 {@link #getRawDisplayMetrics(Activity)}。
      */
     public static DisplayMetrics getDisplayMetrics(Activity activity) {
         DisplayMetrics displayMetrics = new DisplayMetrics();
@@ -206,6 +212,31 @@ public class Tools {
     }
 
     /**
+     * 真实屏幕像素尺寸，**不扣刘海、不扣系统栏**。
+     *
+     * 与 {@link #getDisplayMetrics(Activity)} 的唯一区别就是它不做上面那一步
+     * 「按 Pojav 语义扣掉刘海宽度」：凡是要和**触摸/鼠标坐标对齐**的地方都不能扣 ——
+     * 触摸事件的坐标是 0..真实屏宽，窗口若按「屏宽 − 刘海」当坐标系，右侧那一截
+     * 就永远点不到。本机（OnePlus8，横屏 2400×1080）挖孔在屏幕左侧、宽 123px，
+     * 扣完就是 2277，正好是 SDL 日志里那个偏小的窗口宽度。
+     */
+    public static DisplayMetrics getRawDisplayMetrics(Activity activity) {
+        DisplayMetrics displayMetrics = new DisplayMetrics();
+        if (SDK_INT >= Build.VERSION_CODES.N
+                && (activity.isInMultiWindowMode() || activity.isInPictureInPictureMode())) {
+            // 自由窗口/分屏下要的是窗口尺寸，不是屏幕尺寸
+            displayMetrics.setTo(activity.getResources().getDisplayMetrics());
+            return displayMetrics;
+        }
+        if (SDK_INT >= Build.VERSION_CODES.R) {
+            activity.getDisplay().getRealMetrics(displayMetrics);
+        } else {
+            activity.getWindowManager().getDefaultDisplay().getRealMetrics(displayMetrics);
+        }
+        return displayMetrics;
+    }
+
+    /**
      * 把「屏幕边长 × 缩放系数」取整成偶数。
      * 奇数宽度会让部分 GPU 的 EGL 配置选择失败，原版同样强制偶数。
      */
@@ -222,22 +253,30 @@ public class Tools {
      * **必须在加载控制布局之前**调用；否则 ${bottom} / ${right} / ${screen_height} 会算出负数，
      * 按钮被摆到屏幕外 —— 表现为「只有靠 ${margin} 定位的左上角几个按钮可见，WASD 全都不见」。
      *
-     * ⚠️ 这里必须用**不受导航栏/状态栏 insets 影响的完整宽度**，而不是当前可用宽度：
-     * 编辑器（CustomControlsActivity）里三段式导航栏常驻右侧，游戏（GameActivity）进入
-     * 沉浸模式后导航栏缩回。若基线随 insets 变化，同一条 dynamicX 表达式在两边会算出
-     * 不同的 x —— 表现就是「进游戏后所有按钮整体左挤、右侧空出一条」。
+     * ⚠️ 这里必须用**当前窗口视口的完整像素尺寸**，不能是「真实屏幕减去刘海宽度」：
+     * 触摸 / 虚拟鼠标的坐标是相对窗口发的（0..视口宽），控制按钮的 ${screen_width} /
+     * ${right} 必须落在同一套坐标里。本机（OnePlus8，横屏 2400×1080，挖孔在左侧 123px）
+     * 以前用 getRealMetrics() 再扣刘海 → 基线 2277、视口 2400，靠右定位的按钮被摆进来
+     * 123px，表现就是用户报的「控件整体左挤、右侧空一块」（问题清单里那条一直没根治）。
+     * 游戏侧 SDL 也拿这个数当窗口宽度（见 MinecraftGLSurface），于是排版坐标系更小、
+     * 鼠标命中判定与触摸坐标错位 —— 26.3 主菜单点不中。
      *
-     * 以前这里优先取 {@code R.id.dimension_tracker}（ControlLayout 内 match_parent 的
-     * View）的实测尺寸，但它会随窗口 insets 变化：nav bar 可见时被挤窄，缩回后又变宽，
-     * 导致编辑器与游戏基线不一致。{@link #getDisplayMetrics(Activity)} 在普通全屏下用
-     * getRealMetrics() 取屏幕完整物理尺寸，在多窗口/画中画下退回窗口尺寸，正好满足需求。
+     * 视口尺寸取 decorView 的实测宽高：沉浸式下等于整块屏（本机 getWidth() = 2400），
+     * 编辑器里导航栏常驻时就是减去导航栏后的可见宽度，两边都自洽；尚未布局时
+     * （decor 宽高为 0）退回 {@link #getRawDisplayMetrics(Activity)} 的真实屏幕尺寸。
      */
     public static void updateWindowSize(Activity activity) {
         if (activity == null) return;
-        currentDisplayMetrics = getDisplayMetrics(activity);
+        DisplayMetrics metrics = getRawDisplayMetrics(activity);
+        View decor = activity.getWindow() == null ? null : activity.getWindow().getDecorView();
+        if (decor != null && decor.getWidth() > 0 && decor.getHeight() > 0) {
+            metrics.widthPixels = decor.getWidth();
+            metrics.heightPixels = decor.getHeight();
+        }
+        currentDisplayMetrics = metrics;
 
-        CallbackBridge.physicalWidth = currentDisplayMetrics.widthPixels;
-        CallbackBridge.physicalHeight = currentDisplayMetrics.heightPixels;
+        CallbackBridge.physicalWidth = metrics.widthPixels;
+        CallbackBridge.physicalHeight = metrics.heightPixels;
     }
 
     // ---------------------------------------------------------------- 错误提示
