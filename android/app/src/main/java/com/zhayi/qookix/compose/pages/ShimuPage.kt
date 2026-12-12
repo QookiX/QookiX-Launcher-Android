@@ -2,6 +2,7 @@ package com.zhayi.qookix.compose.pages
 
 import android.text.Html
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -140,6 +141,30 @@ private fun parsePosts(arr: JSONArray?): List<ShimuPostUi> {
 private val FILE_URL_RE = Regex("data-url=\"([^\"]+)\"")
 private val FILE_NAME_RE = Regex("data-name=\"([^\"]+)\"")
 private val FILE_ID_RE = Regex("data-(?:file-)?id=\"(\\d+)\"", RegexOption.IGNORE_CASE)
+
+/// 附件卡片整块：`<div class="re-file" data-url=…>…</div>`。
+/// 直接 `Html.fromHtml` 会把里面的文件名、大小、「投影」标签全当正文文本。
+private val FILE_CARD_RE =
+    Regex("""<div[^>]*class="[^"]*\bre-file\b[^"]*"[^>]*>.*?</div>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+
+/// `<img>` 在 `Html.fromHtml` 里没有 alt 时会被替换成 `[obj]` 占位符，正文里必须剔除，
+/// 图片单独用 AsyncImage 直接加载显示（不需要先下载到本地）。
+private val IMG_TAG_RE = Regex("""<img[^>]*>""", RegexOption.IGNORE_CASE)
+private val IMG_SRC_RE = Regex("""<img[^>]+src="([^"]+)"""", RegexOption.IGNORE_CASE)
+
+/// 帖子正文纯文本：去掉附件卡片与图片标签后解析 HTML。
+private fun postBodyText(html: String): String {
+    val stripped = IMG_TAG_RE.replace(FILE_CARD_RE.replace(html, ""), "")
+    return Html.fromHtml(stripped, Html.FROM_HTML_MODE_COMPACT).toString().trim()
+}
+
+/// 正文里的图片地址（已转绝对 URL，去重）。
+private fun postBodyImages(html: String): List<String> =
+    IMG_SRC_RE.findAll(html)
+        .map { absoluteUrl(it.groupValues[1]) }
+        .filter { it.isNotEmpty() }
+        .distinct()
+        .toList()
 
 private fun parseAttachments(html: String): List<ShimuAttachment> {
     val out = mutableListOf<ShimuAttachment>()
@@ -687,9 +712,26 @@ private fun ShimuDetailPane(
             detail.locked -> Text(stringResource(R.string.shimu_locked_pay), color = MaterialTheme.colorScheme.onSurfaceVariant)
             detail.needComment && detail.attachments.isEmpty() -> Text(stringResource(R.string.shimu_locked_reply), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> {
-                val plain = Html.fromHtml(detail.contentHtml, Html.FROM_HTML_MODE_COMPACT).toString().trim()
-                if (plain.isNotBlank()) {
-                    Text(plain, style = MaterialTheme.typography.bodyMedium)
+                val bodyText = postBodyText(detail.contentHtml)
+                val bodyImages = postBodyImages(detail.contentHtml)
+                if (bodyText.isNotBlank()) {
+                    Text(bodyText, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(12.dp))
+                }
+                if (bodyImages.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        bodyImages.forEach { img ->
+                            AsyncImage(
+                                model = img,
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 260.dp)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)),
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(12.dp))
                 }
                 Text(stringResource(R.string.shimu_attachments), style = MaterialTheme.typography.titleSmall)
