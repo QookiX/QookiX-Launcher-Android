@@ -12,6 +12,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 
@@ -126,6 +127,18 @@ public final class ControlGroupDialog {
             downLp.rightMargin = gap;
             down.setLayoutParams(downLp);
 
+            TextView move = ControlEditorUi.pillButton(
+                    context, context.getString(R.string.qk_control_groups_move), false, v -> {
+                        dialog.dismiss();
+                        layout.setMovingGroupId(id);
+                        Toast.makeText(context, R.string.qk_control_groups_move_hint, Toast.LENGTH_LONG).show();
+                    });
+
+            LinearLayout.LayoutParams moveLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            moveLp.rightMargin = gap;
+            move.setLayoutParams(moveLp);
+
             TextView edit = ControlEditorUi.pillButton(
                     context, context.getString(R.string.qk_control_groups_edit), false, v -> {
                         dialog.dismiss();
@@ -136,6 +149,7 @@ public final class ControlGroupDialog {
             row.addView(title);
             row.addView(up);
             row.addView(down);
+            row.addView(move);
             row.addView(edit);
             column.addView(row);
         }

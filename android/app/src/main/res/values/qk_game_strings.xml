@@ -63,6 +63,9 @@
     <string name="qk_control_groups_reset">恢复默认</string>
     <string name="qk_control_groups_visible">显示中</string>
     <string name="qk_control_groups_hidden">已隐藏</string>
+    <string name="qk_control_groups_move">移动</string>
+    <string name="qk_control_groups_move_hint">整组移动中：拖动组内任意控件即可整体平移；点顶部「完成整组移动」或按返回键退出。</string>
+    <string name="qk_control_groups_move_done">完成整组移动</string>
     <string name="qk_menu_section_edit">编辑</string>
     <string name="qk_menu_section_layout">布局</string>
     <string name="qk_control_add_widget">添加控件</string>

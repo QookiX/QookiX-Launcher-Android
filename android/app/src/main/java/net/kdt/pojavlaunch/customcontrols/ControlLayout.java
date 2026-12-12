@@ -7,10 +7,12 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.util.AttributeSet;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 
 
 import com.google.gson.JsonSyntaxException;
@@ -56,6 +58,9 @@ public class ControlLayout extends FrameLayout implements GrabListener {
 	private ControlScene mForcedScene;
 	private final java.util.Map<String, Boolean> groupVisibility = new java.util.HashMap<>();
 	private Runnable mVisibilityListener;
+	/** 非 null 时为「整组拖动模式」，只允许同组控件整体平移。 */
+	private String mMovingGroupId;
+	private TextView mMoveGroupDoneButton;
 
 	private EditControlSideDialog mControlDialog = null;
 	private ControlHandleView mHandleView;
@@ -84,6 +89,7 @@ public class ControlLayout extends FrameLayout implements GrabListener {
 	}
 
 	public void loadLayout(CustomControls controlLayout) {
+		setMovingGroupId(null);
 		boolean sanitizedModified = false;
 		if(controlLayout != null) {
 			sanitizedModified = LayoutSanitizer.sanitizeLayout(controlLayout);
@@ -262,6 +268,7 @@ public class ControlLayout extends FrameLayout implements GrabListener {
 	public void setControlVisible(boolean isVisible) { mControlVisible = isVisible; refreshControlVisibility(); }
 
 	public void setModifiable(boolean isModifiable) {
+		if (!isModifiable) setMovingGroupId(null);
 		if (!isModifiable && mModifiable) removeEditWindow();
 		if (isModifiable && !mModifiable) releaseHeldControls();
 		mModifiable = isModifiable; mEditorScene = ControlScene.ALL;
@@ -273,6 +280,7 @@ public class ControlLayout extends FrameLayout implements GrabListener {
 	public boolean isEditorPreview() { return mEditorPreview; }
 	public void setEditorPreview(boolean enabled) {
 		if (mReadOnlyPreview || mEditorPreview == enabled) return;
+		if (enabled) setMovingGroupId(null);
 		mEditorPreview = enabled;
 		if (enabled) {
 			removeEditWindow();
@@ -312,6 +320,39 @@ public class ControlLayout extends FrameLayout implements GrabListener {
 		}
 		refreshControlVisibility();
 	}
+	/** 整组拖动模式下正在移动的 groupId，null 表示普通单按钮编辑。 */
+	public String getMovingGroupId() { return mMovingGroupId; }
+
+	/**
+	 * 进入/退出整组拖动模式。进入时收起属性面板、缩放手柄、ActionRow 和吸附线，
+	 * 并在顶部放一个「完成」入口；退出后这些编辑 UI 恢复正常。
+	 */
+	public void setMovingGroupId(String groupId) {
+		if (groupId != null && groupId.isEmpty()) groupId = null;
+		if (java.util.Objects.equals(mMovingGroupId, groupId)) return;
+		mMovingGroupId = groupId;
+		removeEditWindow();
+		hideSnapGuides();
+		if (groupId == null) {
+			if (mMoveGroupDoneButton != null) {
+				removeView(mMoveGroupDoneButton);
+				mMoveGroupDoneButton = null;
+			}
+			return;
+		}
+		if (mMoveGroupDoneButton == null) {
+			mMoveGroupDoneButton = ControlEditorUi.pillButton(getContext(),
+					getContext().getString(R.string.qk_control_groups_move_done), true,
+					v -> setMovingGroupId(null));
+			LayoutParams lp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+			lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+			lp.topMargin = ControlEditorUi.dp(getContext(), 12);
+			mMoveGroupDoneButton.setLayoutParams(lp);
+		}
+		addView(mMoveGroupDoneButton);
+		mMoveGroupDoneButton.bringToFront();
+	}
+
 	public ControlScene getEditorScene() { return mEditorScene; }
 	public void setEditorScene(ControlScene scene) { removeEditWindow(); mEditorScene = scene; refreshControlVisibility(); }
 
@@ -446,6 +487,7 @@ public class ControlLayout extends FrameLayout implements GrabListener {
 		View drawerBtn = findViewById(com.zhayi.qookix.R.id.drawer_button);
 		if (drawerBtn != null) drawerBtn.bringToFront();
 		if (mGuideOverlay != null) mGuideOverlay.bringToFront();
+		if (mMoveGroupDoneButton != null) mMoveGroupDoneButton.bringToFront();
 	}
 
 	private GuideOverlayView mGuideOverlay;
@@ -657,6 +699,11 @@ public class ControlLayout extends FrameLayout implements GrabListener {
 	 * 「我要退出去」意图，键盘在不在都该退一层。
 	 */
 	public boolean collapseEditLayers() {
+		// 整组拖动时，返回键先退出该模式，别直接弹「退出编辑器」
+		if (mMovingGroupId != null) {
+			setMovingGroupId(null);
+			return true;
+		}
 		// **必须判「面板是否真的在显示」**：`mControlDialog` 一旦被创建就永远非 null
 		// （按钮第一次被点开后就常驻了，只是 `disappear()` 而已）。只判 null 的话，
 		// 第二次之后的返回键会被一直吃掉、`askToExit()` 永远轮不到 ——

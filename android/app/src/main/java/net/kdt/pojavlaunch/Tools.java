@@ -16,7 +16,6 @@ import android.os.Process;
 import android.provider.OpenableColumns;
 import android.util.DisplayMetrics;
 import android.util.Log;
-import android.view.View;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
@@ -217,34 +216,25 @@ public class Tools {
     }
 
     /**
-     * 把「游戏窗口尺寸」写进 {@link CallbackBridge#physicalWidth}/{@link CallbackBridge#physicalHeight}。
+     * 把「显示区域的完整尺寸」写进 {@link CallbackBridge#physicalWidth}/{@link CallbackBridge#physicalHeight}。
      *
      * 这两个值决定控制按钮动态表达式里的 ${screen_width} / ${screen_height} / ${right} / ${bottom}，
      * **必须在加载控制布局之前**调用；否则 ${bottom} / ${right} / ${screen_height} 会算出负数，
      * 按钮被摆到屏幕外 —— 表现为「只有靠 ${margin} 定位的左上角几个按钮可见，WASD 全都不见」。
      *
-     * 优先用布局里的 {@code dimension_tracker}（一个 match_parent 的 View）的实测尺寸；
-     * 但它还没测量时（onAttachedToWindow 阶段宽高都是 0）必须**回退到屏幕尺寸** ——
-     * 这条回退正是 Pojav 原实现的行为，缺了它就等于按钮全部失位。
+     * ⚠️ 这里必须用**不受导航栏/状态栏 insets 影响的完整宽度**，而不是当前可用宽度：
+     * 编辑器（CustomControlsActivity）里三段式导航栏常驻右侧，游戏（GameActivity）进入
+     * 沉浸模式后导航栏缩回。若基线随 insets 变化，同一条 dynamicX 表达式在两边会算出
+     * 不同的 x —— 表现就是「进游戏后所有按钮整体左挤、右侧空出一条」。
+     *
+     * 以前这里优先取 {@code R.id.dimension_tracker}（ControlLayout 内 match_parent 的
+     * View）的实测尺寸，但它会随窗口 insets 变化：nav bar 可见时被挤窄，缩回后又变宽，
+     * 导致编辑器与游戏基线不一致。{@link #getDisplayMetrics(Activity)} 在普通全屏下用
+     * getRealMetrics() 取屏幕完整物理尺寸，在多窗口/画中画下退回窗口尺寸，正好满足需求。
      */
     public static void updateWindowSize(Activity activity) {
         if (activity == null) return;
         currentDisplayMetrics = getDisplayMetrics(activity);
-
-        View dimensionView = activity.findViewById(R.id.dimension_tracker);
-        if (dimensionView != null) {
-            int width = dimensionView.getWidth();
-            int height = dimensionView.getHeight();
-            if (width != 0 && height != 0) {
-                Log.i(APP_NAME, "Using dimension_tracker for display dimensions; W="
-                        + width + " H=" + height);
-                CallbackBridge.physicalWidth = width;
-                CallbackBridge.physicalHeight = height;
-                return;
-            }
-            Log.w(APP_NAME, "Dimension tracker detected but dimensions out of date; "
-                    + "falling back to display metrics");
-        }
 
         CallbackBridge.physicalWidth = currentDisplayMetrics.widthPixels;
         CallbackBridge.physicalHeight = currentDisplayMetrics.heightPixels;

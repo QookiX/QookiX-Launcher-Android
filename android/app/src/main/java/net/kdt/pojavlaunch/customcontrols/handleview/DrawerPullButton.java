@@ -15,6 +15,8 @@ import androidx.vectordrawable.graphics.drawable.VectorDrawableCompat;
 
 import com.zhayi.qookix.R;
 
+import org.lwjgl.glfw.CallbackBridge;
+
 /**
  * 抽屉拉手（Pojav 的「顶部半圆 + 齿轮」）。
  *
@@ -53,19 +55,40 @@ public class DrawerPullButton extends View {
         setAlpha(1f);
     }
 
+    /**
+     * 位置比例的基准用「显示区域完整宽度」，不用 parent 的实测宽度。
+     *
+     * <p>编辑器里三段式导航栏常驻、游戏沉浸模式下缩回，parent（ControlLayout）的
+     * 实测宽高会随 insets 变化；若用它做归一化基准，同一个 xFrac 在两边会落到
+     * 不同位置。CallbackBridge.physicalWidth/Height 由 Tools.updateWindowSize 写入，
+     * 是全屏物理尺寸（不受 insets 影响），与控件 dynamicX/dynamicY 的基线一致。
+     * 未初始化时回退到 parent 尺寸。
+     */
+    private float referenceMaxX(float parentMaxX) {
+        int fullWidth = CallbackBridge.physicalWidth;
+        return fullWidth > 0 ? Math.max(0f, fullWidth - getWidth()) : parentMaxX;
+    }
+
+    private float referenceMaxY(float parentMaxY) {
+        int fullHeight = CallbackBridge.physicalHeight;
+        return fullHeight > 0 ? Math.max(0f, fullHeight - getHeight()) : parentMaxY;
+    }
+
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
         if (!mDragging && getParent() instanceof View) {
             View parent = (View) getParent();
-            int maxX = Math.max(0, parent.getWidth() - getWidth());
-            int maxY = Math.max(0, parent.getHeight() - getHeight());
+            float maxX = Math.max(0f, parent.getWidth() - getWidth());
+            float maxY = Math.max(0f, parent.getHeight() - getHeight());
+            float refMaxX = referenceMaxX(maxX);
+            float refMaxY = referenceMaxY(maxY);
             SharedPreferences prefs = getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
             float xFrac = prefs.getFloat(KEY_X_FRAC, -1f);
             float yFrac = prefs.getFloat(KEY_Y_FRAC, -1f);
             if (xFrac >= 0f && yFrac >= 0f) {
-                setX(clamp(xFrac * maxX, 0f, maxX));
-                setY(clamp(yFrac * maxY, 0f, maxY));
+                setX(clamp(xFrac * refMaxX, 0f, maxX));
+                setY(clamp(yFrac * refMaxY, 0f, maxY));
             }
         }
     }
@@ -99,10 +122,12 @@ public class DrawerPullButton extends View {
                 if (mDragging) {
                     if (getParent() instanceof View) {
                         View parent = (View) getParent();
-                        float maxX = Math.max(0, parent.getWidth() - getWidth());
-                        float maxY = Math.max(0, parent.getHeight() - getHeight());
-                        float xFrac = maxX > 0f ? clamp(getX() / maxX, 0f, 1f) : 0f;
-                        float yFrac = maxY > 0f ? clamp(getY() / maxY, 0f, 1f) : 0f;
+                        float maxX = Math.max(0f, parent.getWidth() - getWidth());
+                        float maxY = Math.max(0f, parent.getHeight() - getHeight());
+                        float refMaxX = referenceMaxX(maxX);
+                        float refMaxY = referenceMaxY(maxY);
+                        float xFrac = refMaxX > 0f ? clamp(getX() / refMaxX, 0f, 1f) : 0f;
+                        float yFrac = refMaxY > 0f ? clamp(getY() / refMaxY, 0f, 1f) : 0f;
                         getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                                 .edit()
                                 .putFloat(KEY_X_FRAC, xFrac)

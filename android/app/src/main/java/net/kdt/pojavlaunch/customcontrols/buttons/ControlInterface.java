@@ -235,6 +235,15 @@ public interface ControlInterface extends View.OnLongClickListener {
      * @param y Coordinate on the y axis
      */
     default void snapAndAlign(float x, float y) {
+        ControlLayout parent = (ControlLayout) getControlView().getParent();
+        String movingGroupId = parent == null ? null : parent.getMovingGroupId();
+        if (movingGroupId != null && movingGroupId.equals(getProperties().groupId)) {
+            // 整组拖动模式：整组一起位移，不吸附、不画辅助线、不弹属性面板
+            moveGroupBy(parent, movingGroupId,
+                    x - getControlView().getX(), y - getControlView().getY());
+            return;
+        }
+
         final float MIN_DISTANCE = getSnapDistance();
         String dynamicX = generateDynamicX(x);
         String dynamicY = generateDynamicY(y);
@@ -297,9 +306,43 @@ public interface ControlInterface extends View.OnLongClickListener {
 
         setDynamicX(dynamicX);
         setDynamicY(dynamicY);
-        ControlLayout parent = (ControlLayout) getControlView().getParent();
         if (guideX >= 0 || guideY >= 0) parent.showSnapGuides(guideX, guideY);
         else parent.hideSnapGuides();
+    }
+
+    /**
+     * 整组平移：同一 groupId 的所有按钮一起移动相同的 dx/dy。
+     * 坐标仍走 {@link #generateDynamicX(float)} / {@link #generateDynamicY(float)}
+     * 写回 dynamicX/dynamicY，不引入新的存储格式。
+     */
+    default void moveGroupBy(ControlLayout parent, String groupId, float dx, float dy) {
+        boolean hasMember = false;
+        float minDx = -Float.MAX_VALUE, maxDx = Float.MAX_VALUE;
+        float minDy = -Float.MAX_VALUE, maxDy = Float.MAX_VALUE;
+        // 先按整组算可移动范围，避免单个按钮越界时把组的相对位置挤变形
+        for (ControlInterface button : parent.getButtonChildren()) {
+            if (button instanceof ControlSubButton) continue; // 抽屉子按钮由抽屉位置决定
+            if (!groupId.equals(button.getProperties().groupId)) continue;
+            hasMember = true;
+            View view = button.getControlView();
+            minDx = Math.max(minDx, -view.getX());
+            maxDx = Math.min(maxDx, CallbackBridge.physicalWidth - view.getWidth() - view.getX());
+            minDy = Math.max(minDy, -view.getY());
+            maxDy = Math.min(maxDy, CallbackBridge.physicalHeight - view.getHeight() - view.getY());
+        }
+        if (!hasMember) return;
+        dx = MathUtils.clamp(dx, minDx, maxDx);
+        dy = MathUtils.clamp(dy, minDy, maxDy);
+        for (ControlInterface button : parent.getButtonChildren()) {
+            if (button instanceof ControlSubButton) continue;
+            if (!groupId.equals(button.getProperties().groupId)) continue;
+            View view = button.getControlView();
+            view.setX(view.getX() + dx);
+            view.setY(view.getY() + dy);
+            button.regenerateDynamicCoordinates();
+        }
+        parent.hideSnapGuides();
+        parent.setModified(true);
     }
 
     /**
@@ -333,6 +376,11 @@ public interface ControlInterface extends View.OnLongClickListener {
                     view.onTouchEvent(event);
                     return true;
                 }
+                String movingGroupId = getControlLayoutParent().getMovingGroupId();
+                if (movingGroupId != null && !movingGroupId.equals(getProperties().groupId)) {
+                    // 整组拖动时组外控件不响应，避免误触其它按钮
+                    return true;
+                }
 
                 /* If the button can be modified/moved */
                 //Instantiate the gesture detector only when needed
@@ -347,7 +395,8 @@ public interface ControlInterface extends View.OnLongClickListener {
 
                 switch (event.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
-                        mCanTriggerLongClick = true;
+                        // 整组拖动模式按下去就不打算弹属性面板
+                        mCanTriggerLongClick = movingGroupId == null;
                         downRawX = event.getRawX();
                         downRawY = event.getRawY();
                         downX = downRawX - view.getX();
@@ -390,7 +439,9 @@ public interface ControlInterface extends View.OnLongClickListener {
 
     @Override
     default boolean onLongClick(View v) {
-        if (getControlLayoutParent().getModifiable()) {
+        // 整组拖动期间只做平移，不弹面板/缩放手柄/ActionRow
+        if (getControlLayoutParent().getModifiable()
+                && getControlLayoutParent().getMovingGroupId() == null) {
             getControlLayoutParent().editControlButton(this);
             getControlLayoutParent().mActionRow.setFollowedButton(this);
         }

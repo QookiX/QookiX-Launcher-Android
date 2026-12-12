@@ -105,6 +105,11 @@ public class CallbackBridge {
     }
 
     public static void sendKeycode(int keycode, char keychar, int scancode, int modifiers, boolean isDown) {
+        // 诊断：绝大多数控件都是普通按键，之前这里没有任何日志，导致「控件没反应」时
+        // 无法判断事件有没有走到 CallbackBridge、SDL 兜底有没有开。限频写文件（受开关控制）。
+        if ((sDebugTick++ % 20) == 0)
+            inputDebugLog("ART: sendKey key=" + keycode + " down=" + isDown
+                    + " sdl=" + MinecraftGLSurface.sdlEnabled);
         // TODO CHECK: This may cause input issue, not receive input!
         if(keycode != 0)  nativeSendKey(keycode,scancode,isDown ? 1 : 0, modifiers);
         if(isDown && keychar != '\u0000') {
@@ -153,7 +158,8 @@ public class CallbackBridge {
     public static void sendMouseKeycode(int button, int modifiers, boolean isDown) {
         // if (isGrabbing()) DEBUG_STRING.append("MouseGrabStrace: " + android.util.Log.getStackTraceString(new Throwable()) + "\n");
         if ((sDebugTick++ % 10) == 0)
-            inputDebugLog("ART: sendMouseButton btn=" + button + " down=" + isDown + " grabbing=" + isGrabbing);
+            inputDebugLog("ART: sendMouseButton btn=" + button + " down=" + isDown
+                    + " grabbing=" + isGrabbing + " sdl=" + MinecraftGLSurface.sdlEnabled);
         nativeSendMouseButton(button, isDown ? 1 : 0, modifiers);
         if (!MinecraftGLSurface.sdlEnabled) return;
         int aKey = -1;
@@ -273,29 +279,38 @@ public class CallbackBridge {
     @SuppressWarnings("unused")
     @Keep
     public static boolean notifyLauncher(int type, int... action) {
+        inputDebugLog("SDL: notifyLauncher enter type=" + type
+                + " action=" + (action.length > 0 ? action[0] : -1));
         switch (type) {
             case NOTIF_TYPE_SDL:
                 if (action.length > 0 && action[0] == ACTION_INIT_LAUNCHER_INTEGRATION) {
                     try {
                         // 有一部分模组会跳过加载，这里自己 load 一次（幂等）。
                         System.loadLibrary("SDL3");
+                        inputDebugLog("SDL: loadLibrary(SDL3) OK");
                         org.libsdl.app.SDL.setupJNI();
+                        inputDebugLog("SDL: setupJNI OK");
                         // 必须在游戏调用 SDL_Init 之前：我们不走 SDL_main，
                         // 少了这步 SDL_Init 会直接失败（26.3 实测）。
                         nativeSDLSetMainReady();
+                        inputDebugLog("SDL: nativeSDLSetMainReady OK");
                         onDirectInputEnable();
                         MinecraftGLSurface.sdlEnabled = true;
+                        inputDebugLog("SDL: sdlEnabled=TRUE (输入 SDL 兜底路径已打开)");
                         // 关键：Surface 在游戏启动时就已经创建，而 SDL 直到现在才启用 ——
                         // 把已有 Surface 补给 SDL，否则它内部拿到空 surface 直接 SIGSEGV
                         // （实测 tombstone 栈全在 libSDL3.so 里，fault addr 0x0）。
                         MinecraftGLSurface.pushSurfaceToSDL();
+                        inputDebugLog("SDL: pushSurfaceToSDL OK");
                         if (SDLActivity.getSDLSurface() != null) {
                             SDLActivity.getSDLSurface().nativeResize(windowWidth, windowHeight);
                         }
                         Log.i("CallbackBridge", "SDL 支持已启用");
+                        inputDebugLog("SDL: notifyLauncher SUCCESS");
                         return true;
                     } catch (Throwable t) {
                         Log.e("CallbackBridge", "SDL 初始化失败", t);
+                        inputDebugLog("SDL: notifyLauncher FAILED: " + t);
                         return false;
                     }
                 }
