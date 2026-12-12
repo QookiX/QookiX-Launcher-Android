@@ -201,6 +201,25 @@ public class CallbackBridge {
             } else {
                 sMouseButtonState &= ~aKey;
             }
+            // MC 26.3 虚拟鼠标按键（左键/右键/中键）走 sendSpecialKey -> sendMouseButton，
+            // 不经过任何触摸。SDL 兜底路径的 onNativeMouse 在 DOWN/UP 时忽略传入的 x/y，
+            // 而是用「内部光标位置」判定点击落在哪个控件上 —— 这个位置只有 ACTION_MOVE
+            // 才会更新。direct touch 每次都先 sendCursorPos() 发一次 MOVE 再按键，所以能用；
+            // 虚拟按键从来没有 MOVE，光标停在旧位置/窗口外 (0,0)，游戏收不到有效点击，
+            // 表现为「按键显示了但没反应」。
+            // 修复：未抓取（GUI 菜单态，用绝对坐标）时，按键前补一次绝对 MOVE 把 SDL
+            // 内部光标落到 mouseX/mouseY；若坐标从未被写过（初值 0,0），先兜底到窗口中心。
+            // direct touch 的 MOVE 已在 sendCursorPos() 里发过，这里只是同坐标再补一次，
+            // 不改变瞄准位置；抓取态走相对位移，不动它，避免影响视角。
+            if (!isGrabbing) {
+                if (mouseX == 0f && mouseY == 0f) {
+                    int w = windowWidth > 0 ? windowWidth : physicalWidth;
+                    int h = windowHeight > 0 ? windowHeight : physicalHeight;
+                    mouseX = w > 0 ? w * 0.5f : 0f;
+                    mouseY = h > 0 ? h * 0.5f : 0f;
+                }
+                SDLActivity.onNativeMouse(0, MotionEvent.ACTION_MOVE, mouseX, mouseY, false);
+            }
             SDLActivity.onNativeMouse(sMouseButtonState, isDown ? MotionEvent.ACTION_DOWN : MotionEvent.ACTION_UP, mouseX, mouseY, false);
         }
     }
