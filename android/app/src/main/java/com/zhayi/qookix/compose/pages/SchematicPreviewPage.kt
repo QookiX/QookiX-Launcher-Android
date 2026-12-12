@@ -69,6 +69,7 @@ import com.zhayi.qookix.compose.bridge.RustBridge
 import com.zhayi.qookix.compose.bridge.closeSchematic
 import com.zhayi.qookix.compose.bridge.ensureSchematicResources
 import com.zhayi.qookix.compose.bridge.openInstanceSchematic
+import com.zhayi.qookix.compose.bridge.openExternalSchematic
 import com.zhayi.qookix.compose.bridge.schematicVoxels
 import com.zhayi.qookix.compose.theme.QkSpacing
 import com.zhayi.qookix.compose.ui.QkButton
@@ -166,6 +167,8 @@ internal fun SchematicPreviewRoute(
     instanceId: String,
     relativePath: String,
     onCopyText: (String) -> Unit,
+    /** 非空时按绝对路径读文件（拾木附件缓存预览），忽略 instanceId/relativePath。 */
+    absolutePath: String? = null,
 ) {
     val api = remember(bridge) { QookixApi(bridge) }
     var state by remember(instanceId, relativePath) { mutableStateOf(SchematicPreviewUiState(loading = true)) }
@@ -189,10 +192,14 @@ internal fun SchematicPreviewRoute(
         materials = loaded
     }
 
-    LaunchedEffect(bridgeReady, instanceId, relativePath, reloadKey) {
+    LaunchedEffect(bridgeReady, instanceId, relativePath, absolutePath, reloadKey) {
         if (!bridgeReady) return@LaunchedEffect
         state = SchematicPreviewUiState(loading = true)
-        api.openInstanceSchematic(instanceId, relativePath) { r ->
+        val open: ((Result<JSONObject>) -> Unit) -> Unit = { cb ->
+            if (!absolutePath.isNullOrBlank()) api.openExternalSchematic(absolutePath, cb)
+            else api.openInstanceSchematic(instanceId, relativePath, cb)
+        }
+        open { r ->
             r.fold(
                 onSuccess = { o ->
                     val manifest = parseManifest(o) ?: run {
@@ -236,7 +243,7 @@ internal fun SchematicPreviewRoute(
         state = state,
         materials = materials,
         materialsError = materialsError,
-        fileName = relativePath.substringAfterLast('/'),
+        fileName = (absolutePath ?: relativePath).substringAfterLast('/'),
         onRetry = { reloadKey++ },
         onCopyText = onCopyText,
     )

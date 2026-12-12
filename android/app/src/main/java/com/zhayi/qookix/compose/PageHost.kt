@@ -292,8 +292,12 @@ fun PageHost(
      */
     schematicInstanceId: String? = null,
     schematicRelativePath: String? = null,
+    /** 非空时预览这个绝对路径的文件（拾木附件缓存），优先于实例相对路径。 */
+    schematicAbsolutePath: String? = null,
     /** 从文件页打开投影（切到预览页）。 */
     onOpenSchematic: (instanceId: String, relativePath: String) -> Unit = { _, _ -> },
+    /** 直接预览任意路径的投影（拾木附件缓存），不经过实例。 */
+    onOpenSchematicFile: (absolutePath: String) -> Unit = {},
     /** 退出预览（清掉上面两个参数）。 */
     onCloseSchematic: () -> Unit = {},
 ) {
@@ -1023,7 +1027,9 @@ fun PageHost(
         NavDestination.SchematicPreview -> {
             val sid = schematicInstanceId
             val srel = schematicRelativePath
-            if (sid.isNullOrBlank() || srel.isNullOrBlank()) {
+            val spath = schematicAbsolutePath
+            val external = !spath.isNullOrBlank()
+            if (!external && (sid.isNullOrBlank() || srel.isNullOrBlank())) {
                 LaunchedEffect(Unit) { onNavigate(NavDestination.Instances) }
             } else {
                 // 顶栏返回 / 系统返回都会 pop 掉这一页（不走 onBack），
@@ -1033,17 +1039,20 @@ fun PageHost(
                 // ⚠️ 不能放到 onDispose 里：pop 回详情页时，Compose 先组合新分支
                 // （InstanceDetailRoute 在那一刻 consume 凭据）再 dispose 旧分支 ——
                 // 写在 dispose 里就晚了一拍，实测返回后会掉回「内容」页。
-                LaunchedEffect(sid) { InstanceEntry.openWithTab(sid, InstanceTab.Files) }
+                if (!external) {
+                    LaunchedEffect(sid) { InstanceEntry.openWithTab(sid!!, InstanceTab.Files) }
+                }
                 DisposableEffect(Unit) { onDispose { onCloseSchematic() } }
                 SchematicPreviewRoute(
                     bridge = bridge,
                     bridgeReady = bridgeReady,
-                    instanceId = sid,
-                    relativePath = srel,
+                    instanceId = sid.orEmpty(),
+                    relativePath = srel.orEmpty(),
                     onCopyText = { text ->
-                        activity?.copyToClipboard("QookiX", text)
+                        activity?.copyToClipboard("QooKiX", text)
                             ?: QkFeedback.show("当前环境不支持复制")
                     },
+                    absolutePath = spath,
                 )
             }
         }

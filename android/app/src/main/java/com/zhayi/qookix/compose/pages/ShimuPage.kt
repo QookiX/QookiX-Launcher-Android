@@ -2,6 +2,7 @@ package com.zhayi.qookix.compose.pages
 
 import android.text.Html
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +48,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.zhayi.qookix.R
 import com.zhayi.qookix.compose.bridge.QookixApi
@@ -91,6 +98,9 @@ private data class ShimuAttachment(
     val kind: String,
     val fileId: Long,
 )
+
+/** 附件按钮的意图：预览只读缓存、安装写入实例、下载只落盘。 */
+private enum class AttachAction { Download, Preview, Install }
 
 private data class ShimuDetailUi(
     val id: Long,
@@ -221,6 +231,8 @@ fun ShimuRoute(
     onOpenSchematic: (instanceId: String, relativePath: String) -> Unit,
     openUrl: (String) -> Unit,
     onRegisterToolbar: (@Composable () -> Unit) -> Unit,
+    /** 直接预览已下载到缓存的投影文件（不写入实例）。 */
+    onOpenSchematicFile: (absolutePath: String) -> Unit = {},
     /**
      * 当前页签是否真的可见。
      *
@@ -240,6 +252,8 @@ fun ShimuRoute(
     var loading by remember { mutableStateOf(false) }
     var listError by remember { mutableStateOf<String?>(null) }
     var detail by remember { mutableStateOf<ShimuDetailUi?>(null) }
+    // 正文图片的全屏预览（点缩略图放大，双指缩放/拖动）。
+    var previewImage by remember { mutableStateOf<String?>(null) }
     var detailLoading by remember { mutableStateOf(false) }
     var detailError by remember { mutableStateOf<String?>(null) }
     var categories by remember { mutableStateOf<List<ShimuCategoryUi>>(emptyList()) }
@@ -331,7 +345,15 @@ fun ShimuRoute(
         }
     }
 
-    fun downloadAttachment(att: ShimuAttachment, forInstall: Boolean) {
+    /**
+     * 下载附件。
+     *
+     * 下载位置固定是应用缓存 `<data>/shimu/`，区别只在下载完成后做什么：
+     * - [AttachAction.Preview] 直接用绝对路径打开预览页，**不写入实例**；
+     * - [AttachAction.Install] 走「选择实例 → 复制到 schematics」流程；
+     * - [AttachAction.Download] 只落盘并提示。
+     */
+    fun downloadAttachment(att: ShimuAttachment, action: AttachAction) {
         if (!account.loggedIn) {
             toast = context.getString(R.string.shimu_need_login_download)
             loginOpen = true
@@ -342,8 +364,10 @@ fun ShimuRoute(
                 onSuccess = { v ->
                     val path = v.optString("path")
                     toast = context.getString(R.string.shimu_downloaded, v.optString("name").ifBlank { att.name })
-                    if (forInstall && att.kind == "schematic" && path.isNotBlank()) {
-                        installSource = detail?.id?.let { it to path }
+                    when {
+                        action == AttachAction.Preview && path.isNotBlank() -> onOpenSchematicFile(path)
+                        action == AttachAction.Install && att.kind == "schematic" && path.isNotBlank() ->
+                            installSource = detail?.id?.let { it to path }
                     }
                 },
                 onFailure = { toast = it.message ?: "下载失败" },
@@ -529,11 +553,17 @@ fun ShimuRoute(
                 error = detailError,
                 onBack = { detail = null },
                 onOpenUrl = openUrl,
-                onDownload = { att -> downloadAttachment(att, forInstall = false) },
-                onInstall = { att -> downloadAttachment(att, forInstall = true) },
+                onPreviewImage = { previewImage = it },
+                onDownload = { att -> downloadAttachment(att, AttachAction.Download) },
+                onPreview = { att -> downloadAttachment(att, AttachAction.Preview) },
+                onInstall = { att -> downloadAttachment(att, AttachAction.Install) },
                 modifier = Modifier.weight(1.2f).fillMaxHeight(),
             )
         }
+    }
+
+    previewImage?.let { url ->
+        ShimuImagePreview(url = url, onDismiss = { previewImage = null })
     }
 
     if (loginOpen) {
@@ -665,6 +695,54 @@ private fun ShimuPostCard(post: ShimuPostUi, selected: Boolean, onClick: () -> U
     }
 }
 
+/// 正文图片的全屏预览：双指缩放（1~6x）、放大后拖动、右上角关闭。
+@Composable
+private fun ShimuImagePreview(url: String, onDismiss: () -> Unit) {
+    var scale by remember { mutableStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .pointerInput(Unit) {
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        scale = (scale * zoom).coerceIn(1f, 6f)
+                        // 未放大时不跟手，避免整张图被拖出屏幕。
+                        offset = if (scale <= 1f) Offset.Zero else offset + pan
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = offset.x
+                        translationY = offset.y
+                    },
+            )
+            QkButton(
+                text = "关闭",
+                onClick = onDismiss,
+                tone = QkButtonTone.Text,
+                compact = true,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(QkSpacing.md),
+            )
+        }
+    }
+}
+
 @Composable
 private fun ShimuDetailPane(
     detail: ShimuDetailUi?,
@@ -672,7 +750,9 @@ private fun ShimuDetailPane(
     error: String?,
     onBack: () -> Unit,
     onOpenUrl: (String) -> Unit,
+    onPreviewImage: (String) -> Unit,
     onDownload: (ShimuAttachment) -> Unit,
+    onPreview: (ShimuAttachment) -> Unit,
     onInstall: (ShimuAttachment) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -728,7 +808,8 @@ private fun ShimuDetailPane(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(max = 260.dp)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)),
+                                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+                                    .clickable { onPreviewImage(img) },
                             )
                         }
                     }
@@ -744,6 +825,7 @@ private fun ShimuDetailPane(
                             ShimuAttachmentRow(
                                 att = att,
                                 onDownload = { onDownload(att) },
+                                onPreview = { onPreview(att) },
                                 onInstall = { onInstall(att) },
                             )
                         }
@@ -761,7 +843,12 @@ private fun ShimuDetailPane(
 }
 
 @Composable
-private fun ShimuAttachmentRow(att: ShimuAttachment, onDownload: () -> Unit, onInstall: () -> Unit) {
+private fun ShimuAttachmentRow(
+    att: ShimuAttachment,
+    onDownload: () -> Unit,
+    onPreview: () -> Unit,
+    onInstall: () -> Unit,
+) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -784,7 +871,10 @@ private fun ShimuAttachmentRow(att: ShimuAttachment, onDownload: () -> Unit, onI
             QkButton(text = stringResource(R.string.shimu_download), onClick = onDownload, tone = QkButtonTone.Outlined, compact = true)
             if (att.kind == "schematic") {
                 Spacer(Modifier.width(6.dp))
-                QkButton(text = stringResource(R.string.shimu_preview), onClick = onInstall, tone = QkButtonTone.Tonal, compact = true)
+                // 预览只下载到缓存直接渲染，不写实例；安装才复制进 schematics。
+                QkButton(text = stringResource(R.string.shimu_preview), onClick = onPreview, tone = QkButtonTone.Tonal, compact = true)
+                Spacer(Modifier.width(6.dp))
+                QkButton(text = stringResource(R.string.shimu_install), onClick = onInstall, tone = QkButtonTone.Text, compact = true)
             }
         }
     }

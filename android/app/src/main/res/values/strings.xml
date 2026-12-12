@@ -1838,6 +1838,7 @@
     <string name="shimu_kind_file">附件</string>
     <string name="shimu_download">下载</string>
     <string name="shimu_preview">预览</string>
+    <string name="shimu_install">安装到实例</string>
     <string name="shimu_downloaded">已下载 %1$s</string>
     <string name="shimu_select_instance">选择要安装到的实例</string>
     <string name="shimu_no_instance">暂无可用实例</string>

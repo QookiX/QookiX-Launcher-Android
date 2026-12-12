@@ -899,6 +899,8 @@ internal fun BrowseRoute(
     /** 发现页的投影资源来自拾木空间，点预览时交给宿主打开现有投影预览页。 */
     instances: List<com.zhayi.qookix.compose.pages.InstanceUi> = emptyList(),
     onOpenSchematic: (instanceId: String, relativePath: String) -> Unit = { _, _ -> },
+    /** 直接预览本地缓存里的投影文件（拾木附件下载后，不写入实例）。 */
+    onOpenSchematicFile: (absolutePath: String) -> Unit = {},
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val api = remember(bridge) { QookixApi(bridge) }
@@ -1123,6 +1125,7 @@ internal fun BrowseRoute(
                     bridgeReady = ready,
                     instances = instances,
                     onOpenSchematic = onOpenSchematic,
+                    onOpenSchematicFile = onOpenSchematicFile,
                     openUrl = openUrl ?: { },
                     onRegisterToolbar = onRegisterToolbar,
                     visible = selectedBrowseTab == 2,

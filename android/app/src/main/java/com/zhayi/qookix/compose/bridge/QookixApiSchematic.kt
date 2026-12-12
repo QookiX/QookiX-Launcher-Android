@@ -32,6 +32,19 @@ fun QookixApi.openInstanceSchematic(
 }
 
 /**
+ * 打开任意绝对路径的投影文件（例如拾木帖子附件下载到缓存后的预览）。
+ * 后端 `SchematicSource::External { path }` 直接读文件，不依赖实例目录。
+ */
+fun QookixApi.openExternalSchematic(
+    path: String,
+    onResult: (Result<JSONObject>) -> Unit,
+) {
+    val p = JSONObject()
+        .put("source", JSONObject().put("kind", "external").put("path", path))
+    callObj("schematic_open", p, onResult)
+}
+
+/**
  * 取固定视角渲染用的体素。
  *
  * @param maxAxis 成品最长边的体素数（后端会 clamp 到 8..128）；

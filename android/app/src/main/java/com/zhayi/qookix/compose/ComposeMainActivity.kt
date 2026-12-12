@@ -1509,6 +1509,8 @@ private fun LauncherRoot(bridge: RustBridge, activity: ComposeMainActivity) {
     // 是带参数的会话状态，必须放这一层才能跨横竖屏重建存活。
     var schematicInstanceId by rememberSaveable { mutableStateOf<String?>(null) }
     var schematicRelativePath by rememberSaveable { mutableStateOf<String?>(null) }
+    // 拾木附件缓存预览：绝对路径，与上面两个互斥。
+    var schematicAbsolutePath by rememberSaveable { mutableStateOf<String?>(null) }
         // 顶栏标题覆盖（文件浏览这类「非 NavDestination 的下钻层」用）
         var titleOverride by remember { mutableStateOf<String?>(null) }
         // PageHost 注册的「内部返回处理器」（文件浏览这类栈外下钻层用）
@@ -1645,14 +1647,23 @@ private fun LauncherRoot(bridge: RustBridge, activity: ComposeMainActivity) {
                     onSelectedContentChange = { selectedContent = it },
                     schematicInstanceId = schematicInstanceId,
                     schematicRelativePath = schematicRelativePath,
+                    schematicAbsolutePath = schematicAbsolutePath,
                     onOpenSchematic = { id, rel ->
                         schematicInstanceId = id
                         schematicRelativePath = rel
+                        schematicAbsolutePath = null
+                        navigate(NavDestination.SchematicPreview)
+                    },
+                    onOpenSchematicFile = { path ->
+                        schematicAbsolutePath = path
+                        schematicInstanceId = null
+                        schematicRelativePath = null
                         navigate(NavDestination.SchematicPreview)
                     },
                     onCloseSchematic = {
                         schematicInstanceId = null
                         schematicRelativePath = null
+                        schematicAbsolutePath = null
                     },
                     activity = activity,
                     previewRenderMode = previewRenderMode,
