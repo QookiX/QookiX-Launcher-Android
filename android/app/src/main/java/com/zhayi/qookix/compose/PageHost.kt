@@ -733,6 +733,7 @@ fun PageHost(
                 // 「投影」页签：安装后打开现有投影预览页，复用文件浏览那套入口。
                 instances = instances,
                 onOpenSchematic = onOpenSchematic,
+                onOpenSchematicFile = onOpenSchematicFile,
             )
 
         NavDestination.CreateInstance -> CreateRoute(
