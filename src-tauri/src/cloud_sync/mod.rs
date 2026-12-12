@@ -48,6 +48,14 @@ pub async fn poll_auth(device_code: &str) -> Result<Value, String> {
     auth::poll_device_flow(&data_dir, device_code).await
 }
 
+/// 用细粒度 PAT 连接（只授权单个仓库时使用）。
+pub async fn set_token(token: &str) -> Result<Value, String> {
+    let data_dir = crate::settings::get_data_dir()
+        .await
+        .map_err(|e| e.to_string())?;
+    auth::set_personal_token(&data_dir, token).await
+}
+
 pub async fn disconnect() -> Result<(), String> {
     let data_dir = crate::settings::get_data_dir()
         .await

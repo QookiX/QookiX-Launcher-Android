@@ -14,6 +14,10 @@ fun QookixApi.cloudSyncStartAuth(onResult: (Result<JSONObject>) -> Unit) =
 fun QookixApi.cloudSyncPollAuth(deviceCode: String, onResult: (Result<JSONObject>) -> Unit) =
     callObj("cloud_sync_poll_auth", JSONObject().put("deviceCode", deviceCode), onResult)
 
+/** 用细粒度个人访问令牌连接（只授权单个仓库时使用）。 */
+fun QookixApi.cloudSyncSetToken(token: String, onResult: (Result<JSONObject>) -> Unit) =
+    callObj("cloud_sync_set_token", JSONObject().put("token", token), onResult)
+
 /** 断开 GitHub 云同步授权（不删除云端仓库数据）。 */
 fun QookixApi.cloudSyncDisconnect(onResult: (Result<String>) -> Unit = {}) =
     call("cloud_sync_disconnect", null, onResult)

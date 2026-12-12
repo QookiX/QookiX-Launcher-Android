@@ -58,6 +58,7 @@ import com.zhayi.qookix.compose.bridge.cloudSyncPollAuth
 import com.zhayi.qookix.compose.bridge.cloudSyncRestore
 import com.zhayi.qookix.compose.bridge.cloudSyncSetAutoSync
 import com.zhayi.qookix.compose.bridge.cloudSyncSetKeepPerWorld
+import com.zhayi.qookix.compose.bridge.cloudSyncSetToken
 import com.zhayi.qookix.compose.bridge.cloudSyncStartAuth
 import com.zhayi.qookix.compose.bridge.cloudSyncStatus
 import com.zhayi.qookix.compose.bridge.cloudSyncUpload
@@ -144,6 +145,11 @@ fun CloudSyncDialog(
     var authExpiresLeft by remember { mutableIntStateOf(0) }
     var startingAuth by remember { mutableStateOf(false) }
     var showAuthWebView by remember { mutableStateOf(false) }
+
+    // 细粒度令牌连接（只授权单个仓库）
+    var showTokenInput by remember { mutableStateOf(false) }
+    var patToken by remember { mutableStateOf("") }
+    var connectingPat by remember { mutableStateOf(false) }
 
     // 上传/恢复任务进度
     var busyLabel by remember { mutableStateOf<String?>(null) }
@@ -449,6 +455,19 @@ fun CloudSyncDialog(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        // 权限范围必须写清楚：OAuth App 的 repo scope 覆盖所有私有仓库，
+                        // 用户有权在授权前就知道这一点，或改用只授权单个仓库的细粒度令牌。
+                        QkCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            contentPadding = PaddingValues(QkSpacing.sm),
+                        ) {
+                            Text(
+                                text = "一键授权会获得你 GitHub 账号下「所有私有仓库」的读写权限（OAuth 的 repo scope），不只是存档仓库。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         if (startingAuth) {
                             QkBusy(
                                 label = "正在向 GitHub 申请授权码…",
@@ -456,8 +475,8 @@ fun CloudSyncDialog(
                             )
                         }
                         QkButton(
-                            text = if (startingAuth) "正在请求 GitHub…" else "连接 GitHub 账号",
-                            enabled = !startingAuth,
+                            text = if (startingAuth) "正在请求 GitHub…" else "连接 GitHub 账号（一键）",
+                            enabled = !startingAuth && !connectingPat,
                             onClick = {
                                 error = null
                                 startingAuth = true
@@ -478,6 +497,61 @@ fun CloudSyncDialog(
                             },
                             modifier = Modifier.fillMaxWidth(),
                         )
+
+                        QkButton(
+                            text = if (showTokenInput) "收起细粒度令牌" else "改用细粒度令牌（只授权一个仓库）",
+                            onClick = { showTokenInput = !showTokenInput },
+                            tone = QkButtonTone.Text,
+                            enabled = !startingAuth && !connectingPat,
+                            compact = true,
+                        )
+                        if (showTokenInput) {
+                            Text(
+                                text = "在 GitHub → Settings → Developer settings → Personal access tokens → " +
+                                    "Fine-grained tokens 新建令牌：Repository access 只选云存档仓库，" +
+                                    "Permissions 只给 Contents: Read and write，然后粘贴到这里。\n" +
+                                    "建议先在 GitHub 上手动创建一个名为 Qookix-Saves 的私有仓库——" +
+                                    "细粒度令牌默认没有建仓权限。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            OutlinedTextField(
+                                value = patToken,
+                                onValueChange = { patToken = it },
+                                singleLine = true,
+                                label = { Text("Personal access token") },
+                                placeholder = { Text("github_pat_… 或 ghp_…") },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            if (connectingPat) {
+                                QkBusy(
+                                    label = "正在校验令牌…",
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = QkSpacing.sm),
+                                )
+                            }
+                            QkButton(
+                                text = "用令牌连接",
+                                enabled = !connectingPat && patToken.isNotBlank(),
+                                onClick = {
+                                    error = null
+                                    connectingPat = true
+                                    api.cloudSyncSetToken(patToken.trim()) { r ->
+                                        connectingPat = false
+                                        r.fold(
+                                            onSuccess = { o ->
+                                                patToken = ""
+                                                showTokenInput = false
+                                                account = o.optString("account")
+                                                QkFeedback.show("已连接 GitHub：$account")
+                                                ensureRepoAndLoad()
+                                            },
+                                            onFailure = { e -> error = e.message ?: "令牌校验失败" },
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
 
                     CloudSyncPhase.Authing -> {

@@ -222,6 +222,41 @@ pub async fn ensure_context(data_dir: &str) -> Result<(String, CloudState), Stri
     Ok((cs.access_token.clone(), cs))
 }
 
+/// 用细粒度个人访问令牌（fine-grained PAT）替代设备码授权。
+///
+/// 设备码授权走 OAuth App 的 `repo` scope，等于所有私有仓库的读写权限；
+/// 在意权限的用户可以在 GitHub 上建一个只勾选云存档仓库、只给
+/// `Contents: Read and write` 的 PAT，粘到这里。PAT 没有 refresh token，
+/// 因此 `expires_at` 置 0 表示不自动刷新（过期后需重新粘贴）。
+pub async fn set_personal_token(data_dir: &str, token: &str) -> Result<serde_json::Value, String> {
+    let token = token.trim();
+    if token.is_empty() {
+        return Err("令牌不能为空".into());
+    }
+    if token.len() > 255 {
+        return Err("令牌格式不正确".into());
+    }
+    let user = github::get(&format!("{}/user", github::API), token)
+        .await?
+        .ok_or("令牌无效或已过期，请重新生成")?;
+    let account = parse_account(&user)?;
+
+    store::edit(data_dir, |cs| {
+        cs.session_id = Uuid::new_v4().simple().to_string();
+        cs.access_token = token.to_string();
+        // PAT 不会自动刷新：清空 refresh_token，expires_at=0 让 ensure_context 跳过刷新。
+        cs.refresh_token.clear();
+        cs.expires_at = 0;
+        cs.account = account.clone();
+        // 仓库信息由 init_repo 重新校验：PAT 可能无权访问上一次的仓库。
+        cs.repo_name.clear();
+        cs.repository_id.clear();
+        Ok(())
+    })?;
+
+    Ok(json!({ "account": account }))
+}
+
 pub fn disconnect(data_dir: &str) -> Result<(), String> {
     store::edit(data_dir, |cs| {
         cs.session_id.clear();

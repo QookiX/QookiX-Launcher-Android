@@ -8,6 +8,7 @@ pub(crate) const HANDLED: &[&str] = &[
     "cloud_sync_status",
     "cloud_sync_start_auth",
     "cloud_sync_poll_auth",
+    "cloud_sync_set_token",
     "cloud_sync_disconnect",
     "cloud_sync_init_repo",
     "cloud_sync_world_info",
@@ -41,6 +42,15 @@ async fn run(cmd: &str, p: &Value) -> String {
                 return err("缺少 deviceCode");
             };
             match crate::cloud_sync::poll_auth(&code).await {
+                Ok(v) => ok(v),
+                Err(e) => err(e),
+            }
+        }
+        "cloud_sync_set_token" => {
+            let Some(token) = sarg(p, &["token"]) else {
+                return err("缺少 token");
+            };
+            match crate::cloud_sync::set_token(&token).await {
                 Ok(v) => ok(v),
                 Err(e) => err(e),
             }
