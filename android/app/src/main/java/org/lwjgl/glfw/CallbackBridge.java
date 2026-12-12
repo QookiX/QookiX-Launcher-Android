@@ -55,19 +55,31 @@ public class CallbackBridge {
      * 这台设备的 logcat 会吞掉我们进程的日志（HyperOS），所以临时用文件：
      * 只在 debugInput 标志文件存在时才写，避免常驻开销。
      */
+    /** 正式包与 debug 包包名不同，诊断文件按实际存在的那个包目录写。 */
+    private static java.io.File inputDebugDir() {
+        java.io.File data = android.os.Environment.getDataDirectory();
+        for (String pkg : new String[]{"com.zhayi.qookix", "com.zhayi.qookix.dev"}) {
+            java.io.File dir = new java.io.File(data, "/data/" + pkg + "/files/logs");
+            if (new java.io.File(dir, "input_debug.enabled").exists()) return dir;
+        }
+        return null;
+    }
+
     static void inputDebugLog(String line) {
-        if (!sDebugLogOn) return;
+        java.io.File dir = inputDebugDir();
+        if (dir == null) return;
         try {
-            java.io.File f = new java.io.File(
-                    android.os.Environment.getDataDirectory(), "/data/com.zhayi.qookix/files/logs/input_debug.log");
+            java.io.File f = new java.io.File(dir, "input_debug.log");
             try (java.io.FileWriter w = new java.io.FileWriter(f, true)) {
                 w.write(line + "\n");
             }
         } catch (Throwable ignored) {
         }
     }
-    private static final boolean sDebugLogOn = new java.io.File(
-            android.os.Environment.getDataDirectory(), "/data/com.zhayi.qookix/files/logs/input_debug.enabled").exists();
+
+    private static boolean inputDebugEnabled() {
+        return inputDebugDir() != null;
+    }
 
     /** 给别的包（MinecraftGLSurface 等）用的诊断入口。 */
     public static void inputDebugLogPub(String line) {
