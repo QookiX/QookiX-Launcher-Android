@@ -150,6 +150,15 @@ fun CloudSyncDialog(
     var showTokenInput by remember { mutableStateOf(false) }
     var patToken by remember { mutableStateOf("") }
     var connectingPat by remember { mutableStateOf(false) }
+    val contentScroll = rememberScrollState()
+
+    // 展开令牌输入后自动滚到底：横屏弹窗限高，输入框默认在可视区外。
+    LaunchedEffect(showTokenInput) {
+        if (showTokenInput) {
+            delay(120)
+            contentScroll.animateScrollTo(contentScroll.maxValue)
+        }
+    }
 
     // 上传/恢复任务进度
     var busyLabel by remember { mutableStateOf<String?>(null) }
@@ -410,7 +419,7 @@ fun CloudSyncDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(contentScroll),
                 verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
             ) {
                 error?.let { err ->
