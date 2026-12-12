@@ -442,15 +442,35 @@ fun ShimuRoute(
 
     Row(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).fillMaxHeight()) {
-            Text(
-                text = stringResource(R.string.shimu_post_count, total.toInt()),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = QkSpacing.md, vertical = QkSpacing.xs),
-            )
+            if (total > 0) {
+                Text(
+                    text = stringResource(R.string.shimu_post_count, total.toInt()),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = QkSpacing.md, vertical = QkSpacing.xs),
+                )
+            }
             when {
                 loading && posts.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                posts.isEmpty() && listError == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                // 加载失败且没有旧数据：居中给错误原因和重试入口。
+                // 原来错误文案排在列表下方，列表空时被挤出屏幕，用户只看到「共 0 个帖子」。
+                posts.isEmpty() && listError != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = listError.orEmpty(),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Spacer(Modifier.height(QkSpacing.sm))
+                        QkButton(
+                            text = stringResource(R.string.common_retry),
+                            onClick = { loadList(page) },
+                            tone = QkButtonTone.Outlined,
+                            compact = true,
+                        )
+                    }
+                }
+                posts.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(stringResource(R.string.shimu_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 else -> LazyColumn(
@@ -473,14 +493,6 @@ fun ShimuRoute(
                         }
                     }
                 }
-            }
-            if (listError != null) {
-                Text(
-                    text = listError.orEmpty(),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = QkSpacing.md),
-                )
             }
         }
 
@@ -654,7 +666,9 @@ private fun ShimuDetailPane(
             )
             QkButton(
                 text = stringResource(R.string.shimu_open_post),
-                onClick = { onOpenUrl("https://www.mcimg.com/forum/post/${detail.id}") },
+                // 站点路由是 path:"/" 下的 post/:postId（见前端 router），
+                // 不是 /forum/post/:id —— 写错会落到 SPA 的 404 兜底再重定向首页。
+                onClick = { onOpenUrl("https://www.mcimg.com/post/${detail.id}") },
                 tone = QkButtonTone.Text,
                 compact = true,
             )
