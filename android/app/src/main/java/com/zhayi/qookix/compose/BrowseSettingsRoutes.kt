@@ -934,7 +934,7 @@ internal fun BrowseRoute(
         hasMore = true
         state = state.copy(items = emptyList(), loading = true, error = null)
         val seq = ++searchSeq
-        repo.search(q, state.type, page = 0, loader = state.loader, sort = state.sort) { r ->
+        repo.search(q, state.type, page = 0, loader = state.loader, sort = state.sort, provider = state.provider) { r ->
             if (seq != searchSeq) return@search
             state = r.fold(
                 onSuccess = { state.copy(items = it, loading = false) },
@@ -986,7 +986,7 @@ internal fun BrowseRoute(
         // 翻页也用同一个代际：翻到一半换筛选/重新搜索时，这一页的结果已经不属于
         // 当前列表了，追加进去会把别的类型的条目混进来（审计 B19 的另一半）。
         val seq = searchSeq
-        repo.search(state.query.trim(), state.type, page = next, loader = state.loader, sort = state.sort) { r ->
+        repo.search(state.query.trim(), state.type, page = next, loader = state.loader, sort = state.sort, provider = state.provider) { r ->
             loadingMore = false
             if (seq != searchSeq) return@search
             r.fold(
@@ -1053,7 +1053,9 @@ internal fun BrowseRoute(
     val visibleState = if (showingFavorites) favoritesState else state
     val defaultType = if (showingFavorites) "" else BrowseType.Mod.id
     val activeFilters = (if (visibleState.type != defaultType) 1 else 0) +
-        (if (visibleState.loader.isNotBlank()) 1 else 0)
+        (if (visibleState.loader.isNotBlank()) 1 else 0) +
+        (if (!showingFavorites && state.type != BrowseType.Plugin.id &&
+            state.provider != BrowseRepo.PROVIDER_ALL) 1 else 0)
     val onSearch: () -> Unit = { if (!showingFavorites) doSearch() }
 
     // 详情页自行注册顶栏。两个列表共用工具栏和网格样式，各自保留搜索和筛选。
@@ -1087,6 +1089,14 @@ internal fun BrowseRoute(
                 onTranslatePage = { translatePageAction(visibleState.items, showingFavorites) },
                 translatingPage = translatingFavorites == showingFavorites,
                 translationEnabled = ready && visibleState.items.isNotEmpty() && translatingFavorites == null,
+                // 平台选择只在「发现」tab 显示；插件走 Hangar 独立数据源，隐藏该控件。
+                provider = if (!showingFavorites && state.type != BrowseType.Plugin.id) state.provider else null,
+                onProviderChange = { newProvider ->
+                    if (newProvider != state.provider) {
+                        state = state.copy(provider = newProvider)
+                        doSearch()
+                    }
+                },
             )
         }
     }
@@ -1188,7 +1198,12 @@ internal fun BrowseRoute(
                 favoriteType = ""
                 favoriteQuery = ""
             } else {
-                state = state.copy(type = BrowseType.Mod.id, loader = "", query = "")
+                state = state.copy(
+                    type = BrowseType.Mod.id,
+                    loader = "",
+                    query = "",
+                    provider = BrowseRepo.PROVIDER_ALL,
+                )
                 doSearch()
             }
         },

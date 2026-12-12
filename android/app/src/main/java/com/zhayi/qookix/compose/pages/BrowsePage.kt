@@ -585,6 +585,12 @@ data class BrowseUiState(
     /** 排序方式（默认按下载量）。取值见 [BrowseRepo.SORTS]。 */
     val sort: String = "downloads",
     /**
+     * 下载平台（"all" / "modrinth" / "curseforge"）。取值见 [BrowseRepo.PROVIDERS]。
+     *
+     * 默认 "all"：结果不过滤，请求落到 modrinth —— 与加选择器之前的行为一致。
+     */
+    val provider: String = "all",
+    /**
      * 紧凑模式（2026-10-17 新增，用户要求）。
      *
      * false = 卡片网格（48dp 图标和两行简介）
@@ -636,6 +642,12 @@ fun BrowseToolbar(
     translatingPage: Boolean = false,
     translationEnabled: Boolean = true,
     sortOptions: List<BrowseRepo.SortOption> = BrowseRepo.SORTS,
+    /**
+     * 下载平台选择（仅「发现」tab 传值）。null = 不显示这组 chip
+     *（收藏 / 投影 / 插件类型都隐藏）。取值见 [BrowseRepo.PROVIDERS]。
+     */
+    provider: String? = null,
+    onProviderChange: (String) -> Unit = {},
 ) {
     val focusManager = LocalFocusManager.current
     Row(
@@ -662,6 +674,21 @@ fun BrowseToolbar(
                 onSearch()
             }),
         )
+
+        // 下载平台（发现 tab）：复用 MD3 FilterChip，小尺寸与工具栏同一行
+        //（横屏 2400×1080 实测宽度充裕；窄屏时搜索框自动收窄，chip 始终可见）。
+        if (provider != null) {
+            BrowseRepo.PROVIDERS.forEach { p ->
+                FilterChip(
+                    selected = provider == p.id,
+                    onClick = { onProviderChange(p.id) },
+                    label = { Text(stringResource(p.labelRes)) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    ),
+                )
+            }
+        }
 
         // 筛选（有激活条件时显示数字徽标）
         FilterBadge(count = activeFilterCount) {

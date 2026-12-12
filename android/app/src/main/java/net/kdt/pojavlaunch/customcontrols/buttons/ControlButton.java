@@ -387,12 +387,27 @@ public class ControlButton extends TextView implements ControlInterface {
                 android.widget.Toast.makeText(getContext(), label, android.widget.Toast.LENGTH_SHORT).show();
             }
         }
-        if (action.text != null) {
-            for (int i = 0; i < action.text.length(); i++) {
-                CallbackBridge.sendChar(action.text.charAt(i), CallbackBridge.getCurrentMods());
+        if (action.text != null && !action.text.isEmpty()) {
+            if (action.text.startsWith("/")) {
+                // 指令类文本：模拟「打开聊天栏 → 输入 → 回车」，否则普通游玩时
+                // sendChar 发出的裸字符会被 MC 直接丢弃。聊天键沿用玩家的当前绑定，
+                // 解析不到时用原版默认 T；FCL/ZL2 导入的 outputText 走同一字段，
+                // 但它是纯文本输出，只有以 / 开头才按指令处理，避免破坏原行为。
+                int chatKey = McBindingKeys.resolve("key.chat");
+                CallbackBridge.sendKeyPress(chatKey > 0 ? chatKey : LwjglGlfwKeycode.GLFW_KEY_T);
+                sendTextChars(action.text);
+                CallbackBridge.sendKeyPress(LwjglGlfwKeycode.GLFW_KEY_ENTER);
+            } else {
+                sendTextChars(action.text);
             }
         }
         if (action.groups != null) mControlLayout.applyGroupActions(action.groups);
+    }
+
+    private static void sendTextChars(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            CallbackBridge.sendChar(text.charAt(i), CallbackBridge.getCurrentMods());
+        }
     }
 
     private void releaseLongPressKeys() {

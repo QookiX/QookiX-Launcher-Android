@@ -40,6 +40,35 @@ class BrowseRepo(private val api: QookixApi) {
          */
         const val PROVIDER_DEFAULT = "modrinth"
 
+        /** 「全部」—— UI 层不过滤结果，请求落到 modrinth（Rust 侧没有双平台合并搜索）。 */
+        const val PROVIDER_ALL = "all"
+        const val PROVIDER_MODRINTH = "modrinth"
+        const val PROVIDER_CURSEFORGE = "curseforge"
+
+        /**
+         * 下载平台筛选项（2026-12-12 暴露到「发现」tab 工具栏）。
+         *
+         * 老 Vue 有同样的 `"all" | "modrinth" | "curseforge"` 选择器，
+         * Compose 之前一直没暴露；Better MC 这类整合包的部分 mod 只在
+         * CurseForge 上，用户需要自己切平台才能搜到并安装。
+         */
+        val PROVIDERS: List<ProviderOption> = listOf(
+            ProviderOption(PROVIDER_ALL, R.string.browse_provider_all),
+            ProviderOption(PROVIDER_MODRINTH, R.string.browse_provider_modrinth),
+            ProviderOption(PROVIDER_CURSEFORGE, R.string.browse_provider_curseforge),
+        )
+
+        /**
+         * UI 平台选择 → 真正传给 Rust `browse` 的 `provider`。
+         *
+         * Rust `browse()` 只特判 `"curseforge"`，其它值都走 Modrinth 分支
+         *（`browse.rs:193`），并不存在「一次请求返回两个平台」的合并搜索。
+         * 所以「全部」映射成 modrinth，且**不做结果过滤** ——
+         * 与加选择器之前的行为完全一致，不破坏现有功能。
+         */
+        fun providerFacet(uiProvider: String): String =
+            if (uiProvider.equals(PROVIDER_ALL, ignoreCase = true)) PROVIDER_MODRINTH else uiProvider
+
         /**
          * 加载器筛选可选项。
          *
@@ -104,6 +133,9 @@ class BrowseRepo(private val api: QookixApi) {
     /** 一个加载器筛选项（UI 标识 + 展示名资源）。 */
     data class LoaderOption(val id: String, @StringRes val labelRes: Int)
 
+    /** 一个下载平台筛选项（provider 值 + 展示名资源）。 */
+    data class ProviderOption(val id: String, @StringRes val labelRes: Int)
+
     /** 一个排序选项（sort 参数值 + 展示名资源）。 */
     data class SortOption(val id: String, @StringRes val labelRes: Int)
 
@@ -146,7 +178,9 @@ class BrowseRepo(private val api: QookixApi) {
      * @param page 从 0 开始（与 Rust 侧 `page: i32` 一致）
      * @param loader 加载器筛选（Fabric/Forge/…）；空串 = 不过滤。
      *        `"vanilla"` 会被 [loaderFacet] 映射成空串（原版没有 loader facet）。
-     * @param provider 内容来源。默认 [PROVIDER_DEFAULT]（modrinth）。
+     * @param provider 下载平台（"all" / "modrinth" / "curseforge"，见 [PROVIDERS]）。
+     *        默认 [PROVIDER_DEFAULT]（modrinth），保持历史调用行为。
+     *        "all" 经 [providerFacet] 落到 modrinth，且结果不过滤。
      *        对 `projectType == "plugin"` 无效 —— 插件是 Hangar 独立数据源。
      */
     fun search(
@@ -179,10 +213,11 @@ class BrowseRepo(private val api: QookixApi) {
         }
 
         val facet = loaderFacet(loader)
-        Log.i(TAG, "browse provider=$provider type=$projectType page=$page loader='$facet'")
+        val providerFacet = providerFacet(provider)
+        Log.i(TAG, "browse provider=$provider(facet=$providerFacet) type=$projectType page=$page loader='$facet'")
 
         api.browse(
-            provider = provider,
+            provider = providerFacet,
             query = query,
             projectType = projectType,
             page = page,
@@ -191,7 +226,7 @@ class BrowseRepo(private val api: QookixApi) {
             pageSize = 20,
         ) { r ->
             r.fold(
-                onSuccess = { onResult(Result.success(parse(it))) },
+                onSuccess = { onResult(Result.success(parse(it).filterByProvider(provider))) },
                 onFailure = { e ->
                     Log.w(TAG, "搜索失败: ${e.message}")
                     onResult(Result.failure(e))
@@ -199,6 +234,14 @@ class BrowseRepo(private val api: QookixApi) {
             )
         }
     }
+
+    /**
+     * 按用户选中的平台过滤结果（复用每条结果的 [ProjectUi.provider]，即 Rust `ProjectHit.provider`）。
+     * 「全部」不过滤；后续若 Rust 的 `browse` 支持双平台合并搜索，这里无须再改。
+     */
+    private fun List<ProjectUi>.filterByProvider(uiProvider: String): List<ProjectUi> =
+        if (uiProvider.equals(PROVIDER_ALL, ignoreCase = true)) this
+        else filter { it.provider.equals(uiProvider, ignoreCase = true) }
 
     /**
      * 解析 Hangar 的搜索结果。

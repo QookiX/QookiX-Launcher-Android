@@ -201,6 +201,8 @@ public class ControlData {
         appearance = controlData.appearance;
         darkAppearance = controlData.darkAppearance;
         styleId = controlData.styleId;
+        // 克隆按钮必须继承功能绑定名，否则解析玩家改键时回落到空 binding，指令/绑定按键失效
+        binding = controlData.binding;
         widthFraction = controlData.widthFraction;
         heightFraction = controlData.heightFraction;
         widthRelativeToHeight = controlData.widthRelativeToHeight;
