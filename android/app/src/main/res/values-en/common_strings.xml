@@ -1,3 +1,439 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name">"QookiX"</string>
+    <string name="main_activity_title">"QookiX Launcher Android"</string>
+    <string name="notification_game_running">"Game running"</string>
+    <string name="notification_stop">"Stop"</string>
+    <string name="notification_game_running_text">"Game is running in the background, tap to return"</string>
+    <!-- ── Close behavior ── -->
+    <string name="close_behavior_minimize">"Minimize"</string>
+    <string name="close_behavior_keep_open">"Keep open"</string>
+    <string name="close_behavior_close">"Close UI"</string>
+    <!-- ── Orientation ── -->
+    <string name="orientation_system">"Follow system"</string>
+    <string name="orientation_landscape">"Landscape"</string>
+    <string name="orientation_portrait">"Portrait"</string>
+    <!-- ══════════════════════════════════════════════════════════════
+         Batch B: shell / navigation / home / instances / more / news / first run
+         ══════════════════════════════════════════════════════════════ -->
+    <!-- ── Navigation entries (NavDestination.labelRes) ── -->
+    <string name="nav_home">"Home"</string>
+    <string name="nav_instances">"Instances"</string>
+    <string name="nav_browse">"Content"</string>
+    <string name="nav_multiplayer">"Multiplayer"</string>
+    <string name="nav_downloads">"Downloads"</string>
+    <string name="nav_more">"More"</string>
+    <string name="nav_news">"News"</string>
+    <string name="nav_skins">"Skins"</string>
+    <string name="nav_settings">"Settings"</string>
+    <string name="nav_create_instance">"New instance"</string>
+    <string name="nav_server_detail">"Server details"</string>
+    <string name="nav_instance_detail">"Instance details"</string>
+    <string name="nav_frp">"MohuaFrp"</string>
+    <string name="nav_frp_rooms">"Rooms"</string>
+    <string name="nav_playtime">"Playtime"</string>
+    <string name="nav_account">"Me"</string>
+    <!-- ── LauncherShell: top bar titles / accessibility ── -->
+    <string name="shell_title_home">"Home"</string>
+    <string name="shell_title_instances">"Instances"</string>
+    <string name="shell_title_browse">"Content"</string>
+    <string name="shell_title_multiplayer">"Multiplayer"</string>
+    <string name="shell_title_downloads">"Downloads"</string>
+    <string name="shell_title_more">"More"</string>
+    <string name="shell_title_news">"News"</string>
+    <string name="shell_title_skins">"Skins"</string>
+    <string name="shell_title_settings">"Settings"</string>
+    <string name="shell_title_create_instance">"New instance"</string>
+    <string name="shell_title_server_detail">"Server details"</string>
+    <string name="shell_title_instance_detail">"Instance details"</string>
+    <string name="shell_title_account">"Me"</string>
+    <!-- Unified as "Playtime" across entry, page title and top bar -->
+    <string name="shell_title_playtime">"Playtime"</string>
+    <string name="shell_title_frp">"FRP tunnel"</string>
+    <string name="shell_title_frp_rooms">"Rooms"</string>
+    <string name="shell_action_back">"Back"</string>
+    <string name="shell_action_account">"Account"</string>
+    <!-- ── More ── -->
+    <string name="more_skins">"Skins"</string>
+    <string name="more_news">"News"</string>
+    <string name="more_playtime">"Playtime"</string>
+    <string name="more_settings">"Settings"</string>
+    <!-- ── News ── -->
+    <string name="news_refresh">"Refresh"</string>
+    <string name="news_empty">"No news yet"</string>
+    <string name="news_load_failed">"Failed to load: %1$s"</string>
+    <!-- SimpleDateFormat patterns (translatable: month/day order differs by locale) -->
+    <string name="news_date_month_day">"MMM d"</string>
+    <string name="news_date_year_month_day">"MMM d, yyyy"</string>
+    <!-- ── First-run guide ── -->
+    <string name="first_run_title">"Preparing runtime"</string>
+    <string name="first_run_desc_running">"The first run needs to download a few required renderer plugins, please wait…"</string>
+    <string name="first_run_done">"All set!"</string>
+    <string name="first_run_checking">"Checking for component updates…"</string>
+    <string name="first_run_failed">"Failed"</string>
+    <string name="first_run_downloading">"Downloading…"</string>
+    <string name="first_run_later">"Later"</string>
+    <string name="first_run_retry">"Retry"</string>
+    <!-- Some components failed to install -->
+    <string name="first_run_partial">"%1$d components failed to install. Tap \"Retry\" to try again."</string>
+    <string name="dialog_confirm">"OK"</string>
+    <string name="customctrl_add_wheel">"Add scroll wheel button"</string>
+    <string name="customctrl_wheel_up">"Mouse wheel up"</string>
+    <string name="customctrl_wheel_down">"Mouse wheel down"</string>
+    <string name="customctrl_wheel_up_short">"Wheel ↑"</string>
+    <string name="customctrl_wheel_down_short">"Wheel ↓"</string>
+    <string name="customctrl_wheel_gesture">"Wheel middle button (drag up/down)"</string>
+    <string name="customctrl_wheel_middle">"Middle button"</string>
+    <string name="customctrl_scene_gameplay">"Switch to gameplay controls"</string>
+    <string name="customctrl_scene_menu">"Switch to GUI controls"</string>
+    <string name="profile_add_hint">"Add an account below to launch the game (offline accounts work too)"</string>
+    <string name="profile_add_account">"Add account"</string>
+    <string name="profile_switch_account">"Switch account"</string>
+    <string name="profile_account_offline">"Offline account"</string>
+    <string name="profile_account_online">"Microsoft account"</string>
+    <string name="profile_tasks">"Ongoing tasks"</string>
+    <string name="profile_downloads">"Downloads"</string>
+    <!-- ── PageHost (shared across pages) ── -->
+    <string name="renderer_hint_title">"Renderer recommendation"</string>
+    <string name="renderer_hint_switch">"Switch to %1$s"</string>
+    <string name="renderer_switch_failed">"Failed to switch renderer: %1$s"</string>
+    <string name="renderer_hint_keep">"Keep current"</string>
+    <string name="login_timeout">"Authorization timed out, please sign in again"</string>
+    <string name="login_denied">"Authorization denied or expired"</string>
+    <string name="no_instances">"No instances yet"</string>
+    <string name="no_instances_hint">"No instances yet. Create one on the \"Instances\" page first."</string>
+    <string name="hint_title">"Tip"</string>
+    <string name="speedtest_title">"Download source speed test"</string>
+    <string name="speedtest_running">"Testing speed…"</string>
+    <string name="speedtest_desc">"Compare official source and domestic mirror latency, pick the faster one"</string>
+    <string name="speedtest_result_header">"Download source speed test results\n\n"</string>
+    <string name="update_check_title">"Check for updates"</string>
+    <string name="licenses_title">"Licenses and copyright"</string>
+    <string name="common_cancel">"Cancel"</string>
+    <string name="common_close">"Close"</string>
+<string name="backup_restore_title">"Restore backup"</string>
+<string name="backup_delete_title">"Delete backup"</string>
+    <string name="saved">"Saved"</string>
+    <!-- ══════════════════════════════════════════════════════════════
+         Batch C: settings page
+         ══════════════════════════════════════════════════════════════ -->
+    <!-- ── Settings dialogs (SettingsDialogs.kt) ── -->
+    <string name="dialog_save">"Save"</string>
+    <string name="dialog_cancel">"Cancel"</string>
+    <string name="dialog_reading">"Loading…"</string>
+    <string name="dialog_no_content">"(No content)"</string>
+    <string name="dialog_close">"Close"</string>
+    <!-- ── Settings: plugins (PluginsPane.kt) ── -->
+    <string name="plugins_title">"Plugins"</string>
+    <string name="plugins_not_initialized">"Plugins not initialized"</string>
+    <string name="plugins_not_initialized_desc">"Some features won't work until initialization completes"</string>
+    <string name="plugins_install_recommended">"Install recommended plugins"</string>
+    <string name="plugins_missing_recommended">"%1$d recommended plugins missing"</string>
+    <string name="plugins_missing_recommended_desc">"Renderers / drivers / component packs. Without them, some versions may show a black screen or fall back to the bundled older driver."</string>
+    <string name="plugins_installing">"Installing…"</string>
+    <string name="plugins_installing_progress">"Installing…"</string>
+    <string name="plugins_installed_count">"Installed (%1$d)"</string>
+    <string name="plugins_empty">"No plugins installed yet"</string>
+    <string name="plugins_refresh">"Refresh"</string>
+    <string name="plugins_check_updates">"Check for updates"</string>
+    <string name="plugins_about">"Plugins extend the launcher itself, not Minecraft mods. Install mods on the \"Content\" page."</string>
+    <string name="plugins_enabled">"Enabled"</string>
+    <string name="plugins_disabled">"Disabled"</string>
+    <!-- ── Settings: about (AboutAndContentPanes.kt) ── -->
+    <string name="about_title">"About"</string>
+    <string name="about_tagline">"A clean, ad-free Minecraft Java Edition launcher for running the desktop game on Android"</string>
+    <string name="about_dep_group_title">"%1$s (%2$d)"</string>
+    <string name="about_dep_group_frontend">"Android / Compose"</string>
+    <string name="about_dep_group_rust">"Rust backend"</string>
+    <string name="about_dep_group_bundled">"Bundled components"</string>
+    <string name="about_credits_title">"Credits"</string>
+    <string name="about_credits_pojav">"Pioneer of running Minecraft Java Edition on Android"</string>
+    <string name="about_credits_zl2">""</string>
+    <string name="about_credits_fcl">""</string>
+    <string name="about_credits_pcl2">""</string>
+    <string name="about_credits_hmcl">""</string>
+    <string name="about_credits_axolotl">""</string>
+    <string name="about_credits_minexa">""</string>
+    <string name="about_credits_terracotta">""</string>
+    <string name="about_this_project">"This project"</string>
+    <string name="about_third_party_notices">"Third-party notices"</string>
+    <string name="about_third_party_notices_desc">"Full copyright and license texts"</string>
+    <string name="about_view">"View ›"</string>
+    <string name="about_projects">"Projects"</string>
+    <string name="about_github_repo">"GitHub repository"</string>
+    <string name="about_github_repo_desc">"Source code, issue tracker, changelog"</string>
+    <string name="about_open">"Open ›"</string>
+    <string name="about_desktop">"Desktop version"</string>
+    <string name="about_desktop_desc">"QookiX Launcher for desktop (same UI experience)"</string>
+    <string name="about_learn_more">"Learn more"</string>
+    <string name="about_disclaimer">"The launcher is only a download and install tool; it does not host any game files. Game clients come from official channels, and mods/modpacks come from third-party platforms such as Modrinth and CurseForge. Please make sure you own a legitimate Minecraft license."</string>
+    <!-- ══════════════════════════════════════════════════════════════
+         Batch D: host Activity / bridge layer
+         ══════════════════════════════════════════════════════════════ -->
+    <!-- ── ComposeMainActivity (dialogs / share / import) ── -->
+    <string name="app_switch_instance_title">"End current game first"</string>
+    <string name="app_game_auto_restart">"Game exited unexpectedly, restarting…"</string>
+    <string name="app_switch_instance_message">"Only one game can run per process. End it and launch the version you just tapped?"</string>
+    <string name="app_switch_instance_confirm">"End and launch"</string>
+    <string name="app_clipboard_unavailable">"System clipboard unavailable"</string>
+    <string name="app_save_failed_no_stream">"Cannot open target file"</string>
+    <string name="app_share">"Share"</string>
+    <string name="app_import_layout_empty_path">"Path is empty"</string>
+    <string name="app_import_layout_not_found">"File not found"</string>
+    <string name="app_import_layout_too_large">"File too large (over 8MB)"</string>
+    <string name="app_import_layout_invalid">"Please select a valid control layout file"</string>
+    <string name="app_import_layout_no_supported_buttons">"This layout has no convertible buttons"</string>
+    <string name="app_import_layout_adjusted">"Converted %1$s layout. %2$d controls or actions were simplified or skipped; please review in the preview."</string>
+    <string name="app_import_layout_failed">"Import failed"</string>
+    <!-- ══════════════════════════════════════════════════════════════
+         Batch D: file manager / content center / downloads
+         ══════════════════════════════════════════════════════════════ -->
+    <!-- ── File manager (FileManagerPage.kt) ── -->
+    <string name="file_up_level">"Up"</string>
+    <string name="file_new_folder">"New folder"</string>
+    <string name="file_new_file">"New file"</string>
+    <string name="file_refresh">"Refresh"</string>
+    <string name="file_close">"Exit file browser"</string>
+    <string name="file_empty_hint">"This folder is empty"</string>
+    <string name="file_create">"OK"</string>
+    <string name="file_rename">"Rename"</string>
+    <string name="file_delete">"Delete"</string>
+    <string name="file_cancel">"Cancel"</string>
+    <string name="file_more">"More"</string>
+    <string name="file_name">"Name"</string>
+    <string name="file_delete_title">"Delete \"%1$s\"?"</string>
+    <string name="file_delete_dir_message">"The folder and all its contents will be deleted. This cannot be undone."</string>
+    <string name="file_delete_file_message">"This cannot be undone"</string>
+    <!-- ── File editor (FileEditorPage.kt) ── -->
+    <string name="file_back">"Back"</string>
+    <string name="file_editor_unsaved">"Unsaved changes"</string>
+    <string name="file_editor_modified">"Discard changes"</string>
+    <string name="file_editor_discard_msg">"Going back will discard your edits."</string>
+    <string name="file_editor_saving">"Saving…"</string>
+    <string name="file_editor_save">"Save"</string>
+    <string name="file_editor_open_failed">"Cannot open this file"</string>
+    <!-- ── Content detail (ContentDetailPage.kt) ── -->
+    <string name="nav_content_detail">"Content details"</string>
+    <!-- ── LAN sync (LanSyncPage.kt) ── -->
+    <string name="nav_lan_sync">"LAN sync"</string>
+    <string name="nav_schematic_preview">"Schematic preview"</string>
+  <string name="dialog_discard_hint">"You have unsaved changes; tap \"Cancel\" to discard"</string>
+  <string name="notif_permission_title">"Allow notifications"</string>
+  <string name="notif_permission_why">"Download progress and game launch status will show in the notification bar so you can check progress when switching out of the game. You can still use the app without it, you just won't see these hints."</string>
+  <string name="notif_permission_allow">"Enable"</string>
+    <string name="common_retry">"Retry"</string>
+    <string name="common_back">"Back"</string>
+    <!-- ── Downloads page (DownloadsPage.kt / TasksRepo.kt) ── -->
+    <string name="download_tab_active">"Active"</string>
+    <string name="download_tab_finished">"Completed"</string>
+    <string name="download_clear_finished">"Clear completed"</string>
+    <string name="download_empty_active">"No active tasks"</string>
+    <string name="download_empty_finished">"No completed tasks"</string>
+    <string name="download_cancel">"Cancel"</string>
+    <string name="download_stalled_hint">"Download stalled for over 30 seconds, possibly a network interruption. Check your network and try again."</string>
+    <string name="download_detail_toggle">"Show details"</string>
+    <string name="download_detail_stage">"Stage"</string>
+    <string name="download_detail_bytes">"Bytes"</string>
+    <string name="download_detail_files">"Files"</string>
+    <string name="download_detail_steps">"Steps"</string>
+    <string name="download_detail_current">"Current"</string>
+    <string name="renderer_hint_current">"Current: %1$s  →  Recommended: %2$s"</string>
+    <string name="selfcheck_passed">"frpc available: %1$s"</string>
+    <string name="selfcheck_failed">"frpc unavailable: %1$s"</string>
+    <string name="login_success">"Signed in as %1$s"</string>
+    <string name="launch_checking_files">"Checking game files…"</string>
+    <string name="plugins_read_failed">"Failed to read plugins: %1$s"</string>
+    <string name="plugins_install_failed">"Install failed: %1$s"</string>
+    <string name="plugins_uninstall">"Uninstall"</string>
+    <string name="plugins_uninstall_confirm">"Uninstall \"%1$s\"? You'll need to download it again to restore."</string>
+    <string name="plugins_manifest_url">"Plugin manifest URL"</string>
+    <string name="plugins_manifest_url_hint">"Plugins are downloaded from the manifest at this URL"</string>
+    <string name="plugins_save_manifest_url">"Save"</string>
+    <string name="nav_file">"Files"</string>
+    <string name="login_timeout_detail">"Sign-in timed out. The device code may have expired; please tap \"Sign in\" again."</string>
+    <string name="login_start_failed">"Cannot start sign-in: %1$s"</string>
+    <string name="file_picker_unsupported">"File selection is not supported in this environment"</string>
+    <string name="common_delete">"Delete"</string>
+    <string name="appearance_bg_import_failed">"Background import failed: %1$s"</string>
+    <string name="update_checking">"Checking…"</string>
+    <string name="speedtest_no_mirrors">"No mirrors available."</string>
+    <string name="proxy_probe_failed">"Probe failed: %1$s"</string>
+    <string name="proxy_custom_needs_address">"Custom mode requires a proxy address first."</string>
+    <string name="proxy_test_failed">"Test failed: %1$s"</string>
+    <string name="renderer_save_failed">"Failed to save renderer: %1$s"</string>
+    <string name="memory_probe_failed">"Memory probe failed: %1$s"</string>
+    <!-- ── PageHost part 3 (content / update / multiplayer / install) ── -->
+    <string name="common_uninstall">"Uninstall"</string>
+    <string name="update_none">"No updates available"</string>
+    <string name="update_failed">"Update failed: %1$s"</string>
+    <string name="crash_analyze_failed">"Analysis failed: %1$s"</string>
+    <string name="loader_versions_failed">"Failed to fetch loader versions: %1$s"</string>
+    <string name="import_failed">"Import failed: %1$s"</string>
+    <string name="version_manifest_failed">"Failed to load version manifest: %1$s"</string>
+    <string name="version_load_failed">"Failed to load versions: %1$s"</string>
+    <string name="translation_none">"(No translation)"</string>
+    <string name="page_wip">"This page is under development"</string>
+    <string name="page_wip_desc">"It will be added in a later version; please avoid this entry for now"</string>
+    <string name="unknown">"Unknown"</string>
+    <!-- ── PageHost part 4 (speed test / proxy / cache / layout / saves) ── -->
+    <string name="speedtest_connect_failed">"%1$s: connection failed"</string>
+    <string name="speedtest_failed">"%1$s: failed (%2$s)"</string>
+    <string name="proxy_none_configured">"No HTTP proxy configured on the system"</string>
+    <string name="proxy_system">"System proxy: %1$s"</string>
+    <string name="proxy_unreachable">"Proxy connection failed"</string>
+    <string name="translation_cache_empty">"No cache"</string>
+    <string name="read_failed">"Read failed: %1$s"</string>
+    <string name="file_read_failed">"Failed to read file: %1$s"</string>
+    <string name="common_copy">"Copy"</string>
+    <string name="repair_failed">"Failed to complete files: %1$s"</string>
+    <string name="enter_world_failed">"Failed to enter world: %1$s"</string>
+<string name="backup_restore_confirm">"Restore backup"</string>
+    <string name="backup_delete_confirm">"Delete backup"</string>
+    <string name="backup_create_failed">"Failed to create backup: %1$s"</string>
+    <string name="backup_restore_failed">"Failed to restore backup: %1$s"</string>
+    <string name="backup_delete_failed">"Failed to delete backup: %1$s"</string>
+    <string name="updates_found">"%1$d updates found; tap \"Update\" on an item to upgrade"</string>
+    <string name="backup_delete_msg">"Deleted backups cannot be restored. If this is your only rollback point, you won't be able to go back."</string>
+    <string name="proxy_available">"Proxy available, took %1$d ms"</string>
+    <string name="update_latest">"You're on the latest version"</string>
+    <!-- ── PageHost part 6 (launch failure / renderer hint / backup restore) ── -->
+    <string name="launch_not_installed">"Game files are not installed yet. Tap \"Complete files\" to fill in the missing ones before launching."</string>
+    <string name="launch_not_installed_short">"Game files are not installed yet. Open instance details, tap \"Complete files\", then launch."</string>
+    <string name="launch_failed_msg">"Launch failed: %1$s"</string>
+    <!-- Shown next time when the game silently exits seconds after launch -->
+    <string name="launch_failed_last_time_title">"Last launch failed"</string>
+    <string name="launch_failed_last_time_body">"The game exited about %1$d seconds after launch (exit code %2$d) without actually starting.\n\nCommon causes: incomplete game files, renderer incompatible with this version, mod conflicts.\nLaunch logs: \"Instance → Logs\"; crash reports: \"Instance → Crash\"."</string>
+    <!-- Used when the MC version is known -->
+    <string name="launch_failed_last_time_body_v">"Minecraft %1$s exited about %2$d seconds after launch (exit code %3$d) without actually starting.\n\nCommon causes: incomplete game files, renderer incompatible with this version, mod conflicts.\nLaunch logs: \"Instance → Logs\"; crash reports: \"Instance → Crash\"."</string>
+    <string name="renderer_hint_body">"This instance is Minecraft %1$s; %2$s may not work on it. Switch to %3$s? (This only affects this instance.)"</string>
+<string name="backup_restore_msg">"Overwrite the current save with the backup \"%1$s\"? A snapshot of the current save will be kept automatically."</string>
+    <string name="version_type_release">"Release"</string>
+    <string name="version_type_beta">"Beta"</string>
+    <string name="version_type_alpha">"Snapshot"</string>
+    <string name="dep_required">"Required"</string>
+    <string name="dep_optional">"Optional"</string>
+    <string name="dep_incompatible">"Incompatible"</string>
+    <string name="dep_embedded">"Bundled"</string>
+    <string name="no_account_hint">"No account yet. Tap the avatar in the top-right corner to add one."</string>
+    <string name="update_new_version">"New version found: %1$s"</string>
+    <string name="update_check_failed">"Check failed: %1$s\n\n(If it's a network issue, try a different update source.)"</string>
+    <string name="speedtest_footer">"\n\nLower is better"</string>
+    <string name="speedtest_official_note">"\"Official source\" is Mojang's official address, usually fastest overseas;"</string>
+    <string name="speedtest_bmclapi_note">"BMCLAPI is recommended in China"</string>
+    <string name="file_too_large">"\"%1$s\" is too large (%2$s); please open it in an external editor"</string>
+    <string name="update_none_for">"No new version available for \"%1$s\" yet; tap \"Check for updates\""</string>
+    <string name="update_done_for">"\"%1$s\" updated"</string>
+    <string name="loader_no_versions">"No %1$s versions available for this game version"</string>
+    <string name="import_partial">"Import complete, but %1$d items were not fully downloaded (tap \"Repair files\" before launching)"</string>
+    <string name="import_auto_repair">"Import complete, completing game files automatically…"</string>
+    <string name="import_done">"Imported: %1$s"</string>
+    <!-- ── Repo layer (instance details / server details) ── -->
+    <string name="repair_file_missing">"Missing file"</string>
+    <string name="repair_disabled">"Disabled"</string>
+    <string name="stage_checking_files">"Checking game files…"</string>
+    <string name="repair_cannot_fix">"Game files are incomplete and cannot be repaired automatically right now"</string>
+<string name="stage_repairing">"Completing missing files…"</string>
+    <string name="repair_failed_msg">"Failed to complete files: %1$s"</string>
+<string name="stage_starting">"Game is starting…"</string>
+    <string name="launch_err_not_installed">"Game files are not installed for this instance. Tap \"Launch game\" in instance details to download automatically."</string>
+    <string name="launch_err_already_running">"The game is already running"</string>
+    <string name="launch_err_config_broken">"Instance configuration is corrupted; you may need to delete and recreate it"</string>
+    <string name="loader_vanilla">"Vanilla"</string>
+    <string name="tunnel_refused">"Tunnel refused the request"</string>
+    <string name="stage_preparing_tunnel">"Preparing tunnel…"</string>
+<string name="stage_opening_room">"Creating room…"</string>
+<string name="stage_waiting_code">"Waiting for room code…"</string>
+    <string name="tunnel_not_ready_detail">"Tunnel not started. Fully exit the app and try again."</string>
+    <string name="vpn_not_authorized">"You must allow \"VPN connection\" to host a room; please allow it in the system dialog"</string>
+    <string name="vpn_permission_hint">"You must allow \"VPN connection\"; please allow it in the system dialog"</string>
+    <string name="prop_motd">"Text shown in the server list"</string>
+    <string name="prop_difficulty">"Mob strength and hunger damage"</string>
+    <string name="prop_gamemode">"Default mode for new players"</string>
+    <string name="prop_max_players">"Maximum concurrent players"</string>
+    <string name="prop_pvp">"Whether players can attack each other"</string>
+    <string name="prop_online_mode">"When off, players without a premium account can also join (offline mode)"</string>
+    <string name="prop_view_distance">"Higher values see farther but cost more performance"</string>
+    <string name="prop_simulation_distance">"Chunk radius for entity and block updates"</string>
+    <string name="prop_spawn_protection">"Spawn protection radius"</string>
+    <string name="prop_white_list">"Only allow whitelisted players; add them with /whitelist add in the console first"</string>
+    <string name="prop_level_seed">"Leave empty for a random seed"</string>
+    <string name="prop_server_port">"Port players connect to"</string>
+    <string name="prop_level_name">"Main world save folder name"</string>
+    <!-- ── friendlyError (localized error messages) ── -->
+    <string name="error_unknown">"Unknown error"</string>
+    <string name="error_disk_io">"Read/write failed: check storage space and file permissions"</string>
+    <string name="backup_created">"Backup created"</string>
+    <string name="backup_restored">"Backup restored"</string>
+    <string name="error_bad_response">"Unexpected response (possibly a server change or version mismatch)"</string>
+    <string name="error_timeout">"Operation timed out (no response from background for a long time), please retry"</string>
+    <string name="error_network">"Network connection failed; check your network or use a proxy and retry"</string>
+    <string name="error_server_unavailable">"Server temporarily unavailable, please try again later"</string>
+    <string name="error_not_found">"Content not found (it may have been deleted or delisted)"</string>
+    <string name="error_rate_limited">"Too many requests; please wait a moment and try again"</string>
+    <string name="error_permission_denied">"No file access permission; please grant it in system settings"</string>
+    <string name="error_no_space">"Not enough storage space"</string>
+    <string name="error_file_missing">"File does not exist (it may have been moved or deleted)"</string>
+    <string name="error_invalid_call">"This feature is not implemented on Android yet; stay tuned for future updates"</string>
+    <!-- ── FileOps / TasksRepo ── -->
+    <string name="file_ops_instance">"Instance directory"</string>
+    <string name="file_ops_server">"Server directory"</string>
+    <string name="task_default_title">"Task #%1$s"</string>
+    <string name="task_done">"Completed"</string>
+    <string name="task_failed">"Failed"</string>
+    <string name="task_files_progress">"%1$d / %2$d files"</string>
+    <string name="task_preparing">"Preparing"</string>
+    <!-- ── Relative time ── -->
+    <string name="rel_just_now">"Just now"</string>
+    <string name="rel_minutes">"%1$d minutes ago"</string>
+    <string name="rel_hours">"%1$d hours ago"</string>
+    <string name="rel_days">"%1$d days ago"</string>
+    <string name="rel_months">"%1$d months ago"</string>
+    <string name="rel_years">"%1$d years ago"</string>
+    <string name="nav_server_create">"New server"</string>
+    <string name="shell_title_server_create">"New server"</string>
+    <!-- ── About page: updates + official links ── -->
+    <string name="about_update_group">"Updates"</string>
+    <string name="about_update_check">"Check for updates"</string>
+    <string name="about_update_check_short">"Check"</string>
+    <string name="about_update_checking">"Checking…"</string>
+    <string name="about_update_available">"New version %1$s found"</string>
+    <string name="auto_update_title">"New version found"</string>
+    <string name="auto_update_body">"New version %1$s is available. Check and download it in \"Settings → About\"."</string>
+    <string name="auto_update_go">"Go to \"About\""</string>
+    <string name="auto_update_later">"Later"</string>
+    <string name="about_update_ready">"New version %1$s downloaded"</string>
+    <string name="about_update_latest">"You're on the latest version (%1$s)"</string>
+    <string name="about_update_hint">"Current version %1$s"</string>
+    <string name="about_update_download">"Download"</string>
+    <string name="about_update_install">"Install"</string>
+    <string name="about_update_install_failed">"Install failed: %1$s"</string>
+    <string name="about_update_channel">"Update channel"</string>
+    <string name="about_update_channel_stable">"Stable"</string>
+    <string name="about_update_channel_rc">"RC"</string>
+    <string name="about_update_channel_beta">"Beta"</string>
+    <string name="about_update_channel_stable_desc">"Only stable releases, the safest option"</string>
+    <string name="about_update_channel_rc_desc">"Stable and release candidate (RC): features frozen, bug fixes only"</string>
+    <string name="about_update_channel_beta_desc">"All releases including Beta: newest features, possibly new issues"</string>
+    <string name="about_update_channel_failed">"Failed to switch update channel: %1$s"</string>
+    <string name="about_update_auto">"Auto-check for updates"</string>
+    <string name="about_update_auto_desc">"Check silently on startup and prompt only when a new version is available"</string>
+    <string name="about_links">"Official links"</string>
+    <string name="about_official_site">"Official website"</string>
+    <string name="about_official_site_desc">"Docs, downloads and FAQ"</string>
+    <string name="about_github_repo2">"GitHub repository"</string>
+    <string name="about_issues">"Report an issue"</string>
+    <string name="about_issues_desc">"Report bugs or suggest improvements"</string>
+    <string name="about_changelog">"Changelog"</string>
+    <string name="about_changelog_desc">"What changed in each version"</string>
+    <string name="about_qq_group">"Official QQ group"</string>
+    <string name="about_qq_group_desc">"Join the community"</string>
+    <string name="about_afdian">"Afdian sponsorship"</string>
+    <string name="about_afdian_desc">"Support the project"</string>
+    <string name="about_dev_role_author">"Developer of QookiX Launcher Android"</string>
+    <string name="about_dev_name_contributor">"Wei Mosheng"</string>
+    <string name="about_dev_role_contributor">"Assistant developer of QookiX Launcher Android"</string>
+    <string name="about_contributors">"Community contributors"</string>
+    <string name="about_contributors_empty">"Meow?"</string>
+    <string name="about_update_downloading">"Downloading… %1$.1f / %2$.1f MB"</string>
+    <string name="about_update_downloading_unknown">"Downloading…"</string>
 </resources>
