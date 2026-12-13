@@ -5,6 +5,8 @@ import com.zhayi.qookix.compose.ui.QkButton
 import com.zhayi.qookix.compose.ui.QkButtonTone
 
 import androidx.annotation.StringRes
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import com.zhayi.qookix.R
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -41,7 +43,58 @@ fun GeneralPane(
     /** 重新探测设备内存。 */
     onRefreshMemory: () -> Unit = {},
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     SettingsPane(title = stringResource(R.string.settings_general)) {
+        // 应用内语言切换：API 33+ 直接用系统 LocaleManager（manifest 的 localeConfig
+        // 已声明 zh-CN/en）；更低版本退回 AppCompatDelegate。切换后手动 recreate，
+        // 确保界面立即按新语言重建（部分 ROM 上 AppCompat 不会自动重建）。
+        SettingsGroup(stringResource(R.string.settings_language_group)) {
+            SettingsRow(
+                title = stringResource(R.string.settings_language),
+                subtitle = stringResource(R.string.settings_language_desc),
+                column = true,
+                showDivider = false,
+            ) {
+                val currentLocales = AppCompatDelegate.getApplicationLocales()
+                val currentTag = currentLocales.toLanguageTags()
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(QkSpacing.xs),
+                ) {
+                    listOf(
+                        null to R.string.settings_language_system,
+                        "zh-CN" to R.string.settings_language_zh,
+                        "en" to R.string.settings_language_en,
+                    ).forEach { (tag, labelRes) ->
+                        val selected = if (tag == null) currentLocales.isEmpty
+                        else currentTag.startsWith(tag)
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                runCatching {
+                                    if (android.os.Build.VERSION.SDK_INT >= 33) {
+                                        val lm = context.getSystemService(
+                                            android.app.LocaleManager::class.java
+                                        )
+                                        lm.applicationLocales = if (tag == null)
+                                            android.os.LocaleList.getEmptyLocaleList()
+                                        else android.os.LocaleList.forLanguageTags(tag)
+                                    } else {
+                                        AppCompatDelegate.setApplicationLocales(
+                                            if (tag == null) LocaleListCompat.getEmptyLocaleList()
+                                            else LocaleListCompat.forLanguageTags(tag)
+                                        )
+                                    }
+                                }
+                                (context as? android.app.Activity)?.recreate()
+                            },
+                            label = { Text(stringResource(labelRes)) },
+                        )
+                    }
+                }
+            }
+        }
+
         SettingsGroup(stringResource(R.string.settings_launch_group)) {
             SettingsRow(
                 title = stringResource(R.string.settings_after_launch),
