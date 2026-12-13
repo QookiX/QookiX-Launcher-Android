@@ -1131,10 +1131,11 @@ class ComposeMainActivity : ComponentActivity() {
     }
 
     fun setOrientation(mode: String) {
+        // 不再支持「跟随系统」：启动器界面固定在横屏或竖屏，避免旋转导致
+        // Activity 重建/状态丢失。历史配置里的 "system" 一律按横屏处理。
         val requested = when (mode) {
             "portrait" -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            "landscape" -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            else -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER
+            else -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
         runOnUiThread { if (requestedOrientation != requested) requestedOrientation = requested }
     }

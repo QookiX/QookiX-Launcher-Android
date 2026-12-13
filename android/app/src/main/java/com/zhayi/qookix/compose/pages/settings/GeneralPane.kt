@@ -153,9 +153,12 @@ fun GeneralPane(
                     horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs),
                     verticalArrangement = Arrangement.spacedBy(QkSpacing.xs),
                 ) {
+                    // 旧的 "system" 值（历史配置）统一按横屏显示，避免两项都不选中
+                    val effectiveOrientation =
+                        if (state.orientation == "system") "landscape" else state.orientation
                     OrientationMode.entries.forEach { o ->
                         FilterChip(
-                            selected = state.orientation == o.id,
+                            selected = effectiveOrientation == o.id,
                             onClick = { onChange(SettingsPatch.Orientation(o.id)) },
                             label = { Text(stringResource(o.labelRes)) },
                         )
@@ -246,7 +249,6 @@ enum class CloseBehavior(val id: String, @StringRes val labelRes: Int) {
 
 /** 界面方向（对应 `orientation`）。 */
 enum class OrientationMode(val id: String, @StringRes val labelRes: Int) {
-    System("system", R.string.orientation_system),
     Landscape("landscape", R.string.orientation_landscape),
     Portrait("portrait", R.string.orientation_portrait),
 }
