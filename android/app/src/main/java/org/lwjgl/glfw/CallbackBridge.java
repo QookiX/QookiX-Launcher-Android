@@ -184,8 +184,17 @@ public class CallbackBridge {
         nativeSendCharMods(keychar,modifiers);
         nativeSendChar(keychar);
         if (!MinecraftGLSurface.sdlEnabled) return;
-        SDLActivity.onNativeKeyDown(EfficientAndroidLWJGLKeycode.getAndroidKeycode(keychar));
-        SDLActivity.onNativeKeyUp(EfficientAndroidLWJGLKeycode.getAndroidKeycode(keychar));
+        // 26.3：聊天框/命令框吃的是 SDL 的 TEXT_INPUT（字符），不是 KEYDOWN。
+        // 走 SDLInputConnection.nativeCommitText 才会生成 SDL_EVENT_TEXT_INPUT，
+        // 用 onNativeKeyDown 只能让 MC 收到按键，聊天框打不出字。
+        // 该类是包级私有，只能反射调。
+        try {
+            java.lang.reflect.Method m = Class.forName("org.libsdl.app.SDLInputConnection")
+                    .getDeclaredMethod("nativeCommitText", String.class, int.class);
+            m.setAccessible(true);
+            m.invoke(null, String.valueOf(keychar), 0);
+        } catch (Throwable ignored) {
+        }
     }
 
     public static void sendKeyPress(int keyCode, int modifiers, boolean status) {

@@ -90,7 +90,7 @@ static void init_glfw_bridge_env(JNIEnv *vmEnv) {
 
 /* 实现在文件后面的 SDL 段，这里先声明：JNI_OnLoad 的游戏 VM 分支要用它。 */
 static void qookix_sdl_set_main_ready(void);
-static void qookix_sdl_call_jni_onload(JavaVM *vm);
+void qookix_sdl_call_jni_onload(JavaVM *vm);
 
 /* 游戏 VM 里要显式注册的那些 JNI 实现（定义在本文件后面）。 */
 JNIEXPORT jstring JNICALL Java_org_lwjgl_glfw_CallbackBridge_nativeClipboard(JNIEnv*, jclass, jint, jbyteArray);
@@ -590,15 +590,27 @@ JNIEXPORT void JNICALL Java_org_lwjgl_glfw_CallbackBridge_nativeSDLSetMainReady(
  * 我们本来就按绝对路径 dlopen 过同一份库（见 qookix_sdl_set_main_ready），
  * 在这里补一次调用即可 —— 同一个文件、同一个映射，SDL 拿到的是游戏 VM。
  */
-static void qookix_sdl_call_jni_onload(JavaVM *vm) {
+/* 记录已绑定的 VM：JNI_OnLoad 是「谁最后调谁说了算」，重复调用会覆盖。
+ * 我们只允许绑一次 ART，之后同一 VM 直接跳过。 */
+static JavaVM *s_sdl_bound_vm = NULL;
+
+void qookix_sdl_call_jni_onload(JavaVM *vm) {
+    if (vm == NULL) return;
+    if (s_sdl_bound_vm == vm) return; /* 已经绑过这个 VM，幂等 */
     const char *path = getenv("POJAVEXEC_SDL3");
-    if (path == NULL || path[0] == '\0') {
-        return; /* 非 26.3 路径 */
+    void *handle = NULL;
+    if (path != NULL && path[0] != '\0') {
+        handle = dlopen(path, RTLD_LAZY);
     }
-    void *handle = dlopen(path, RTLD_LAZY);
     if (handle == NULL) {
-        LOGE("SDL3 JNI_OnLoad: dlopen(%s) 失败: %s", path, dlerror());
-        return;
+        /* POJAVEXEC_SDL3 为空（组件目录没带 libSDL3，实际从 APK 的 lib 目录加载）：
+           用 RTLD_NOLOAD 拿进程里已加载的那一份；还没加载就跳过，
+           由 lwjgl_dlopen_hook 在 dlopen libSDL3 之后补调。 */
+        handle = dlopen("libSDL3.so", RTLD_NOLOAD | RTLD_LAZY);
+        if (handle == NULL) {
+            LOGI("SDL3 JNI_OnLoad: libSDL3 尚未加载，等 dlopen hook 补调");
+            return;
+        }
     }
     jint (*on_load)(JavaVM *, void *) = (jint (*)(JavaVM *, void *)) dlsym(handle, "JNI_OnLoad");
     if (on_load == NULL) {
@@ -606,7 +618,8 @@ static void qookix_sdl_call_jni_onload(JavaVM *vm) {
         return;
     }
     jint version = on_load(vm, NULL);
-    LOGI("已替 SDL3 调用 JNI_OnLoad（返回 0x%x）", (unsigned) version);
+    s_sdl_bound_vm = vm;
+    LOGI("已替 SDL3 调用 JNI_OnLoad（返回 0x%x，vm=%p）", (unsigned) version, (void *) vm);
 
     /* 诊断：SDL 之后要用 FindClass + RegisterNatives 绑它自己的 Java 胶水类
        （logcat 里那几条 `Failed to register methods of org/libsdl/app/SDLActivity`）。

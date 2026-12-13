@@ -18,6 +18,9 @@
 #include <stdio.h>
 #include <stdarg.h>
 
+/* 定义在 input_bridge_v3.c：替 SDL3 调 JNI_OnLoad，把它的 JavaVM 绑到指定 VM。 */
+extern void qookix_sdl_call_jni_onload(JavaVM *vm);
+
 #define TAG __FILE_NAME__
 #include <log.h>
 
@@ -96,7 +99,15 @@ static jlong ndlopen_bugfix(__attribute__((unused)) JNIEnv *env,
     // This method fixes the issue by being in libpojavexec, and thus being in the classloader namespace
 
     int mode = (int)jmode;
-    return (jlong) dlopen(filename, mode);
+    jlong ret = (jlong) dlopen(filename, mode);
+    // 26.3：SDL3 的 JavaVM 只有 System.loadLibrary 才会自动绑（JNI_OnLoad）；
+    // LWJGL 走 dlopen 不会触发。这里在它刚加载完立刻绑到 ART，保证 SDL 回 Java
+    // 的逻辑（IME / 剪贴板 / 焦点）拿到的都是启动器的 VM，而不是游戏 VM。
+    if (strstr(filename, "libSDL3") != NULL) {
+        JavaVM *art = (pojav_environ != NULL) ? pojav_environ->dalvikJavaVMPtr : NULL;
+        if (art != NULL) qookix_sdl_call_jni_onload(art);
+    }
+    return ret;
 }
 
 /**

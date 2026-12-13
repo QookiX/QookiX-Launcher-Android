@@ -157,6 +157,21 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
         /** Pojav `MainActivity.switchKeyboardState()` 的等价物。 */
         @JvmStatic
         fun switchKeyboardState() {
+            // 26.3：文本输入走 SDL 自己的 IME（SDLDummyEdit + SDLInputConnection）。
+            // 用启动器的 TouchCharInput 只会走 GLFW 的 sendChar，SDL 那边收不到 TEXT_INPUT。
+            if (MinecraftGLSurface.sdlEnabled) {
+                runCatching {
+                    if (SDLActivity.isUsingSDLTextEdit()) {
+                        SDLActivity.enableSDLEditKeyboard()
+                    } else {
+                        // 还没建过 SDL 文本框：按普通文本类型建一个并弹软键盘
+                        SDLActivity.showTextInput(
+                            android.text.InputType.TYPE_CLASS_TEXT, 0, 0, 1, 1
+                        )
+                    }
+                }
+                return
+            }
             touchCharInput?.switchKeyboardState()
         }
 
@@ -1095,6 +1110,10 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
         // 从别的窗口（对话框/分屏切回）拿回焦点时，SDL 状态机也要恢复——
         // 它的暂停条件里包含失去焦点。
         if (hasFocus && MinecraftGLSurface.sdlEnabled) SDLActivity.notifyAppResume()
+        // 26.3：SDL 是嵌入使用的，GameActivity 不是 SDLActivity，焦点变化不会自动转发。
+        // 不转发的话，切后台/被对话框抢焦点后 SDL 收不到 FOCUS_GAINED，
+        // 游戏会认为窗口失活（hover 失效、部分点击被吞）。
+        if (MinecraftGLSurface.sdlEnabled) runCatching { SDLActivity.nativeFocusChanged(hasFocus) }
         // 焦点变化（含 Activity 刚创建拿到焦点）同样清一次残留输入：
         // 对话框、分屏、通知栏下拉都可能让 ACTION_UP 送不到游戏窗口。
         if (this::minecraftGLView.isInitialized) minecraftGLView.releaseAllInput()
