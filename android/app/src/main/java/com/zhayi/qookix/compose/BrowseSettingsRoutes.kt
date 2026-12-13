@@ -27,6 +27,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -926,6 +927,14 @@ internal fun BrowseRoute(
     var installTarget by remember { mutableStateOf<ContentSelection?>(null) }
     // 搜索、分页和翻译回调只更新发起请求时的发现列表。
     var searchSeq by remember { mutableStateOf(0) }
+
+    // 每次重新搜索（切换来源 / 筛选 / 关键词）都把列表滚回顶部。
+    // 否则 doSearch 清空 items 后，LazyGrid 会保留旧的 firstVisibleItemIndex；
+    // 新数据回来时若旧位置接近底部，触底检测（last >= total - 3）会误判成
+    // 「用户滑到底」，自动触发下一页 —— 表现为什么都没动，列表自己滚到底并刷新。
+    LaunchedEffect(searchSeq) {
+        if (searchSeq > 0) runCatching { gridState.scrollToItem(0) }
+    }
 
     fun doSearch() {
         if (!ready) return
