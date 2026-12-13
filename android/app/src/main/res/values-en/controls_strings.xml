@@ -1,3 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="custom_home_title">"Custom home"</string>
+    <string name="custom_home_enable">"Enable custom home"</string>
+    <string name="custom_home_enable_desc">"Replace the home page with a layout file. Turn it off to return to the default home."</string>
+    <string name="custom_home_file">"Home layout file"</string>
+    <string name="custom_home_file_example">"You can import a desktop home.json, or export a sample and modify it yourself."</string>
+    <string name="custom_home_file_selected">"Current file: %1$s. Tap \"Reload\" after editing."</string>
+    <string name="custom_home_file_import_again">"Current file: %1$s. Re-import after editing."</string>
+    <string name="custom_home_import">"Import file"</string>
+    <string name="custom_home_reload">"Reload"</string>
+    <string name="custom_home_export_example">"Export sample"</string>
+    <string name="custom_home_export">"Export current file"</string>
+    <string name="custom_home_imported">"Custom home imported and enabled"</string>
+    <string name="custom_home_reloaded">"Home layout reloaded"</string>
+    <string name="custom_home_exported">"Home layout exported"</string>
+    <string name="custom_home_invalid_json">"Invalid JSON. Check brackets, quotes and commas."</string>
+    <string name="custom_home_empty_nodes">"Please provide at least one component in nodes."</string>
+    <string name="custom_home_invalid_node">"Invalid component type or missing required field."</string>
+    <string name="custom_home_invalid_action">"Invalid button action format."</string>
+    <string name="custom_home_too_complex">"Too many components or nesting too deep."</string>
+    <string name="custom_home_too_large">"File exceeds 512 KB."</string>
+    <string name="custom_home_file_failed">"Cannot read or save the home layout file. Check the file location and access permission."</string>
+    <string name="custom_home_problem_at">"%1$s: %2$s"</string>
+    <string name="custom_home_guest">"Player"</string>
+    <string name="custom_home_no_instance">"No instances"</string>
+    <string name="custom_home_copied">"Copied"</string>
+    <string name="custom_home_invalid_link">"Please enter an HTTP or HTTPS URL."</string>
+    <string name="custom_home_open_failed">"No app can open this content."</string>
+    <string name="custom_home_instance_unavailable">"Instance \"%1$s\" not found."</string>
+    <string name="custom_home_route_unavailable">"The \"%1$s\" entry does not exist on Android."</string>
+    <string name="custom_home_path_unavailable">"Desktop local paths cannot be opened on Android."</string>
+    <string name="custom_home_quick_play_unavailable">"Opening a save or server directly from the home page is not supported on Android yet."</string>
+    <string name="custom_home_action_unavailable">"Cannot perform home action \"%1$s\"."</string>
+    <string name="custom_home_image_unavailable">"Image failed to load"</string>
 </resources>
