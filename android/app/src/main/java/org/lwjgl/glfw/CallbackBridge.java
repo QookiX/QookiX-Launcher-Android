@@ -48,6 +48,22 @@ public class CallbackBridge {
     private static int sMouseButtonState = 0;
     /** 输入链路诊断日志的限流计数器（见 sendCursorPos）。 */
     private static int sDebugTick = 0;
+    /** SDL 状态探针的限流计数器。 */
+    private static int sProbeTick = 0;
+
+    /**
+     * 打印 SDL 自己的鼠标/焦点状态（native 侧 dlsym SDL_GetMouseState / GetMouseFocus 等）。
+     *
+     * 用来定位「事件发出去了但游戏没反应」卡在哪一环：SDL 内部光标有没有被推动
+     * （推得动 = SDL 收下了事件），鼠标焦点是否落在复用窗口上。
+     * 实现在 jni/input_bridge_v3.c → jvm_hooks/lwjgl_dlopen_hook.c，受 input_debug 开关控制。
+     */
+    private static void sdlProbe(String tag) {
+        try {
+            nativeSdlProbe(tag);
+        } catch (Throwable ignored) {
+        }
+    }
 
     /**
      * 把输入链路诊断追加到 `files/logs/input_debug.log`。
@@ -97,7 +113,32 @@ public class CallbackBridge {
     }
 
 
+    /**
+     * 把坐标夹到窗口范围内（P1 加固）。
+     *
+     * SDL 的绝对 MOVE 只要越界，就会 `SDL_SetMouseFocus(NULL)` 把鼠标焦点丢掉，
+     * 之后事件 windowID=0，MC 整条丢弃（且要等下一次落在窗口内的 MOVE 才能恢复）。
+     * 触摸/虚拟鼠标偶尔会给出等于或略超宽高的坐标，这里统一夹一下。
+     */
+    private static float clampX(float x) {
+        int w = windowWidth > 0 ? windowWidth : physicalWidth;
+        if (w <= 0) return x;
+        if (x < 0f) return 0f;
+        if (x > w - 1) return w - 1;
+        return x;
+    }
+
+    private static float clampY(float y) {
+        int h = windowHeight > 0 ? windowHeight : physicalHeight;
+        if (h <= 0) return y;
+        if (y < 0f) return 0f;
+        if (y > h - 1) return h - 1;
+        return y;
+    }
+
     public static void sendCursorPos(float x, float y) {
+        x = clampX(x);
+        y = clampY(y);
         mouseX = x;
         mouseY = y;
         nativeSendCursorPos(mouseX, mouseY);
@@ -108,6 +149,7 @@ public class CallbackBridge {
             if ((sDebugTick++ % 60) == 0)
                 inputDebugLog("ART: sendCursorPos ABS(" + (int) x + "," + (int) y + ") grabbing=false sdl=" + MinecraftGLSurface.sdlEnabled);
             SDLActivity.onNativeMouse(0, MotionEvent.ACTION_MOVE, x, y, false);
+            if ((sProbeTick++ % 40) == 0) sdlProbe("move");
         }
         else {
             if ((sDebugTick++ % 15) == 0)
@@ -222,6 +264,7 @@ public class CallbackBridge {
                 SDLActivity.onNativeMouse(0, MotionEvent.ACTION_MOVE, mouseX, mouseY, false);
             }
             SDLActivity.onNativeMouse(sMouseButtonState, isDown ? MotionEvent.ACTION_DOWN : MotionEvent.ACTION_UP, mouseX, mouseY, false);
+            sdlProbe(isDown ? "down" : "up");
         }
     }
 
@@ -320,6 +363,29 @@ public class CallbackBridge {
     }
 
     /**
+     * 把 `/proc/self/maps` 里所有 libSDL3.so 的映射行写进诊断日志。
+     *
+     * 目的：确认进程里**只有一份** SDL3 映射。若有两份（不同基址），
+     * `onNativeMouse` 会把事件塞进 A 份的队列，而游戏 poll 的是 B 份 —— 那是另一种
+     * 完全不同的根因（要改成让游戏侧加载我们注入的那份）。
+     */
+    private static void dumpSdlMappings() {
+        if (!inputDebugEnabled()) return;
+        try (java.io.BufferedReader r = new java.io.BufferedReader(
+                new java.io.FileReader("/proc/self/maps"))) {
+            String line;
+            int n = 0;
+            while ((line = r.readLine()) != null) {
+                if (!line.contains("libSDL3.so")) continue;
+                if (n++ < 8) inputDebugLog("SDL: maps " + line.trim());
+            }
+            inputDebugLog("SDL: libSDL3.so 映射行数=" + n + "（>3 说明可能有多份映射）");
+        } catch (Throwable t) {
+            inputDebugLog("SDL: 读 /proc/self/maps 失败: " + t);
+        }
+    }
+
+    /**
      * JVM 侧（LWJGL/SDL）→ 启动器（dalvik 侧）的通知入口。
      * 由 `libpojavexec.so` 通过 JNI 调用（对应 nativeNotifyLauncher）。
      */
@@ -350,7 +416,9 @@ public class CallbackBridge {
                             inputDebugLog("SDL: loadLibrary(SDL3) OK (未找到游戏侧路径)");
                         }
                         org.libsdl.app.SDL.setupJNI();
-                        inputDebugLog("SDL: setupJNI OK");
+                        inputDebugLog("SDL: setupJNI OK cls=" + SDLActivity.class.hashCode()
+                                + " loader=" + SDLActivity.class.getClassLoader());
+                        dumpSdlMappings();
                         // 必须在游戏调用 SDL_Init 之前：我们不走 SDL_main，
                         // 少了这步 SDL_Init 会直接失败（26.3 实测）。
                         nativeSDLSetMainReady();
@@ -365,6 +433,17 @@ public class CallbackBridge {
                         inputDebugLog("SDL: pushSurfaceToSDL OK");
                         if (SDLActivity.getSDLSurface() != null) {
                             SDLActivity.getSDLSurface().nativeResize(windowWidth, windowHeight);
+                        }
+                        // P2：SDL 就绪后主动发一次窗口中心的绝对 MOVE。
+                        // 目的不是「移动鼠标」，而是让 SDL 立刻把鼠标焦点落到这个窗口上
+                        // （没有焦点时事件 windowID=0，MC 会整条丢弃）。
+                        int w = windowWidth > 0 ? windowWidth : physicalWidth;
+                        int h = windowHeight > 0 ? windowHeight : physicalHeight;
+                        if (w > 0 && h > 0) {
+                            mouseX = w * 0.5f;
+                            mouseY = h * 0.5f;
+                            SDLActivity.onNativeMouse(0, MotionEvent.ACTION_MOVE, mouseX, mouseY, false);
+                            inputDebugLog("SDL: 初始 MOVE 到窗口中心 " + (int) mouseX + "," + (int) mouseY);
                         }
                         Log.i("CallbackBridge", "SDL 支持已启用");
                         inputDebugLog("SDL: notifyLauncher SUCCESS");
@@ -492,6 +571,8 @@ public class CallbackBridge {
     @Keep @CriticalNative private static native void nativeSendMouseButton(int button, int action, int mods);
     @Keep @CriticalNative private static native void nativeSendScroll(double xoffset, double yoffset);
     @Keep @CriticalNative private static native void nativeSendScreenSize(int width, int height);
+    /** 诊断探针：打印 SDL 的鼠标/焦点状态（见 sdlProbe）。 */
+    @Keep private static native void nativeSdlProbe(String tag);
     public static native void nativeSetWindowAttrib(int attrib, int value);
     /**
      * 调 SDL3 的 `SDL_SetMainReady()`（实现在 libpojavexec.so）。

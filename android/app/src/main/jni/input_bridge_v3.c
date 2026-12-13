@@ -512,6 +512,17 @@ JNIEXPORT jfloat JNICALL Java_org_lwjgl_glfw_CallbackBridge_nativeGetAndroidDPI(
     return result;
 }
 
+/* 诊断用：打印 SDL 自己的鼠标/焦点状态（实现在 jvm_hooks/lwjgl_dlopen_hook.c）。
+ * 26.3 输入失效排查期间由 CallbackBridge 在 push 事件后调用，受 input_debug 开关控制。 */
+extern void qookix_sdl_probe(const char *tag);
+
+JNIEXPORT void JNICALL Java_org_lwjgl_glfw_CallbackBridge_nativeSdlProbe(JNIEnv *env, __attribute__((unused)) jclass clazz, jstring tag) {
+    const char *c_tag = NULL;
+    if (tag != NULL) c_tag = (*env)->GetStringUTFChars(env, tag, NULL);
+    qookix_sdl_probe(c_tag);
+    if (c_tag != NULL) (*env)->ReleaseStringUTFChars(env, tag, c_tag);
+}
+
 /* JVM 侧（LWJGL/SDL 集成）→ 启动器（dalvik 侧）的通知通道。
  * SDL 版本就是靠它在 SDL_Init 时把启动器侧的 SDL 支持打开（见 CallbackBridge.notifyLauncher）。 */
 JNIEXPORT jboolean JNICALL Java_org_lwjgl_glfw_CallbackBridge_nativeNotifyLauncher(JNIEnv* env, __attribute__((unused)) jclass clazz, jint type, jintArray action) {
@@ -874,6 +885,17 @@ static void registerFunctions(JNIEnv *env) {
                             bridge_class,
                             use_critical_cc ? critical_fcns : noncritical_fcns,
                             sizeof(critical_fcns)/sizeof(critical_fcns[0]));
+
+    /* 26.3 输入诊断：SDL 鼠标/焦点状态探针（单独注册，不进上面那两张表，
+     * 免得破坏 critical/noncritical 两份表的对称性）。 */
+    static const JNINativeMethod probe_method[] = {
+            {"nativeSdlProbe", "(Ljava/lang/String;)V",
+             (void *) Java_org_lwjgl_glfw_CallbackBridge_nativeSdlProbe}
+    };
+    if ((*env)->RegisterNatives(env, bridge_class, probe_method, 1) != 0) {
+        LOGW("nativeSdlProbe 注册失败（诊断探针不可用，不影响输入）");
+        (*env)->ExceptionClear(env);
+    }
 }
 
 JNIEXPORT jlong JNICALL
