@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="custom_home_title">自定义首页</string>
+    <string name="custom_home_enable">启用自定义首页</string>
+    <string name="custom_home_enable_desc">用布局文件替换首页。关闭开关即可回到默认首页。</string>
+    <string name="custom_home_file">首页布局文件</string>
+    <string name="custom_home_file_example">可导入桌面端的 home.json，也可以导出示例后自行修改。</string>
+    <string name="custom_home_file_selected">当前文件：%1$s。编辑后点「重新加载」。</string>
+    <string name="custom_home_file_import_again">当前文件：%1$s。编辑后请重新导入。</string>
+    <string name="custom_home_import">导入文件</string>
+    <string name="custom_home_reload">重新加载</string>
+    <string name="custom_home_export_example">导出示例</string>
+    <string name="custom_home_export">导出当前文件</string>
+    <string name="custom_home_imported">已导入并启用自定义首页</string>
+    <string name="custom_home_reloaded">已重新加载首页布局</string>
+    <string name="custom_home_exported">已导出首页布局</string>
+    <string name="custom_home_invalid_json">JSON 格式有误，请检查括号、引号和逗号。</string>
+    <string name="custom_home_empty_nodes">请在 nodes 中至少填写一个组件。</string>
+    <string name="custom_home_invalid_node">组件类型或必填字段有误。</string>
+    <string name="custom_home_invalid_action">按钮操作格式有误。</string>
+    <string name="custom_home_too_complex">布局的组件过多或嵌套过深。</string>
+    <string name="custom_home_too_large">文件超过 512 KB。</string>
+    <string name="custom_home_file_failed">无法读取或保存首页布局文件，请检查文件位置和访问权限。</string>
+    <string name="custom_home_problem_at">%1$s：%2$s</string>
+    <string name="custom_home_guest">玩家</string>
+    <string name="custom_home_no_instance">暂无实例</string>
+    <string name="custom_home_copied">已复制</string>
+    <string name="custom_home_invalid_link">请填写 HTTP 或 HTTPS 网页地址。</string>
+    <string name="custom_home_open_failed">找不到能打开此内容的应用。</string>
+    <string name="custom_home_instance_unavailable">找不到实例「%1$s」。</string>
+    <string name="custom_home_route_unavailable">安卓端没有「%1$s」入口。</string>
+    <string name="custom_home_path_unavailable">桌面端的本地路径无法在安卓上打开。</string>
+    <string name="custom_home_quick_play_unavailable">安卓端暂不支持从首页直接进入存档或服务器。</string>
+    <string name="custom_home_action_unavailable">无法执行首页操作「%1$s」。</string>
+    <string name="custom_home_image_unavailable">图片无法加载</string>
+</resources>

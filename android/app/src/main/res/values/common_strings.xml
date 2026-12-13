@@ -1,0 +1,440 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">QookiX</string>
+    <string name="main_activity_title">"QookiX Launcher Android"</string>
+    <string name="notification_game_running">游戏运行中</string>
+    <string name="notification_stop">停止</string>
+    <string name="notification_game_running_text">游戏正在后台运行，点按返回</string>
+    <!-- ── 关闭行为 ── -->
+    <string name="close_behavior_minimize">最小化</string>
+    <string name="close_behavior_keep_open">保持打开</string>
+    <string name="close_behavior_close">关闭界面</string>
+    <!-- ── 界面方向 ── -->
+    <string name="orientation_system">跟随系统</string>
+    <string name="orientation_landscape">横屏</string>
+    <string name="orientation_portrait">竖屏</string>
+    <!-- ══════════════════════════════════════════════════════════════
+         批量 B：外壳 / 导航 / 首页 / 实例 / 更多 / 新闻 / 首启
+         ══════════════════════════════════════════════════════════════ -->
+    <!-- ── 导航入口（NavDestination.labelRes）── -->
+    <string name="nav_home">首页</string>
+    <string name="nav_instances">实例</string>
+    <string name="nav_browse">内容</string>
+    <string name="nav_multiplayer">多人</string>
+    <string name="nav_downloads">下载</string>
+    <string name="nav_more">更多</string>
+    <string name="nav_news">新闻</string>
+    <string name="nav_skins">皮肤</string>
+    <string name="nav_settings">设置</string>
+    <string name="nav_create_instance">新建实例</string>
+    <string name="nav_server_detail">服务器详情</string>
+    <string name="nav_instance_detail">实例详情</string>
+    <string name="nav_frp">MohuaFrp</string>
+    <string name="nav_frp_rooms">联机房间</string>
+    <string name="nav_playtime">游戏统计</string>
+    <string name="nav_account">我的</string>
+    <!-- ── LauncherShell：顶栏标题 / 无障碍描述 ── -->
+    <string name="shell_title_home">首页</string>
+    <string name="shell_title_instances">实例</string>
+    <string name="shell_title_browse">内容</string>
+    <string name="shell_title_multiplayer">多人游戏</string>
+    <string name="shell_title_downloads">下载</string>
+    <string name="shell_title_more">更多</string>
+    <string name="shell_title_news">新闻</string>
+    <string name="shell_title_skins">皮肤</string>
+    <string name="shell_title_settings">设置</string>
+    <string name="shell_title_create_instance">新建实例</string>
+    <string name="shell_title_server_detail">服务器详情</string>
+    <string name="shell_title_instance_detail">实例详情</string>
+    <string name="shell_title_account">我的</string>
+    <!-- 2026-10-28：和入口（more_playtime）、页内标题（playtime_title）统一成「游戏统计」。
+         原来顶栏叫「游玩统计」、里面叫「游戏统计」，同一功能两个名字 -->
+    <string name="shell_title_playtime">游戏统计</string>
+    <string name="shell_title_frp">FRP 隧道</string>
+    <string name="shell_title_frp_rooms">联机房间</string>
+    <string name="shell_action_back">返回</string>
+    <string name="shell_action_account">账号</string>
+    <!-- ── 更多 ── -->
+    <string name="more_skins">皮肤</string>
+    <string name="more_news">新闻</string>
+    <string name="more_playtime">游戏统计</string>
+    <string name="more_settings">设置</string>
+    <!-- ── 新闻 ── -->
+    <string name="news_refresh">刷新</string>
+    <string name="news_empty">暂无新闻</string>
+    <string name="news_load_failed">加载失败：%1$s</string>
+    <!-- 日期的 SimpleDateFormat pattern（可翻译：不同语言的月/日顺序不同） -->
+    <string name="news_date_month_day">M月d日</string>
+    <string name="news_date_year_month_day">yyyy年M月d日</string>
+    <!-- ── 首次运行引导 ── -->
+    <string name="first_run_title">正在准备运行环境</string>
+    <string name="first_run_desc_running">首次运行需要下载几个必要的渲染器插件，请稍后……</string>
+    <string name="first_run_done">全部就绪！</string>
+    <string name="first_run_checking">检查更新组件…</string>
+    <string name="first_run_failed">失败</string>
+    <string name="first_run_downloading">下载中…</string>
+    <string name="first_run_later">稍后</string>
+    <string name="first_run_retry">重试</string>
+    <!-- 有组件没装成功：说清几个、为什么 -->
+    <string name="first_run_partial">有 %1$d 个组件没装成功，可以点「重试」再试一次</string>
+    <string name="dialog_confirm">确定</string>
+    <string name="customctrl_add_wheel">添加滚轮按键</string>
+    <string name="customctrl_wheel_up">鼠标滚轮向上</string>
+    <string name="customctrl_wheel_down">鼠标滚轮向下</string>
+    <string name="customctrl_wheel_up_short">滚轮↑</string>
+    <string name="customctrl_wheel_down_short">滚轮↓</string>
+    <string name="customctrl_wheel_gesture">滚轮中键（上下拖动）</string>
+    <string name="customctrl_wheel_middle">中键</string>
+    <string name="customctrl_scene_gameplay">切到游玩控件层</string>
+    <string name="customctrl_scene_menu">切到 GUI 控件层</string>
+    <string name="profile_add_hint">在下方添加账号后就能启动游戏（离线账号也可以）</string>
+    <string name="profile_add_account">添加账号</string>
+    <string name="profile_switch_account">切换账号</string>
+    <string name="profile_account_offline">离线账号</string>
+    <string name="profile_account_online">微软正版账号</string>
+    <string name="profile_tasks">进行中的任务</string>
+    <string name="profile_downloads">下载任务</string>
+    <!-- ── PageHost（跨页面通用文案）── -->
+    <string name="renderer_hint_title">渲染器建议</string>
+    <string name="renderer_hint_switch">切换为 %1$s</string>
+    <string name="renderer_switch_failed">切换渲染器失败：%1$s</string>
+    <string name="renderer_hint_keep">仍用当前</string>
+    <string name="login_timeout">授权超时，请重新登录</string>
+    <string name="login_denied">授权被拒绝或已过期</string>
+    <string name="no_instances">还没有实例</string>
+    <string name="no_instances_hint">还没有实例，先去「实例」页创建一个</string>
+    <string name="hint_title">提示</string>
+    <string name="speedtest_title">下载源测速</string>
+    <string name="speedtest_running">正在测速…</string>
+    <string name="speedtest_desc">对比官方源与国内镜像的耗时，选快的</string>
+    <string name="speedtest_result_header">下载源测速结果\n\n</string>
+    <string name="update_check_title">更新检查</string>
+    <string name="licenses_title">许可与版权声明</string>
+    <string name="common_cancel">取消</string>
+    <string name="common_close">关闭</string>
+<string name="backup_restore_title">恢复备份</string>
+<string name="backup_delete_title">删除备份</string>
+    <string name="saved">已保存</string>
+    <!-- ══════════════════════════════════════════════════════════════
+         批量 C：设置页（settings 子代理）
+         ══════════════════════════════════════════════════════════════ -->
+    <!-- ── 设置页通用对话框（SettingsDialogs.kt）── -->
+    <string name="dialog_save">保存</string>
+    <string name="dialog_cancel">取消</string>
+    <string name="dialog_reading">加载中…</string>
+    <string name="dialog_no_content">（没有内容）</string>
+    <string name="dialog_close">关闭</string>
+    <!-- ── 设置：插件（PluginsPane.kt）── -->
+    <string name="plugins_title">插件</string>
+    <string name="plugins_not_initialized">插件尚未初始化</string>
+    <string name="plugins_not_initialized_desc">部分功能在初始化前不会生效</string>
+    <string name="plugins_install_recommended">安装推荐插件</string>
+    <string name="plugins_missing_recommended">还缺 %1$d 个推荐插件</string>
+    <string name="plugins_missing_recommended_desc">渲染器 / 驱动 / 组件包。不装的话部分版本进游戏会黑屏，或退回随包自带的老驱动。</string>
+    <string name="plugins_installing">安装中…</string>
+    <string name="plugins_installing_progress">正在安装…</string>
+    <string name="plugins_installed_count">已安装（%1$d）</string>
+    <string name="plugins_empty">还没有安装插件</string>
+    <string name="plugins_refresh">刷新</string>
+    <string name="plugins_check_updates">检查更新</string>
+    <string name="plugins_about">插件是启动器自身的扩展，不是 Minecraft 模组，模组请在「内容」页安装</string>
+    <string name="plugins_enabled">已启用</string>
+    <string name="plugins_disabled">已禁用</string>
+    <!-- ── 设置：关于（AboutAndContentPanes.kt）── -->
+    <string name="about_title">关于</string>
+    <string name="about_tagline">一个简洁无广告的 Minecraft Java 版启动器，支持在 Android 上运行桌面版游戏</string>
+    <string name="about_dep_group_title">%1$s（%2$d）</string>
+    <string name="about_dep_group_frontend">Android / Compose</string>
+    <string name="about_dep_group_rust">Rust 后端</string>
+    <string name="about_dep_group_bundled">随包分发的组件</string>
+    <string name="about_credits_title">致谢</string>
+    <string name="about_credits_pojav">安卓上运行 Java 版 Minecraft 的先驱</string>
+    <string name="about_credits_zl2"></string>
+    <string name="about_credits_fcl"></string>
+    <string name="about_credits_pcl2"></string>
+    <string name="about_credits_hmcl"></string>
+    <string name="about_credits_axolotl"></string>
+    <string name="about_credits_minexa"></string>
+    <string name="about_credits_terracotta"></string>
+    <string name="about_this_project">本项目</string>
+    <string name="about_third_party_notices">第三方声明全文</string>
+    <string name="about_third_party_notices_desc">完整的版权与许可文本</string>
+    <string name="about_view">查看 ›</string>
+    <string name="about_projects">项目</string>
+    <string name="about_github_repo">GitHub 仓库</string>
+    <string name="about_github_repo_desc">源码、问题反馈、更新日志</string>
+    <string name="about_open">打开 ›</string>
+    <string name="about_desktop">桌面版</string>
+    <string name="about_desktop_desc">QookiX Launcher 桌面端（同一套界面体验）</string>
+    <string name="about_learn_more">了解</string>
+    <string name="about_disclaimer">启动器本身只是下载与安装工具，不托管任何游戏文件。游戏客户端来自官方渠道，模组/整合包来自 Modrinth、CurseForge 等第三方平台。请确保你拥有 Minecraft 正版授权。</string>
+    <!-- ══════════════════════════════════════════════════════════════
+         批量 D：宿主 Activity / 通信层（bridge 子代理）
+         ══════════════════════════════════════════════════════════════ -->
+    <!-- ── ComposeMainActivity（用户可见的对话框 / 分享 / 导入提示）── -->
+    <string name="app_switch_instance_title">需要先结束当前游戏</string>
+    <string name="app_game_auto_restart">游戏异常退出，正在自动重启…</string>
+    <string name="app_switch_instance_message">一个进程里只能运行一个游戏，要结束它并启动你刚点的这个版本吗？</string>
+    <string name="app_switch_instance_confirm">结束并启动</string>
+    <string name="app_clipboard_unavailable">系统剪贴板不可用</string>
+    <string name="app_save_failed_no_stream">无法打开目标文件</string>
+    <string name="app_share">分享</string>
+    <string name="app_import_layout_empty_path">路径为空</string>
+    <string name="app_import_layout_not_found">找不到这个文件</string>
+    <string name="app_import_layout_too_large">文件太大了（超过 8MB）</string>
+    <string name="app_import_layout_invalid">请选择有效的控制布局文件</string>
+    <string name="app_import_layout_no_supported_buttons">这份布局没有可转换的按键</string>
+    <string name="app_import_layout_adjusted">已转换 %1$s 布局。%2$d 个控件或动作已简化或跳过，请在预览中检查。</string>
+    <string name="app_import_layout_failed">导入失败</string>
+    <!-- ══════════════════════════════════════════════════════════════
+         批量 D：文件管理 / 内容中心 / 下载（file / install / browse / download）
+         ══════════════════════════════════════════════════════════════ -->
+    <!-- ── 文件管理器（FileManagerPage.kt）── -->
+    <string name="file_up_level">上一级</string>
+    <string name="file_new_folder">新建文件夹</string>
+    <string name="file_new_file">新建文件</string>
+    <string name="file_refresh">刷新</string>
+    <string name="file_close">退出文件浏览</string>
+    <string name="file_empty_hint">这个文件夹是空的</string>
+    <string name="file_create">确定</string>
+    <string name="file_rename">重命名</string>
+    <string name="file_delete">删除</string>
+    <string name="file_cancel">取消</string>
+    <string name="file_more">更多</string>
+    <string name="file_name">名称</string>
+    <string name="file_delete_title">确定要删除「%1$s」吗？</string>
+    <string name="file_delete_dir_message">文件夹及其全部内容都会被删除，此操作不可恢复</string>
+    <string name="file_delete_file_message">此操作不可恢复</string>
+    <!-- ── 文件编辑器（FileEditorPage.kt）── -->
+    <string name="file_back">返回</string>
+    <string name="file_editor_unsaved">未保存的修改</string>
+    <string name="file_editor_modified">放弃修改</string>
+    <string name="file_editor_discard_msg">返回会丢掉这次的编辑内容。</string>
+    <string name="file_editor_saving">保存中…</string>
+    <string name="file_editor_save">保存</string>
+    <string name="file_editor_open_failed">打不开这个文件</string>
+    <!-- ── 内容详情页（ContentDetailPage.kt）──────────────────────────── -->
+    <string name="nav_content_detail">内容详情</string>
+    <!-- ── 局域网直传同步（LanSyncPage.kt）────────────────────────────── -->
+    <string name="nav_lan_sync">局域网同步</string>
+    <string name="nav_schematic_preview">投影预览</string>
+  <string name="dialog_discard_hint">有未保存的修改，点「取消」可放弃</string>
+  <string name="notif_permission_title">允许通知</string>
+  <string name="notif_permission_why">下载进度、游戏启动状态会显示在通知栏，方便你在游戏里切出来时看到进度。不开启也能正常使用，只是看不到这些提示。</string>
+  <string name="notif_permission_allow">去开启</string>
+    <string name="common_retry">重试</string>
+    <string name="common_back">返回</string>
+    <!-- ── 下载页（DownloadsPage.kt / TasksRepo.kt）── -->
+    <string name="download_tab_active">进行中</string>
+    <string name="download_tab_finished">已完成</string>
+    <string name="download_clear_finished">清除已完成</string>
+    <string name="download_empty_active">暂无进行中的任务</string>
+    <string name="download_empty_finished">没有已完成的任务</string>
+    <string name="download_cancel">取消</string>
+    <string name="download_stalled_hint">下载停滞了 30 秒以上，可能是网络中断，建议检查网络环境后再试</string>
+    <string name="download_detail_toggle">展开详情</string>
+    <string name="download_detail_stage">阶段</string>
+    <string name="download_detail_bytes">字节</string>
+    <string name="download_detail_files">文件</string>
+    <string name="download_detail_steps">步骤</string>
+    <string name="download_detail_current">当前</string>
+    <string name="renderer_hint_current">当前：%1$s  →  建议：%2$s</string>
+    <string name="selfcheck_passed">frpc 可用：%1$s</string>
+    <string name="selfcheck_failed">frpc 不可用：%1$s</string>
+    <string name="login_success">登录成功 %1$s</string>
+    <string name="launch_checking_files">检查游戏文件…</string>
+    <string name="plugins_read_failed">读取插件失败：%1$s</string>
+    <string name="plugins_install_failed">安装失败：%1$s</string>
+    <string name="plugins_uninstall">卸载</string>
+    <string name="plugins_uninstall_confirm">确定卸载「%1$s」吗？卸载后要重新下载才能恢复</string>
+    <string name="plugins_manifest_url">插件清单地址</string>
+    <string name="plugins_manifest_url_hint">插件从该地址的清单下载</string>
+    <string name="plugins_save_manifest_url">保存</string>
+    <string name="nav_file">文件</string>
+    <string name="login_timeout_detail">登录超时。可能是设备码过期了，请重新点「正版登录」。</string>
+    <string name="login_start_failed">无法开始登录：%1$s</string>
+    <string name="file_picker_unsupported">当前环境不支持选择文件</string>
+    <string name="common_delete">删除</string>
+    <string name="appearance_bg_import_failed">背景图导入失败：%1$s</string>
+    <string name="update_checking">正在检查…</string>
+    <string name="speedtest_no_mirrors">没有可用的镜像列表。</string>
+    <string name="proxy_probe_failed">探测失败：%1$s</string>
+    <string name="proxy_custom_needs_address">自定义模式需要先填写代理地址。</string>
+    <string name="proxy_test_failed">测试失败：%1$s</string>
+    <string name="renderer_save_failed">渲染器保存失败：%1$s</string>
+    <string name="memory_probe_failed">内存探测失败：%1$s</string>
+    <!-- ── PageHost 续 3（内容 / 更新 / 联机 / 安装）── -->
+    <string name="common_uninstall">卸载</string>
+    <string name="update_none">没有可用的更新</string>
+    <string name="update_failed">更新失败：%1$s</string>
+    <string name="crash_analyze_failed">分析失败：%1$s</string>
+    <string name="loader_versions_failed">加载器版本获取失败：%1$s</string>
+    <string name="import_failed">导入失败：%1$s</string>
+    <string name="version_manifest_failed">版本清单加载失败：%1$s</string>
+    <string name="version_load_failed">版本加载失败：%1$s</string>
+    <string name="translation_none">（暂无译文）</string>
+    <string name="page_wip">这个页面还在开发中</string>
+    <string name="page_wip_desc">稍后的版本会补上，暂时请先不用这个入口</string>
+    <string name="unknown">未知</string>
+    <!-- ── PageHost 续 4（测速 / 代理 / 缓存 / 布局 / 存档）── -->
+    <string name="speedtest_connect_failed">%1$s：连接失败</string>
+    <string name="speedtest_failed">%1$s：失败（%2$s）</string>
+    <string name="proxy_none_configured">系统当前没有配置 HTTP 代理</string>
+    <string name="proxy_system">系统代理：%1$s</string>
+    <string name="proxy_unreachable">代理连接失败</string>
+    <string name="translation_cache_empty">暂无缓存</string>
+    <string name="read_failed">读取失败：%1$s</string>
+    <string name="file_read_failed">读取文件失败：%1$s</string>
+    <string name="common_copy">复制</string>
+    <string name="repair_failed">补全文件失败：%1$s</string>
+    <string name="enter_world_failed">进入世界失败：%1$s</string>
+<string name="backup_restore_confirm">恢复备份</string>
+    <string name="backup_delete_confirm">删除备份</string>
+    <string name="backup_create_failed">创建备份失败：%1$s</string>
+    <string name="backup_restore_failed">恢复备份失败：%1$s</string>
+    <string name="backup_delete_failed">删除备份失败：%1$s</string>
+    <string name="updates_found">发现 %1$d 个更新，点对应条目的「更新」即可升级</string>
+    <string name="backup_delete_msg">备份删掉后无法恢复，如果这是唯一一份能回滚的进度，删了就再也回不去了</string>
+    <string name="proxy_available">代理可用，耗时 %1$d ms</string>
+    <string name="update_latest">当前已是最新版本</string>
+    <!-- ── PageHost 续 6（启动失败 / 渲染器提示 / 备份恢复）── -->
+    <string name="launch_not_installed">游戏文件还没装好，先点「补全文件」把缺失的补齐再启动</string>
+    <string name="launch_not_installed_short">游戏文件还没装好。打开实例详情，点「补全文件」补齐后再启动</string>
+    <string name="launch_failed_msg">启动失败：%1$s</string>
+    <!-- 2026-11-07：游戏「起来没几秒就静默退出」时，下次进启动器弹这个 -->
+    <string name="launch_failed_last_time_title">上次启动没有成功</string>
+    <string name="launch_failed_last_time_body">游戏启动后约 %1$d 秒就退出了（退出码 %2$d），没有真正进入游戏。\n\n常见原因：游戏文件没下载完整、渲染器与该版本不兼容、模组冲突。\n启动日志在「实例 → 日志」，崩溃报告在「实例 → 崩溃」。</string>
+    <!-- 知道 MC 版本时用这条，指出是哪个实例出的问题 -->
+    <string name="launch_failed_last_time_body_v">Minecraft %1$s 启动后约 %2$d 秒就退出了（退出码 %3$d），没有真正进入游戏。\n\n常见原因：游戏文件没下载完整、渲染器与该版本不兼容、模组冲突。\n启动日志在「实例 → 日志」，崩溃报告在「实例 → 崩溃」。</string>
+    <string name="renderer_hint_body">这个实例是 Minecraft %1$s，%2$s 在它上面可能起不来，要切换为 %3$s 吗？（只改这一个实例）</string>
+<string name="backup_restore_msg">确定要用「%1$s」的这份备份覆盖当前存档吗？恢复前会自动为当前存档留一份快照</string>
+    <string name="version_type_release">正式版</string>
+    <string name="version_type_beta">测试版</string>
+    <string name="version_type_alpha">快照版</string>
+    <string name="dep_required">必装</string>
+    <string name="dep_optional">可选</string>
+    <string name="dep_incompatible">不兼容</string>
+    <string name="dep_embedded">内置</string>
+    <string name="no_account_hint">还没有账号，点右上角头像可以添加</string>
+    <string name="update_new_version">发现新版本：%1$s</string>
+    <string name="update_check_failed">检查失败：%1$s\n\n（如果是网络问题，可以换个更新源试试）</string>
+    <string name="speedtest_footer">\n\n耗时越小越好</string>
+    <string name="speedtest_official_note">「官方源」是 Mojang 官方地址，海外网络通常最快；</string>
+    <string name="speedtest_bmclapi_note">国内推荐 BMCLAPI</string>
+    <string name="file_too_large">「%1$s」太大（%2$s），请用外部编辑器打开</string>
+    <string name="update_none_for">「%1$s」暂时没有可用的新版本，先点「检查更新」</string>
+    <string name="update_done_for">「%1$s」更新完成</string>
+    <string name="loader_no_versions">这个游戏版本没有可用的 %1$s 版本</string>
+    <string name="import_partial">导入完成，但有 %1$d 项没下全（进游戏前建议点「修复文件」）</string>
+    <string name="import_auto_repair">导入完成，正在自动补全游戏文件…</string>
+    <string name="import_done">已导入：%1$s</string>
+    <!-- ── Repo 层（实例详情 / 服务器详情，2026-10-17 注入 Context）── -->
+    <string name="repair_file_missing">文件缺失</string>
+    <string name="repair_disabled">已禁用</string>
+    <string name="stage_checking_files">检查游戏文件…</string>
+    <string name="repair_cannot_fix">游戏文件不完整，且当前无法自动修复</string>
+<string name="stage_repairing">正在补全缺失文件…</string>
+    <string name="repair_failed_msg">补全文件失败：%1$s</string>
+<string name="stage_starting">游戏正在启动…</string>
+    <string name="launch_err_not_installed">这个实例还没安装游戏文件，去实例详情点「启动游戏」会自动下载</string>
+    <string name="launch_err_already_running">游戏已经在运行了</string>
+    <string name="launch_err_config_broken">实例配置损坏，可能需要在实例列表里删掉重建</string>
+    <string name="loader_vanilla">原版</string>
+    <string name="tunnel_refused">隧道拒绝了请求</string>
+    <string name="stage_preparing_tunnel">正在准备隧道…</string>
+<string name="stage_opening_room">房间创建中…</string>
+<string name="stage_waiting_code">正在等待房间码…</string>
+    <string name="tunnel_not_ready_detail">隧道未启动，完全退出应用后重试</string>
+    <string name="vpn_not_authorized">需要允许「VPN 连接」才能对外开房，请在系统弹窗里点授权</string>
+    <string name="vpn_permission_hint">需要允许「VPN 连接」，请在系统弹窗里点授权</string>
+    <string name="prop_motd">在服务器列表中显示的文本</string>
+    <string name="prop_difficulty">怪物强度与饥饿伤害</string>
+    <string name="prop_gamemode">新玩家进入时的默认模式</string>
+    <string name="prop_max_players">同时在线玩家上限</string>
+    <string name="prop_pvp">玩家之间能否互相攻击</string>
+    <string name="prop_online_mode">关闭后没有正版账号的玩家也能进入（离线模式）</string>
+    <string name="prop_view_distance">越大看得越远，也越吃手机性能</string>
+    <string name="prop_simulation_distance">实体与方块更新的区块半径</string>
+    <string name="prop_spawn_protection">出生点保护半径</string>
+    <string name="prop_white_list">只允许白名单里的玩家进入，先用控制台 /whitelist add 添加</string>
+    <string name="prop_level_seed">留空则随机生成</string>
+    <string name="prop_server_port">玩家连接的端口号</string>
+    <string name="prop_level_name">主世界存档文件夹名</string>
+    <!-- ── friendlyError（错误提示本地化）── -->
+    <string name="error_unknown">未知错误</string>
+    <string name="error_disk_io">读写失败：请检查存储空间与文件权限</string>
+    <string name="backup_created">已创建备份</string>
+    <string name="backup_restored">已恢复备份</string>
+    <string name="error_bad_response">返回数据异常（可能是服务端变动或版本不匹配）</string>
+    <string name="error_timeout">操作超时（后台长时间没有响应），请重试</string>
+    <string name="error_network">网络连接失败，请检查网络或用代理后重试</string>
+    <string name="error_server_unavailable">服务器暂时不可用，请稍后重试</string>
+    <string name="error_not_found">找不到该内容（可能已被删除或下架）</string>
+    <string name="error_rate_limited">请求过于频繁，请等一会儿再试</string>
+    <string name="error_permission_denied">没有文件访问权限，请在系统设置里授予</string>
+    <string name="error_no_space">存储空间不足</string>
+    <string name="error_file_missing">文件不存在（可能已被移动或删除）</string>
+    <string name="error_invalid_call">该功能在 Android 暂未实现，请期待后续版本更新</string>
+    <!-- ── FileOps / TasksRepo（2026-10-17 注入 Context）── -->
+    <string name="file_ops_instance">实例目录</string>
+    <string name="file_ops_server">服务器目录</string>
+    <string name="task_default_title">任务 #%1$s</string>
+    <string name="task_done">已完成</string>
+    <string name="task_failed">失败</string>
+    <string name="task_files_progress">%1$d / %2$d 个文件</string>
+    <string name="task_preparing">准备中</string>
+    <!-- ── 相对时间（刚刚/分钟前/…）── -->
+    <string name="rel_just_now">刚刚</string>
+    <string name="rel_minutes">%1$d 分钟前</string>
+    <string name="rel_hours">%1$d 小时前</string>
+    <string name="rel_days">%1$d 天前</string>
+    <string name="rel_months">%1$d 个月前</string>
+    <string name="rel_years">%1$d 年前</string>
+    <string name="nav_server_create">新建服务器</string>
+    <string name="shell_title_server_create">新建服务器</string>
+    <!-- ── 关于页：更新 + 官方链接（2026-10-18 补回）── -->
+    <string name="about_update_group">更新</string>
+    <string name="about_update_check">检查更新</string>
+    <string name="about_update_check_short">检查</string>
+    <string name="about_update_checking">正在检查…</string>
+    <string name="about_update_available">发现新版本 %1$s</string>
+    <string name="auto_update_title">发现新版本</string>
+    <string name="auto_update_body">新版本 %1$s 已发布，可在「设置 → 关于」里检查并下载</string>
+    <string name="auto_update_go">去「关于」页</string>
+    <string name="auto_update_later">稍后</string>
+    <string name="about_update_ready">新版本 %1$s 已下载</string>
+    <string name="about_update_latest">当前已是最新版本（%1$s）</string>
+    <string name="about_update_hint">当前版本 %1$s</string>
+    <string name="about_update_download">下载</string>
+    <string name="about_update_install">安装</string>
+    <string name="about_update_install_failed">安装失败：%1$s</string>
+    <string name="about_update_channel">更新渠道</string>
+    <string name="about_update_channel_stable">正式版</string>
+    <string name="about_update_channel_rc">RC</string>
+    <string name="about_update_channel_beta">Beta</string>
+    <string name="about_update_channel_stable_desc">只接收正式版更新，最稳妥</string>
+    <string name="about_update_channel_rc_desc">接收正式版与候选版（RC）：功能已冻结，只修问题</string>
+    <string name="about_update_channel_beta_desc">接收全部版本，包含 Beta：功能最新，也可能有新问题</string>
+    <string name="about_update_channel_failed">切换更新渠道失败：%1$s</string>
+    <string name="about_update_auto">自动检查更新</string>
+    <string name="about_update_auto_desc">启动时静默检查，有新版本才提示</string>
+    <string name="about_links">官方链接</string>
+    <string name="about_official_site">官方网站</string>
+    <string name="about_official_site_desc">文档、下载与常见问题</string>
+    <string name="about_github_repo2">GitHub 仓库</string>
+    <string name="about_issues">问题反馈</string>
+    <string name="about_issues_desc">遇到 bug 或想提建议</string>
+    <string name="about_changelog">更新日志</string>
+    <string name="about_changelog_desc">每个版本改了什么</string>
+    <string name="about_qq_group">官方 Q 群</string>
+    <string name="about_qq_group_desc">加群交流</string>
+    <string name="about_afdian">爱发电赞助</string>
+    <string name="about_afdian_desc">支持这个项目继续做下去</string>
+    <string name="about_dev_role_author">QookiX Launcher Android 的开发者</string>
+    <string name="about_dev_name_contributor">维墨笙</string>
+    <string name="about_dev_role_contributor">QookiX Launcher Android 的协助开发者</string>
+    <string name="about_contributors">社区贡献</string>
+    <string name="about_contributors_empty">喵？</string>
+    <string name="about_update_downloading">正在下载…%1$.1f / %2$.1f MB</string>
+    <string name="about_update_downloading_unknown">正在下载…</string>
+</resources>
