@@ -55,8 +55,14 @@ fun GeneralPane(
                 column = true,
                 showDivider = false,
             ) {
-                val currentLocales = AppCompatDelegate.getApplicationLocales()
-                val currentTag = currentLocales.toLanguageTags()
+                // 读取当前语言：API 33+ 必须读系统 LocaleManager（切换时写的是它），
+                // 读 AppCompatDelegate 会拿到空值，导致选中态永远停在「跟随系统」。
+                val currentTag = if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    context.getSystemService(android.app.LocaleManager::class.java)
+                        ?.applicationLocales?.toLanguageTags().orEmpty()
+                } else {
+                    AppCompatDelegate.getApplicationLocales().toLanguageTags()
+                }
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs),
                     verticalArrangement = Arrangement.spacedBy(QkSpacing.xs),
@@ -66,7 +72,7 @@ fun GeneralPane(
                         "zh-CN" to R.string.settings_language_zh,
                         "en" to R.string.settings_language_en,
                     ).forEach { (tag, labelRes) ->
-                        val selected = if (tag == null) currentLocales.isEmpty
+                        val selected = if (tag == null) currentTag.isEmpty()
                         else currentTag.startsWith(tag)
                         FilterChip(
                             selected = selected,
@@ -119,21 +125,11 @@ fun GeneralPane(
             SettingsRow(
                 title = stringResource(R.string.settings_keep_alive),
                 subtitle = stringResource(R.string.settings_keep_alive_desc),
+                showDivider = false,
             ) {
                 Switch(
                     checked = state.keepOpen,
                     onCheckedChange = { onChange(SettingsPatch.KeepOpen(it)) },
-                )
-            }
-
-            SettingsRow(
-                title = stringResource(R.string.settings_autostart),
-                subtitle = stringResource(R.string.settings_autostart_desc),
-                showDivider = false,
-            ) {
-                Switch(
-                    checked = state.autoLaunch,
-                    onCheckedChange = { onChange(SettingsPatch.AutoLaunch(it)) },
                 )
             }
         }

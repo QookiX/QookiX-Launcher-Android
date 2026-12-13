@@ -21,8 +21,6 @@
     <string name="settings_after_launch_desc">启动器界面如何处理</string>
     <string name="settings_keep_alive">保持后台运行</string>
     <string name="settings_keep_alive_desc">游戏运行时让启动器留在后台，方便切回来</string>
-    <string name="settings_autostart">开机自启</string>
-    <string name="settings_autostart_desc">系统启动后自动打开启动器</string>
     <string name="settings_orientation_group">屏幕方向</string>
     <string name="settings_orientation">屏幕方向</string>
     <string name="settings_orientation_desc">切换后立即生效（游戏内方向由游戏自身控制）</string>

@@ -17,8 +17,6 @@
     <string name="settings_after_launch_desc">"How the launcher UI behaves"</string>
     <string name="settings_keep_alive">"Keep running in background"</string>
     <string name="settings_keep_alive_desc">"Keep the launcher in the background while the game runs, so you can switch back easily"</string>
-    <string name="settings_autostart">"Start on boot"</string>
-    <string name="settings_autostart_desc">"Open the launcher automatically after the system starts"</string>
     <string name="settings_orientation_group">"Orientation"</string>
     <string name="settings_orientation">"Orientation"</string>
     <string name="settings_orientation_desc">"Takes effect immediately (in-game orientation is controlled by the game itself)"</string>
