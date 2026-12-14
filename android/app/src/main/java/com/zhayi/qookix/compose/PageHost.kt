@@ -1934,6 +1934,7 @@ private fun InstanceDetailRoute(
         onViewCrashRaw = { filename, onResult ->
             api.getCrashReportContent(instanceId, filename, onResult)
         },
+        onReadLog = { cb -> api.readInstanceLog(instanceId, cb) },
         // 只清界面里已加载的行，磁盘上的 launch-*.log / latest.log 保持不动 ——
         // 崩溃分析还要读它们，而且桌面端「清空」也同样是清内存缓冲。
         onClearLog = { state = state.copy(logs = emptyList()) },

@@ -67,6 +67,9 @@ internal fun buildCrashAiPayload(
     loader: String,
     rawContent: String,
     localHint: String,
+    memoryMb: Int = 0,
+    modCount: Int = 0,
+    logTail: String = "",
 ): JSONObject {
     val cleaned = redactForAi(rawContent)
     val (capped, truncated) = truncateUtf8Bytes(cleaned, 12_000)
@@ -75,6 +78,9 @@ internal fun buildCrashAiPayload(
         .take(12)
         .map { it.take(500) }
         .toList()
+    // 日志尾部同样脱敏 + 截断：AI 需要「崩溃前发生了什么」，
+    // 只给崩溃报告等于让医生看片子不看化验单。
+    val (logCapped, _) = truncateUtf8Bytes(redactForAi(logTail), 8_000)
     return JSONObject()
         .put("launcher_version", BuildConfig.VERSION_NAME)
         .put(
@@ -82,8 +88,8 @@ internal fun buildCrashAiPayload(
             JSONObject()
                 .put("mc_version", mcVersion)
                 .put("loader", loader)
-                .put("memory_mb", 0)
-                .put("mod_count", 0),
+                .put("memory_mb", memoryMb)
+                .put("mod_count", modCount),
         )
         .put(
             "local",
@@ -97,7 +103,7 @@ internal fun buildCrashAiPayload(
         .put("stacktrace", JSONArray(stackLines))
         .put("crash_report", capped)
         .put("crash_report_truncated", truncated)
-        .put("log_tail", "")
+        .put("log_tail", logCapped)
 }
 
 /**

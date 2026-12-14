@@ -164,6 +164,10 @@ internal fun InstanceDetailPage(
     onCopyCrashText: ((String) -> Unit)? = null,
     /** 查看崩溃报告原文（2026-10-21 补）。 */
     onViewCrashRaw: (String, (Result<String>) -> Unit) -> Unit = { _, _ -> },
+    /** 读实例日志（AI 崩溃分析需要日志尾部）。 */
+    onReadLog: ((Result<String>) -> Unit) -> Unit = { cb ->
+        cb(Result.failure(IllegalStateException("日志读取未接入")))
+    },
     /** 文件操作实现（实例侧）—— 由外层构造，因为它需要 instanceId。 */
     fileOps: FileOps,
     // 存档：(世界名, 备份文件名) —— 必须带世界名，否则多世界实例会恢复到错的世界
@@ -606,6 +610,7 @@ internal fun InstanceDetailPage(
                     onOpenDiagnostics = onOpenDiagnostics,
                     onCopyCrashText = onCopyCrashText,
                     onViewRaw = onViewCrashRaw,
+                    onReadLog = onReadLog,
                     qookixAccount = qookixAccount,
                 )
             }
@@ -1549,6 +1554,10 @@ private fun CrashTab(
     onCopyCrashText: ((String) -> Unit)? = null,
     /** 查看崩溃报告原文（2026-10-21 补：getCrashReportContent 一直没 UI）。 */
     onViewRaw: (String, (Result<String>) -> Unit) -> Unit = { _, _ -> },
+    /** 读实例日志（AI 崩溃分析需要「崩溃前发生了什么」的日志尾部）。 */
+    onReadLog: ((Result<String>) -> Unit) -> Unit = { cb ->
+        cb(Result.failure(IllegalStateException("日志读取未接入")))
+    },
     qookixAccount: QookixAccount? = null,
 ) {
     LaunchedEffect(state.id) { onLoadCrashes() }
@@ -1630,20 +1639,32 @@ private fun CrashTab(
         aiResult = null
         onViewRaw(fname) { r ->
             r.onSuccess { text ->
-                aiScope.launch {
-                    try {
-                        val parts = state.subtitle.split(" · ")
-                        val payload = buildCrashAiPayload(
-                            parts.lastOrNull().orEmpty(),
-                            parts.firstOrNull().orEmpty(),
-                            text,
-                            state.crashHint,
-                        )
-                        aiResult = acc.analyzeCrashWithAi(payload)
-                    } catch (e: Exception) {
-                        aiError = qookixErrorText(aiContext, e)
-                    } finally {
-                        aiLoading = false
+                // 先读日志尾部，再连同内存/模组数一起交给 AI ——
+                // 崩溃报告只说「怎么死的」，日志尾部才说「死之前发生了什么」。
+                onReadLog { logRes ->
+                    val logTail = logRes.getOrNull()
+                        ?.lineSequence()?.toList()?.takeLast(100)?.joinToString("\n")
+                        .orEmpty()
+                    val memMb = deviceMemoryMb(aiContext)
+                    val modCount = state.content.count { it.rel.startsWith("mods/") }
+                    aiScope.launch {
+                        try {
+                            val parts = state.subtitle.split(" · ")
+                            val payload = buildCrashAiPayload(
+                                parts.lastOrNull().orEmpty(),
+                                parts.firstOrNull().orEmpty(),
+                                text,
+                                state.crashHint,
+                                memMb,
+                                modCount,
+                                logTail,
+                            )
+                            aiResult = acc.analyzeCrashWithAi(payload)
+                        } catch (e: Exception) {
+                            aiError = qookixErrorText(aiContext, e)
+                        } finally {
+                            aiLoading = false
+                        }
                     }
                 }
             }
@@ -2218,5 +2239,17 @@ fun InstanceDetailToolbar(
             enabled = canLaunch,
             compact = true,
         )
+    }
+}
+
+/** 设备总内存（MB），给 AI 崩溃分析当上下文用。读不到返回 0。 */
+private fun deviceMemoryMb(context: android.content.Context): Int {
+    return try {
+        val am = context.getSystemService(android.app.ActivityManager::class.java)
+        val info = android.app.ActivityManager.MemoryInfo()
+        am?.getMemoryInfo(info)
+        (info.totalMem / 1048576L).toInt()
+    } catch (_: Throwable) {
+        0
     }
 }

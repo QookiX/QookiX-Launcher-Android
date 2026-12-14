@@ -909,6 +909,12 @@ async fn download_core_file(
                     return Err(problem);
                 }
                 publish_core_file(&part, dest)?;
+                // 把下载时校验过的 sha256 落盘：启动前复核用（server.jar 在 /sdcard，
+                // 别的应用能改，这是整套校验链里唯一能被绕过的口子）。
+                if let CoreDigest::Sha256(want) = digest {
+                    let hash_file = dest.with_file_name("core.sha256");
+                    let _ = std::fs::write(&hash_file, want);
+                }
                 return Ok(n);
             }
             Err(e) => {
@@ -1376,6 +1382,21 @@ fn validate_core_jar(path: &Path) -> Option<String> {
     let len = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
     if len == 0 {
         return Some("服务端核心是空文件，需要重新安装".into());
+    }
+    // 启动前复核哈希：下载时校验过 sha256 并落盘到 core.sha256，
+    // 但 server.jar 在 /sdcard 上，别的应用可以改 —— 启动时只看 Main-Class
+    // 等于把这道校验绕过去。没记录哈希的旧实例跳过该检查（向后兼容）。
+    let hash_file = path.with_file_name("core.sha256");
+    if let Ok(want) = std::fs::read_to_string(&hash_file) {
+        let want = want.trim();
+        if !want.is_empty() {
+            match file_sha256(path) {
+                Ok(actual) if !actual.eq_ignore_ascii_case(want) => {
+                    return Some("服务端核心文件已被修改（哈希不匹配），需要重新安装".into());
+                }
+                _ => {}
+            }
+        }
     }
     if crate::server_process::read_main_class(path).is_none() {
         return Some("服务端核心已损坏（读不到主类），需要重新安装".into());
