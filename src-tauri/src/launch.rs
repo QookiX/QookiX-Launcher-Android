@@ -1345,7 +1345,8 @@ fn read_instance_log_sync(instance_id: &str, data_dir: &str) -> anyhow::Result<S
     let mut found = false;
 
     if let Ok(text) = read_tail(&launcher_log, LOG_TAIL_MAX) {
-        out.push_str(&format!("===== 启动器日志（{}）=====\n", launcher_log.display()));
+        // 文件本身只有本次会话（启动时归档旧会话），标签里写明，避免误读成历史累积。
+        out.push_str("===== 启动器日志（本次会话）=====\n");
         out.push_str(&text);
         found = true;
     }

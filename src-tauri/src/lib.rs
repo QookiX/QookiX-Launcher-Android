@@ -119,6 +119,7 @@ mod shimu;
 mod jni_bridge;
 mod android_bridge;
 mod android_env;
+mod log_session;
 
 // 只在 `run()` 里用到，而 `run()` 是 `#[cfg(not(test))]` —— 不加同样的 cfg，
 // 编译测试目标时这里会报「unused import」。

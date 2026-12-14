@@ -842,10 +842,16 @@ pub fn ensure_resolv_conf(data_dir: &str) -> std::io::Result<()> {
 
 /// 把 fd 1 / fd 2 重定向到日志文件。
 /// 安卓上应用进程的 stdout 默认进 /dev/null，不重定向等于完全没有游戏日志。
+///
+/// 会话隔离：启动前把上一份 `launch-<id>.log` 归档成
+/// `launch-<id>-<时间戳>.log`（保留最近 [`SESSION_KEEP`] 份），
+/// 再新建本会话日志并写一行会话头。这样两次崩溃的日志不会互相覆盖，
+/// 也能从归档里看出「这是第几次启动」。
 pub fn redirect_output(log_path: &Path) -> std::io::Result<()> {
     if let Some(parent) = log_path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
+    crate::log_session::archive_previous_session(log_path);
     let file = std::fs::OpenOptions::new()
         .create(true)
         .write(true)
@@ -861,8 +867,15 @@ pub fn redirect_output(log_path: &Path) -> std::io::Result<()> {
     }
     // fd 已复制到 1/2，这里不能让它被关闭
     std::mem::forget(file);
+    // 会话头：AI 分析与人工排查都靠它区分「哪次启动」。
+    println!(
+        "===== 会话开始 {} =====",
+        chrono::Local::now().format("%Y-%m-%d %H:%M:%S")
+    );
     Ok(())
 }
+
+
 
 /// 启动日志里出现这些措辞，说明游戏**可能**已经死了。
 ///
@@ -1044,3 +1057,4 @@ pub fn spawn_log_tail(log_path: PathBuf, instance_id: String) {
 pub fn stop_log_tail() {
     TAIL_ACTIVE.store(false, Ordering::SeqCst);
 }
+
