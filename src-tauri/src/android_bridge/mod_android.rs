@@ -49,11 +49,10 @@ use jni::{JavaVM, JNIEnv};
         unsafe { JavaVM::from_raw(ptr).ok() }
     }
 
-    fn activity() -> Option<JObject<'static>> {
-        let guard = crate::util::lock_recover(&ACTIVITY);
-        let g = guard.as_ref()?;
-        // GlobalRef 保证生命周期到进程结束，重新包一个 JObject 视图即可
-        Some(unsafe { JObject::from_raw(g.as_obj().as_raw()) })
+    fn activity() -> Option<jni::objects::GlobalRef> {
+        // 克隆 GlobalRef（内部 Arc）而不是返回锁外裸 JObject：
+        // 否则另一线程 set_activity 替换旧引用后，这里可能使用已 DeleteGlobalRef 的指针。
+        crate::util::lock_recover(&ACTIVITY).as_ref().cloned()
     }
 
     /// 清掉 `env` 上**挂起的 Java 异常**。
@@ -155,38 +154,42 @@ use jni::{JavaVM, JNIEnv};
             .attach_current_thread_as_daemon()
             .map_err(|e| e.to_string())?;
         let ctx = activity().ok_or_else(|| "原生桥未就绪（Activity 未 attach）".to_string())?;
+        let sdk = android_sdk_int();
 
-        let intent = server_service_intent(&mut env, &ctx, id)?;
-
-        // API 26+ 走 startForegroundService（ServerService 会在 5 秒内 startForeground）
-        // 低于 26 用 startService 兜底（项目 minSdk 已在 24+）
-        let started = if android_sdk_int() >= 26 {
-            env.call_method(
-                &ctx,
-                "startForegroundService",
-                "(Landroid/content/Intent;)Landroid/content/ComponentName;",
-                &[JValue::Object(&intent)],
-            )
-        } else {
-            env.call_method(
-                &ctx,
-                "startService",
-                "(Landroid/content/Intent;)Landroid/content/ComponentName;",
-                &[JValue::Object(&intent)],
-            )
-        };
-        match started.and_then(|v| v.l()) {
-            Ok(component) if !component.is_null() => Ok(()),
-            Ok(_) => Err("系统未找到本应用的服务器组件".into()),
-            // Android 12+ 后台启动前台服务会抛 IllegalStateException，
-            // 报友好一点：说明得回前台
-            Err(e) => {
-                // ⚠️ 必须先清异常再返回（审查 B-P0-1）：挂起异常会毒死这条
-                // tokio worker 后续的每一次 JNI 调用 → CheckJNI 下 SIGABRT
-                clear_pending_exception(&mut env, "startForegroundService");
-                Err(format!("拉起服务端进程失败: {e}"))
-            }
-        }
+        // server_service_intent 与 startService 必须在同一个局部引用帧里，
+        // 且所有返回路径统一清理挂起异常。
+        let result = with_frame(&mut env, |env| {
+            let intent = match server_service_intent(env, &ctx, id) {
+                Ok(i) => i,
+                Err(e) => return Some(Err(e)),
+            };
+            // API 26+ 走 startForegroundService（ServerService 会在 5 秒内 startForeground）
+            // 低于 26 用 startService 兜底（项目 minSdk 已在 24+）
+            let started = if sdk >= 26 {
+                env.call_method(
+                    &ctx,
+                    "startForegroundService",
+                    "(Landroid/content/Intent;)Landroid/content/ComponentName;",
+                    &[JValue::Object(&intent)],
+                )
+            } else {
+                env.call_method(
+                    &ctx,
+                    "startService",
+                    "(Landroid/content/Intent;)Landroid/content/ComponentName;",
+                    &[JValue::Object(&intent)],
+                )
+            };
+            Some(match started.and_then(|v| v.l()) {
+                Ok(component) if !component.is_null() => Ok(()),
+                Ok(_) => Err("系统未找到本应用的服务器组件".into()),
+                // Android 12+ 后台启动前台服务会抛 IllegalStateException，
+                // 报友好一点：说明得回前台
+                Err(e) => Err(format!("拉起服务端进程失败: {e}")),
+            })
+        });
+        clear_pending_exception(&mut env, "startForegroundService");
+        result.unwrap_or_else(|| Err("拉起服务端进程失败（JNI 帧异常）".into()))
     }
 
     /// 停掉 `:server` 进程（连带 JVM 与服务器一起结束）。
@@ -204,18 +207,24 @@ use jni::{JavaVM, JNIEnv};
             .map_err(|e| e.to_string())?;
         let ctx = activity().ok_or_else(|| "原生桥未就绪（Activity 未 attach）".to_string())?;
 
-        let intent = server_service_intent(&mut env, &ctx, id)?;
-        let r = env
-            .call_method(
-                &ctx,
-                "stopService",
-                "(Landroid/content/Intent;)Z",
-                &[JValue::Object(&intent)],
+        let r = with_frame(&mut env, |env| {
+            let intent = match server_service_intent(env, &ctx, id) {
+                Ok(i) => i,
+                Err(e) => return Some(Err(e)),
+            };
+            Some(
+                env.call_method(
+                    &ctx,
+                    "stopService",
+                    "(Landroid/content/Intent;)Z",
+                    &[JValue::Object(&intent)],
+                )
+                .map_err(|e| e.to_string())
+                .map(|_| ()),
             )
-            .map_err(|e| e.to_string())
-            .map(|_| ());
+        });
         clear_pending_exception(&mut env, "stopService");
-        r
+        r.unwrap_or_else(|| Err("停止服务端进程失败（JNI 帧异常）".into()))
     }
 
     /// 构造指向 ServerService 的 Intent
@@ -281,18 +290,24 @@ use jni::{JavaVM, JNIEnv};
             .attach_current_thread_as_daemon()
             .map_err(|e| e.to_string())?;
         let ctx = activity().ok_or_else(|| "原生桥未就绪（Activity 未 attach）".to_string())?;
-        let intent = server_service_intent(&mut env, &ctx, "")?;
-        let r = env
-            .call_method(
-                &ctx,
-                "stopService",
-                "(Landroid/content/Intent;)Z",
-                &[JValue::Object(&intent)],
+        let r = with_frame(&mut env, |env| {
+            let intent = match server_service_intent(env, &ctx, "") {
+                Ok(i) => i,
+                Err(e) => return Some(Err(e)),
+            };
+            Some(
+                env.call_method(
+                    &ctx,
+                    "stopService",
+                    "(Landroid/content/Intent;)Z",
+                    &[JValue::Object(&intent)],
+                )
+                .map_err(|e| e.to_string())
+                .map(|_| ()),
             )
-            .map_err(|e| e.to_string())
-            .map(|_| ());
+        });
         clear_pending_exception(&mut env, "stopService");
-        r
+        r.unwrap_or_else(|| Err("停止服务端进程失败（JNI 帧异常）".into()))
     }
 
     /// 让 Kotlin 把常驻通知撤掉（优雅停服后调用，否则通知会一直挂在下拉栏）
@@ -304,30 +319,38 @@ use jni::{JavaVM, JNIEnv};
             .map_err(|e| e.to_string())?;
         // 用广播通知 :server 进程撤通知（跨进程，直接调方法不行）
         let ctx = activity().ok_or_else(|| "原生桥未就绪（Activity 未 attach）".to_string())?;
-        let intent = server_service_intent(&mut env, &ctx, id)?;
-        // JString → JObject 转换：JValue::Object 需要 &JObject，这里用局部变量延长生命周期
-        let action = env
-            .new_string("com.zhayi.qookix.SERVER_STOPPED")
-            .map_err(|e| e.to_string())?;
-        let action_obj: jni::objects::JObject = action.into();
-        env.call_method(
-            &intent,
-            "setAction",
-            "(Ljava/lang/String;)Landroid/content/Intent;",
-            &[JValue::Object(&action_obj)],
-        )
-        .ok();
-        let r = env
-            .call_method(
-                &ctx,
-                "sendBroadcast",
-                "(Landroid/content/Intent;)V",
-                &[JValue::Object(&intent)],
+        let r = with_frame(&mut env, |env| {
+            let intent = match server_service_intent(env, &ctx, id) {
+                Ok(i) => i,
+                Err(e) => return Some(Err(e)),
+            };
+            // JString → JObject 转换：JValue::Object 需要 &JObject，这里用局部变量延长生命周期
+            let action = match env.new_string("com.zhayi.qookix.SERVER_STOPPED") {
+                Ok(a) => a,
+                Err(e) => return Some(Err(e.to_string())),
+            };
+            let action_obj: JObject = action.into();
+            if let Err(e) = env.call_method(
+                &intent,
+                "setAction",
+                "(Ljava/lang/String;)Landroid/content/Intent;",
+                &[JValue::Object(&action_obj)],
+            ) {
+                return Some(Err(e.to_string()));
+            }
+            Some(
+                env.call_method(
+                    &ctx,
+                    "sendBroadcast",
+                    "(Landroid/content/Intent;)V",
+                    &[JValue::Object(&intent)],
+                )
+                .map_err(|e| e.to_string())
+                .map(|_| ()),
             )
-            .map_err(|e| e.to_string())
-            .map(|_| ());
+        });
         clear_pending_exception(&mut env, "sendBroadcast");
-        r
+        r.unwrap_or_else(|| Err("通知服务端停止失败（JNI 帧异常）".into()))
     }
 
     /// 读 `android.os.Build$VERSION.SDK_INT`（用于选 startService / startForegroundService）
@@ -336,13 +359,13 @@ use jni::{JavaVM, JNIEnv};
         let Ok(mut env) = vm.attach_current_thread_as_daemon() else {
             return 0;
         };
-        let r = (|| {
+        let r = with_frame(&mut env, |env| {
             let vcls = env.find_class("android/os/Build$VERSION").ok()?;
             match env.get_static_field(&vcls, "SDK_INT", "I").ok()? {
                 jni::objects::JValueOwned::Int(v) => Some(v),
                 _ => None,
             }
-        })();
+        });
         // 读不到就是 0，而 0 会被当成「低于 26」→ 走 startService → Android 8+
         // 后台必失败，且报错文案完全指错方向（审查 B-P2-10）。至少留条日志。
         if r.is_none() {
@@ -429,20 +452,23 @@ use jni::{JavaVM, JNIEnv};
         let Ok(mut env) = vm.attach_current_thread_as_daemon() else {
             return;
         };
-        if let Some(obj) = activity() {
-            if let (Ok(a), Ok(b)) = (env.new_string(first), env.new_string(third)) {
-                let _ = env.call_method(
-                    &obj,
-                    name,
-                    sig,
-                    &[
-                        JValue::Object(&a),
-                        JValue::Bool(u8::from(flag)),
-                        JValue::Object(&b),
-                    ],
-                );
-            }
-        }
+        let r = with_frame(&mut env, |env| {
+            let obj = activity()?;
+            let a = env.new_string(first).ok()?;
+            let b = env.new_string(third).ok()?;
+            let _ = env.call_method(
+                &obj,
+                name,
+                sig,
+                &[
+                    JValue::Object(&a),
+                    JValue::Bool(u8::from(flag)),
+                    JValue::Object(&b),
+                ],
+            );
+            Some(())
+        });
+        let _ = r;
         clear_pending_exception(&mut env, name);
     }
 
@@ -452,9 +478,12 @@ use jni::{JavaVM, JNIEnv};
         let Ok(mut env) = vm.attach_current_thread_as_daemon() else {
             return;
         };
-        if let Some(obj) = activity() {
+        let r = with_frame(&mut env, |env| {
+            let obj = activity()?;
             let _ = env.call_method(&obj, name, sig, &[JValue::Bool(u8::from(flag))]);
-        }
+            Some(())
+        });
+        let _ = r;
         clear_pending_exception(&mut env, name);
     }
 

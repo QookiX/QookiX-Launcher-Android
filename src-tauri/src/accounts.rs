@@ -340,12 +340,23 @@ pub async fn microsoft_access_token(account: &Account) -> Result<String> {
         .ok_or_else(|| anyhow::anyhow!("账号缺少刷新令牌"))?;
     // client_id 必须与当初签发 refresh token 时一致
     let client_id = effective_ms_client_id().await?;
-    ms_access_token(token, &client_id).await
+    let (access, new_refresh) = ms_access_token(token, &client_id).await?;
+    if let Some(new_refresh) = new_refresh {
+        let mut updated = account.clone();
+        updated.msa_refresh_token = Some(new_refresh);
+        add_account_to_disk(&updated)
+            .await
+            .context("保存轮换后的微软刷新令牌失败")?;
+    }
+    Ok(access)
 }
 
 /// 用 refresh token 换 OAuth access token（perform_microsoft_login 的第一步）。
 /// `client_id` 必须与申请 refresh token 时一致，否则会 `invalid_grant`。
-async fn ms_access_token(refresh_token: &str, client_id: &str) -> Result<String> {
+///
+/// 返回 `(access_token, 轮换后的 refresh_token)`：微软/Minecraft 服务在刷新时
+/// 可能签发新的 refresh token 并作废旧值，调用方必须把新值写回账号文件。
+async fn ms_access_token(refresh_token: &str, client_id: &str) -> Result<(String, Option<String>)> {
     let client = crate::util::http_client().await;
     let resp = client
         .post(MS_AUTH_URL)
@@ -375,10 +386,16 @@ async fn ms_access_token(refresh_token: &str, client_id: &str) -> Result<String>
             snippet(&body.to_string(), 300)
         ));
     }
-    body["access_token"]
+    let access = body["access_token"]
         .as_str()
         .map(|s| s.to_string())
-        .ok_or_else(|| anyhow::anyhow!("未获取到访问令牌"))
+        .ok_or_else(|| anyhow::anyhow!("未获取到访问令牌"))?;
+    let new_refresh = body
+        .get("refresh_token")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty() && *s != refresh_token)
+        .map(str::to_owned);
+    Ok((access, new_refresh))
 }
 
 /// 取启动游戏要用的 **Minecraft access token**。
@@ -392,7 +409,14 @@ pub async fn minecraft_access_token(account: &Account) -> Result<String> {
         return Err(anyhow::anyhow!("账号缺少刷新令牌，请重新登录正版账号"));
     };
     let client_id = effective_ms_client_id().await?;
-    let (token, _uhs) = exchange_minecraft_token(token, &client_id).await?;
+    let (token, _uhs, new_refresh) = exchange_minecraft_token(token, &client_id).await?;
+    if let Some(new_refresh) = new_refresh {
+        let mut updated = account.clone();
+        updated.msa_refresh_token = Some(new_refresh);
+        add_account_to_disk(&updated)
+            .await
+            .context("保存轮换后的微软刷新令牌失败")?;
+    }
     Ok(token)
 }
 
@@ -440,11 +464,11 @@ fn parse_json(status: reqwest::StatusCode, text: &str, what: &str) -> Result<Val
 /// 返回 `(Minecraft access token, uhs)` —— uhs 是 XSTS 里的用户哈希，
 /// 落库时当 `xuid` 用，所以要和 token 一起带出来。
 /// 单独抽出来是为了「只要 token、不要重新拉 profile」的启动路径复用。
-async fn exchange_minecraft_token(refresh_token: &str, client_id: &str) -> Result<(String, String)> {
+async fn exchange_minecraft_token(refresh_token: &str, client_id: &str) -> Result<(String, String, Option<String>)> {
     let client = crate::util::http_client().await;
 
     // Step 1: Get Access Token
-    let access_token_str = ms_access_token(refresh_token, client_id).await?;
+    let (access_token_str, new_refresh) = ms_access_token(refresh_token, client_id).await?;
 
     // Step 2: Get XBL Token
     //
@@ -581,13 +605,13 @@ async fn exchange_minecraft_token(refresh_token: &str, client_id: &str) -> Resul
         .ok_or_else(|| anyhow::anyhow!("No Minecraft token in response"))?
         .to_string();
 
-    Ok((mc_token, uhs.to_string()))
+    Ok((mc_token, uhs.to_string(), new_refresh))
 }
 
 /// 完整登录：换 token + 拉 profile，落成一个 `Account`。
 async fn perform_microsoft_login(refresh_token: &str, client_id: &str) -> Result<Account> {
     let client = crate::util::http_client().await;
-    let (mc_token, uhs) = exchange_minecraft_token(refresh_token, client_id).await?;
+    let (mc_token, uhs, new_refresh) = exchange_minecraft_token(refresh_token, client_id).await?;
 
     // Step 5: Get Profile
     let profile_response = client
@@ -622,7 +646,7 @@ async fn perform_microsoft_login(refresh_token: &str, client_id: &str) -> Result
         created: Utc::now().timestamp(),
         account_type: AccountType::Microsoft,
         yggdrasil: None,
-        msa_refresh_token: Some(refresh_token.to_string()),
+        msa_refresh_token: Some(new_refresh.unwrap_or_else(|| refresh_token.to_string())),
         xuid: Some(uhs.to_string()),
         expires_at: Some(Utc::now().timestamp() + 3600), // 1 hour
         skin_face_base64: None,

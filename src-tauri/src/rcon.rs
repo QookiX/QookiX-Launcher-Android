@@ -28,54 +28,76 @@ use std::time::Duration;
 pub struct RconCreds {
     pub port: u16,
     pub password: String,
+    /// 凭证格式版本；旧文件没有该字段（视为 0），读取时会强制轮换弱密码。
+    #[serde(default)]
+    pub version: u32,
 }
+
+const CRED_VERSION: u32 = 2;
+const PASSWORD_CHARS_LEN: usize = 20;
 
 const TYPE_AUTH: i32 = 3;
 const TYPE_CMD: i32 = 2;
 const TYPE_AUTH_RESPONSE: i32 = 2;
 
-/// 读凭据；没有就生成一个并落盘
+fn default_rcon_port(game_port: u16) -> u16 {
+    if game_port == 25575 { 25576 } else { 25575 }
+}
+
+fn write_creds(path: &Path, creds: &RconCreds) -> Result<(), String> {
+    let body = serde_json::to_string_pretty(creds).map_err(|e| e.to_string())?;
+    crate::fsutil::write_text_atomic(path, &body)
+        .map_err(|e| format!("写入 rcon.json 失败：{e}"))
+}
+
+/// 读凭据；没有、损坏或旧格式（无 version / 密码过短）时生成新凭据并落盘。
 pub fn load_or_create_creds(dir: &Path, game_port: u16) -> Result<RconCreds, String> {
     let path = dir.join("rcon.json");
     if let Ok(text) = std::fs::read_to_string(&path) {
-        if let Ok(c) = serde_json::from_str::<RconCreds>(&text) {
+        if let Ok(mut c) = serde_json::from_str::<RconCreds>(&text) {
+            if c.version >= CRED_VERSION && c.password.len() >= PASSWORD_CHARS_LEN {
+                return Ok(c);
+            }
+            // 旧版密码可预测（只有 32 种可能），升级后保留端口但强制轮换密码。
+            let port = if c.port == 0 || c.port == game_port {
+                default_rcon_port(game_port)
+            } else {
+                c.port
+            };
+            c.port = port;
+            c.password = random_password()?;
+            c.version = CRED_VERSION;
+            write_creds(&path, &c)?;
             return Ok(c);
         }
     }
     // RCON 端口不能和游戏端口相同（否则两个监听撞在一起）
-    let port = if game_port == 25575 { 25576 } else { 25575 };
     let creds = RconCreds {
-        port,
-        password: random_password(),
+        port: default_rcon_port(game_port),
+        password: random_password()?,
+        version: CRED_VERSION,
     };
     // 原子写 + 写失败要报出去：撕裂/半截的 rcon.json 下次解析失败会重新生成密码，
     // 而 `server.properties` 里还留着旧密码 —— RCON 从此连不上，优雅停服（`stop`）
     // 也就没了，只能杀进程（世界可能不存盘）。所以这里不能静默吞错。
-    let body = serde_json::to_string_pretty(&creds).map_err(|e| e.to_string())?;
-    crate::fsutil::write_text_atomic(&path, &body)
-        .map_err(|e| format!("写入 rcon.json 失败：{e}"))?;
+    write_creds(&path, &creds)?;
     Ok(creds)
 }
 
-/// 12 位随机密码（只用便于手输的字符集，便于用户查看/修改）
-fn random_password() -> String {
+/// 20 位随机密码（4 组 5 位，便于手输；字符集 32 个字符，字节取模无偏）。
+fn random_password() -> Result<String, String> {
     const CHARS: &[u8] = b"abcdefghijkmnpqrstuvwxyz23456789";
-    let mut s = String::new();
-    for i in 0..12 {
-        if i == 6 {
+    debug_assert_eq!(CHARS.len(), 32);
+    let mut bytes = [0u8; PASSWORD_CHARS_LEN];
+    getrandom::getrandom(&mut bytes).map_err(|e| format!("生成 RCON 密码失败：{e}"))?;
+    let mut s = String::with_capacity(PASSWORD_CHARS_LEN + 3);
+    for (i, b) in bytes.iter().enumerate() {
+        if i > 0 && i % 5 == 0 {
             s.push('-');
         }
-        // 简单混合，避免首字节为 0
-        let n = (std::process::id() as usize)
-            .wrapping_mul(31)
-            .wrapping_add(i * 7)
-            .wrapping_add(std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.subsec_nanos() as usize)
-                .unwrap_or(0));
-        s.push(CHARS[n % CHARS.len()] as char);
+        s.push(CHARS[(*b as usize) % CHARS.len()] as char);
     }
-    s
+    Ok(s)
 }
 
 fn write_packet(s: &mut TcpStream, id: i32, ty: i32, body: &str) -> std::io::Result<()> {
@@ -208,5 +230,45 @@ mod tests {
         let (port, h) = fake_server(vec![""]);
         assert_eq!(exec(port, "pw", "stop").unwrap(), "");
         h.join().unwrap();
+    }
+
+    #[test]
+    fn random_password_has_enough_entropy_and_is_unique() {
+        use std::collections::HashSet;
+        let mut seen = HashSet::new();
+        for _ in 0..64 {
+            let pw = random_password().unwrap();
+            assert_eq!(pw.chars().filter(|c| *c != '-').count(), PASSWORD_CHARS_LEN);
+            assert!(pw.chars().all(|c| c == '-' || c.is_ascii_lowercase() || c.is_ascii_digit()));
+            assert!(seen.insert(pw), "连续生成的 RCON 密码不应重复");
+        }
+    }
+
+    #[test]
+    fn load_or_create_creds_rotates_legacy_password() {
+        let dir = tempfile::tempdir().unwrap();
+        // 旧格式：无 version 字段且密码只有 12 位。
+        std::fs::write(
+            dir.path().join("rcon.json"),
+            r#"{"port":25576,"password":"abc-def"}"#,
+        )
+        .unwrap();
+        let creds = load_or_create_creds(dir.path(), 25565).unwrap();
+        assert_eq!(creds.version, CRED_VERSION);
+        assert_eq!(creds.port, 25576);
+        assert_ne!(creds.password, "abc-def");
+        assert!(creds.password.len() >= PASSWORD_CHARS_LEN);
+        let reloaded = load_or_create_creds(dir.path(), 25565).unwrap();
+        assert_eq!(reloaded.password, creds.password);
+    }
+
+    #[test]
+    fn load_or_create_creds_reuses_current_password() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = load_or_create_creds(dir.path(), 25565).unwrap();
+        let second = load_or_create_creds(dir.path(), 25565).unwrap();
+        assert_eq!(first.password, second.password);
+        assert_eq!(first.port, 25575);
+        assert_eq!(second.version, CRED_VERSION);
     }
 }

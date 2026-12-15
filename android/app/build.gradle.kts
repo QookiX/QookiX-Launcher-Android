@@ -18,8 +18,8 @@ android {
         applicationId = "com.zhayi.qookix"
         minSdk = 24
         targetSdk = 36
-        versionCode = 20411
-        versionName = "0.2.4-alpha11"
+        versionCode = 20412
+        versionName = "0.2.4-alpha12"
 
         // ⚠️ 2026-10-25 真机验证时发现漏配：不写这一行，AGP 会用默认的
         // `android.test.InstrumentationTestRunner`，而我们写的 `LauncherSmokeTest`
@@ -81,7 +81,23 @@ android {
                     .plus(getDefaultProguardFile("proguard-android.txt"))
                     .toList().toTypedArray()
             )
-            signingConfig = signingConfigs.findByName("ci") ?: signingConfigs.getByName("debug")
+            val ciSigning = signingConfigs.findByName("ci")
+            if (ciSigning != null) {
+                signingConfig = ciSigning
+            } else {
+                // 缺少正式密钥时 release 默认失败，只有显式允许（本地验证）才回退 debug 签名。
+                val allowDebugSigning = (project.findProperty("allowDebugSigning")?.toString()?.toBoolean() == true) ||
+                    System.getenv("QOOKIX_ALLOW_DEBUG_SIGNING") == "1"
+                val requestingRelease = gradle.startParameter.taskNames.any { it.contains("Release") }
+                if (requestingRelease && !allowDebugSigning) {
+                    throw org.gradle.api.GradleException(
+                        "Release 构建缺少正式签名密钥（QOOKIX_KEYSTORE / PASSWORD / KEY_ALIAS / KEY_PASSWORD）。" +
+                            "仅本地验证请加 --allow-debug-signing（或 -PallowDebugSigning=true）；" +
+                            "debug 签名的 release 包无法覆盖已安装的正式版。",
+                    )
+                }
+                signingConfig = signingConfigs.getByName("debug")
+            }
         }
     }
     // 原生库压缩打包：APK 里的 .so 默认是**不压缩**存储的（为了直接 mmap），

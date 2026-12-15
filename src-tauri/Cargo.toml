@@ -2,7 +2,7 @@
 
 [package]
 name = "qookix-launcher"
-version = "0.2.4-alpha11"
+version = "0.2.4-alpha12"
 edition = "2021"
 rust-version = "1.77"
 description = "QookiX Launcher - Minecraft Launcher for Android and Desktop"
@@ -74,6 +74,12 @@ png = "0.17"
 
 # Base64 (皮肤数据等)
 base64 = "0.22"
+
+# Streaming uploads (cloud save packs)
+bytes = "1"
+
+# Cryptographically secure random bytes (RCON password etc.)
+getrandom = "0.2"
 
 # JNI for Android（Kotlin ↔ Rust 的唯一通道，见 commands::native_invoke）
 jni = { version = "0.21", features = ["invocation"] }

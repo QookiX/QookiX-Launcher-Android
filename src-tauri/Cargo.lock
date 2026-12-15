@@ -1148,10 +1148,11 @@ dependencies = [
 
 [[package]]
 name = "qookix-launcher"
-version = "0.2.4-alpha11"
+version = "0.2.4-alpha12"
 dependencies = [
  "anyhow",
  "base64",
+ "bytes",
  "chrono",
  "crc32fast",
  "dirs",
@@ -1159,6 +1160,7 @@ dependencies = [
  "flate2",
  "futures",
  "futures-util",
+ "getrandom 0.2.17",
  "jni",
  "lazy_static",
  "libc",

@@ -24,6 +24,24 @@ class ServerDetailRepo(private val api: QookixApi, private val context: android.
     /** 页面还在不在：VPN 授权轮询醒来时先检查，别往已销毁的 state 写结果。 */
     var shareAlive = true
 
+    private val retryHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var retryToken = 0
+    private var cancelVpnWait: (() -> Unit)? = null
+
+    fun onPageEnter() {
+        shareAlive = true
+    }
+
+    /** 离开页面：停掉所有延迟重试、取消正在等待的 VPN 授权并清理回调，避免遗留 claim/状态。 */
+    fun onPageLeave() {
+        shareAlive = false
+        retryToken++
+        retryHandler.removeCallbacksAndMessages(null)
+        val cancel = cancelVpnWait
+        cancelVpnWait = null
+        cancel?.invoke()
+    }
+
     companion object {
         private const val TAG = "ServerDetailRepo"
 
@@ -428,23 +446,42 @@ class ServerDetailRepo(private val api: QookixApi, private val context: android.
             }
             onProgress(context.getString(R.string.vpn_permission_hint))
             api.terracottaRequestVpn { _ ->
+                if (!shareAlive) {
+                    onResult(false)
+                    return@terracottaRequestVpn
+                }
+                var settled = false
+                fun settle(ok: Boolean) {
+                    if (settled) return
+                    settled = true
+                    cancelVpnWait = null
+                    onResult(ok)
+                }
+                // 页面离开时主动结束等待：否则 startShare 永不返回、TunnelSharing 归属残留。
+                cancelVpnWait = { settle(false) }
+                val token = retryToken
                 var waited = 0
-                val handler = android.os.Handler(android.os.Looper.getMainLooper())
                 fun tick() {
-                    if (!shareAlive) return
+                    if (!shareAlive || token != retryToken) {
+                        settle(false)
+                        return
+                    }
                     api.terracottaVpnGranted { vr ->
-                        if (!shareAlive) return@terracottaVpnGranted
+                        if (!shareAlive || token != retryToken) {
+                            settle(false)
+                            return@terracottaVpnGranted
+                        }
                         when {
-                            vr.getOrNull()?.trim() == "true" -> onResult(true)
-                            waited >= 30 -> onResult(false)
+                            vr.getOrNull()?.trim() == "true" -> settle(true)
+                            waited >= 30 -> settle(false)
                             else -> {
                                 waited += 1
-                                handler.postDelayed({ tick() }, 1000)
+                                retryHandler.postDelayed({ tick() }, 1000)
                             }
                         }
                     }
                 }
-                handler.postDelayed({ tick() }, 1000)
+                retryHandler.postDelayed({ tick() }, 1000)
             }
         }
     }
@@ -462,14 +499,20 @@ class ServerDetailRepo(private val api: QookixApi, private val context: android.
         tries: Int = 3,
         onResult: (Result<String>) -> Unit,
     ) {
-        api.terracottaTunnelRequest(path) { r ->
-            if (r.isSuccess || tries <= 1) {
-                onResult(r)
-                return@terracottaTunnelRequest
+        val token = retryToken
+        fun attempt(remaining: Int) {
+            api.terracottaTunnelRequest(path) { r ->
+                if (!shareAlive || token != retryToken) return@terracottaTunnelRequest
+                if (r.isSuccess || remaining <= 1) {
+                    onResult(r)
+                    return@terracottaTunnelRequest
+                }
+                retryHandler.postDelayed({
+                    if (shareAlive && token == retryToken) attempt(remaining - 1)
+                }, tunnelRetryDelayMs)
             }
-            val handler = android.os.Handler(android.os.Looper.getMainLooper())
-            handler.postDelayed({ tunnelCall(path, tries - 1, onResult) }, tunnelRetryDelayMs)
         }
+        attempt(tries)
     }
 
     // ── 解析 ──────────────────────────────────────────────────────────────

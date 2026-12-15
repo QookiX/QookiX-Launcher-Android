@@ -297,12 +297,16 @@ pub fn restore_world_parts(
 
 fn unpack_parts(target: &Path, zip_paths: &[PathBuf]) -> Result<(), String> {
     std::fs::create_dir_all(target).map_err(|e| format!("创建世界目录失败: {e}"))?;
+    // 与其他解压入口同口径：按条目数/单文件/总量限额，防 zip 炸弹写满手机存储。
+    let mut budget = crate::zip_guard::ZipBudget::new();
     for zp in zip_paths {
         let f = std::fs::File::open(zp).map_err(|e| format!("打开快照分卷失败: {e}"))?;
         let mut archive = zip::ZipArchive::new(f).map_err(|e| format!("损坏的快照压缩包: {e}"))?;
         for i in 0..archive.len() {
             let mut entry = archive.by_index(i).map_err(|e| format!("读取压缩条目失败: {e}"))?;
-            let rel = safe_rel_path(entry.name())?;
+            let name = entry.name().to_string();
+            let rel = safe_rel_path(&name)?;
+            budget.admit(&name, entry.size())?;
             let dest = target.join(rel);
             if entry.is_dir() {
                 std::fs::create_dir_all(&dest).map_err(|e| format!("创建目录失败: {e}"))?;
@@ -312,7 +316,8 @@ fn unpack_parts(target: &Path, zip_paths: &[PathBuf]) -> Result<(), String> {
                 std::fs::create_dir_all(parent).map_err(|e| format!("创建父目录失败: {e}"))?;
             }
             let mut out = std::fs::File::create(&dest).map_err(|e| format!("创建文件失败: {e}"))?;
-            std::io::copy(&mut entry, &mut out).map_err(|e| format!("解压文件失败: {e}"))?;
+            budget.copy_entry(&mut entry, &mut out)
+                .map_err(|e| format!("解压文件失败（{name}）: {e}"))?;
             out.flush().map_err(|e| format!("写入磁盘失败: {e}"))?;
         }
     }

@@ -38,19 +38,21 @@
 
 界面用 Jetpack Compose + Material 3（Kotlin 2.0.21，Compose BOM 2025.04.01），核心逻辑是 Rust + JNI（`libqookix_lib.so`），游戏内执行层基于 PojavLauncher 改造为独立动态库 `libpojavexec.so`，皮肤页 3D 预览由独立的离屏 WebView 渲染。
 
-本地构建需要 Rust（含 `aarch64-linux-android` / `x86_64-linux-android` target）、Android SDK（compileSdk 36）、Android NDK、JDK 17 和 Node.js 20+。仓库自带 [`scripts/build-android.mjs`](scripts/build-android.mjs)，会自动找 NDK、配 16KB 页对齐参数、编译 Rust、同步 `.so` 到 `jniLibs` 再走 Gradle 打包：
+本地构建需要 Rust（含 `aarch64-linux-android` / `x86_64-linux-android` target）、Android SDK（compileSdk 36）、Android NDK、JDK 17 和 Node.js 20+。仓库自带 [`scripts/build-android.mjs`](scripts/build-android.mjs)，会自动找 NDK、配置 linker 与 16KB 页对齐参数、编译 Rust、准备并校验内置 Java 21 运行时（来自 `java.rs` 的同一份清单）、同步 `.so` 到 `jniLibs` 再走 Gradle 打包：
 
 ```bash
-# 编译 arm64 debug APK
+# 编译 arm64 debug APK（离线调试可额外加 --skip-jre）
 node scripts/build-android.mjs
 
 # 编译并装到设备
 node scripts/build-android.mjs arm64 --install
 
 # 编译 release 包或 x86_64 包
-node scripts/build-android.mjs arm64 --release
+node scripts/build-android.mjs arm64 --release          # 需正式签名；本地验证加 --allow-debug-signing
 node scripts/build-android.mjs x86_64
 ```
+
+`--release` 默认要求提供正式签名环境变量 `QOOKIX_KEYSTORE` / `QOOKIX_KEYSTORE_PASSWORD` / `QOOKIX_KEY_ALIAS` / `QOOKIX_KEY_PASSWORD`；仅本地验证时须显式加 `--allow-debug-signing`（debug 签名 release 包无法覆盖已安装的正式版）。
 
 跑本地测试：
 

@@ -13,20 +13,23 @@
 **原因**：Android 15 起，部分设备使用 **16 KB 页**内存（Google Play 已要求新提交的应用支持）。
 这类设备要求每个 `.so` 的 `PT_LOAD.p_align` 是 `0x4000`（16 KB）。
 
-**实测现状**（`llvm-readelf -l`，arm64 release APK，2026-10-25）：
+**实测现状**（解析仓库当前 `.so` 的 ELF `PT_LOAD.p_align`，2026-12-15）：
 
 | 对齐 | 库 |
 |---|---|
-| **16 KB ✓** | `libqookix_lib.so`（Rust，链接参数 + CI 校验）、`libpojavexec.so` / `liblinkerhook.so` / `libthreaddump.so`（本地 NDK 构建，`Android.mk` 里加了 `max-page-size=16384`）、`libjnidispatch.so`、`libterracotta.so`、`libc++_shared.so`、`libfrpc.so` |
-| **仍是 4 KB ✗** | `libgl4es_114.so`、`libSDL3.so`、`liblwjgl.so`、`liblwjgl_opengl.so`、`liblwjgl_nanovg.so`、`liblwjgl_stb.so`、`liblwjgl_tinyfd.so`、`libopenal.so`、`libfreetype.so`、`libspirv-cross-c-shared.so` |
+| **16 KB ✓** | `libqookix_lib.so`（Rust，链接参数 + CI 校验）、`libpojavexec.so` / `liblinkerhook.so` / `libthreaddump.so`（本地 NDK 构建，`Android.mk` 里加了 `max-page-size=16384`）、`libjnidispatch.so`、`libterracotta.so`、`libc++_shared.so`、`libfrpc.so`；arm64 的 `liblwjgl_opengl.so`、`liblwjgl_tinyfd.so`、`libspirv-cross-c-shared.so` 已为 16 KB |
+| **仍是 4 KB ✗（arm64 随包）** | `jniLibs/arm64-v8a/`：`libSDL3.so`、`libfreetype.so`、`libgl4es_114.so`、`liblwjgl.so`（LOAD 段混合 4 KB/16 KB）、`liblwjgl_nanovg.so`、`liblwjgl_stb.so`、`libopenal.so` |
+| **仍是 4 KB ✗（arm64 3.4.1 组件）** | `assets-components/components/lwjgl-3.4.1-natives/arm64-v8a/`：`libfreetype.so`、`liblwjgl.so`（混合）、`liblwjgl_nanovg.so`、`liblwjgl_stb.so`、`libshaderc.so` |
+| **仍是 4 KB ✗（其它）** | `jniLibs/x86_64/` 除 `libc++_shared.so` / `libjnidispatch.so` / `libqookix_lib.so` 外基本全为 4 KB；`assets-components/.../lwjgl-3.4.1-natives/x86_64/` 全部 4 KB；`android/plugin-libs/` 的 `libOSMesa.so`、`libmobileglues*.so`、`libVkLayer_khronos_timeline_semaphore.so` 仍为 4 KB |
 
-也就是说：**我们自己编译的库已经全部 16 KB，剩下的是上游预编译产物**。
+历史说明：2026-10 曾重建并替换过一批 arm64 库，但随后因旧 NDK 的 `__emutls_get_address`（Android 16 已移除）、LWJGL 原生/Java ABI 不匹配、重建版 GL4ES 在 Adreno 上进世界崩溃而分批回滚（见 `699f8e7` / `adfcb76` / `b1c8278`）；`scripts/native-16k/README.md` 也记录了重建脚本尚未覆盖 x86_64、插件库与 `libshaderc.so`。
 
-**当前处理**：启动前只检查渲染器 `.so` **文件是否存在**（`renderer_available`）；
+**当前处理**：manifest 已声明 `android:pageSizeCompat="enabled"`：在 Android 16+ 的 16 KB 页设备上
+由系统以 4 KB 兼容模式运行（不会弹出兼容性提示），可让现有 4 KB 库先工作；Android 15 的 16 KB 环境
+/ 性能最佳实践仍需要完成全部库重建。启动前只检查渲染器 `.so` **文件是否存在**（`renderer_available`）；
 选中的插件没装时会回退随包 GL4ES，并在启动进度卡上写明「已回退」。
-但「文件存在、加载失败」这一路（16 KB 页设备的典型情况）**没有应用内提示** ——
-用户只会看到黑屏 / 秒退，原因要到日志里找。整机层面的 16 KB 支持要等上游库重建
-（Mesa / LWJGL / GL4ES / SDL3 的预编译产物），这件事不在本仓库的修复范围内。
+「文件存在、加载失败」这一路**没有应用内提示** —— 用户只会看到黑屏 / 秒退，原因要到日志里找。
+完整 16 KB 支持需要按上述历史问题修正重建链并补齐 x86_64/插件库，当前仍是已知限制。
 
 **怎么判断自己是不是这种情况**：`设置 → 关于 → 日志`，搜 `dlopen` 或 `alignment`。
 

@@ -26,6 +26,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { ensureBundledJre } from "./ensure-jre.mjs";
 
 // 仓库根从脚本自身位置推导，不依赖 process.cwd()：
 // 在 `android/` 或任何子目录里执行 `node ../scripts/build-android.mjs` 时，
@@ -45,6 +46,10 @@ const isRelease = argv.includes("--release");
 const shouldInstall = argv.includes("--install");
 /** 只跑第 1 步（Rust 编译），跳过 .so 同步与 gradle —— 改 Rust 时迭代用。 */
 const rustOnly = argv.includes("--rust-only");
+/** 明确允许 release 使用 debug 签名（仅本地验证包；默认缺正式密钥直接失败）。 */
+const allowDebugSigning = argv.includes("--allow-debug-signing");
+/** 本地离线调试可跳过内置 JRE 资产准备（正式发布包必须带）。 */
+const skipJre = argv.includes("--skip-jre");
 
 /** 带值的长选项：它们的**值**也不以 `--` 开头，找 ABI 时必须跳过。 */
 const deviceIdx = argv.indexOf("--device");
@@ -123,6 +128,8 @@ const env = {
   // CXX_ 就被指到了 C 编译器上（一旦有 C++ 源码，报的是一堆看不懂的语法错）。
   [`CXX_${abi.rust.replace(/-/g, "_")}`]: cc.replace(/(-clang)(\.(?:cmd|exe))?$/, "-clang++$2"),
   [`AR_${abi.rust.replace(/-/g, "_")}`]: join(bin, process.platform === "win32" ? "llvm-ar.exe" : "llvm-ar"),
+  // 链接器必须显式指向 NDK clang wrapper：不能依赖被 .gitignore 忽略的本机 .cargo/config.toml
+  [`CARGO_TARGET_${abi.rust.toUpperCase().replace(/-/g, "_")}_LINKER`]: cc,
   // 16KB 页对齐：本地也需要（CI 由 release.yml 的 CARGO_TARGET_*_RUSTFLAGS 提供）
   [`CARGO_TARGET_${abi.rust.toUpperCase().replace(/-/g, "_")}_RUSTFLAGS`]:
     "-C link-arg=-Wl,-z,max-page-size=16384",
@@ -145,10 +152,29 @@ mkdirSync(dirname(dest), { recursive: true });
 copyFileSync(so, dest);
 console.log(`  ${(statSync(dest).size / 1024 / 1024).toFixed(1)} MB → ${abi.jni}/libqookix_lib.so`);
 
+if (isRelease && !allowDebugSigning && !process.env.QOOKIX_KEYSTORE) {
+  console.error(
+    "release 构建缺少正式签名环境变量（QOOKIX_KEYSTORE / QOOKIX_KEYSTORE_PASSWORD / QOOKIX_KEY_ALIAS / QOOKIX_KEY_PASSWORD）。\n" +
+      "如仅本地验证，请显式加 --allow-debug-signing（产物为 debug 签名，无法覆盖正式包）。",
+  );
+  process.exit(1);
+}
+
+if (!skipJre) {
+  step("准备内置 Java 21 运行时");
+  await ensureBundledJre({ log: (line) => console.log(line) });
+} else {
+  console.log("\n--skip-jre：跳过内置 JRE 资产检查（仅用于本地调试）");
+}
+
 step(`3/3 gradle assemble${abi.gradle}${isRelease ? "Release" : "Debug"}`);
 run(
   process.platform === "win32" ? ".\\gradlew.bat" : "./gradlew",
-  [`:app:assemble${abi.gradle}${isRelease ? "Release" : "Debug"}`, "--no-daemon"],
+  [
+    `:app:assemble${abi.gradle}${isRelease ? "Release" : "Debug"}`,
+    ...(isRelease && allowDebugSigning ? ["-PallowDebugSigning=true"] : []),
+    "--no-daemon",
+  ],
   { cwd: ANDROID_DIR, shell: process.platform === "win32" },
 );
 

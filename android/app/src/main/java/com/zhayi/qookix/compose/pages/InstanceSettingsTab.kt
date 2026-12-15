@@ -110,8 +110,6 @@ fun InstanceSettingsTab(
     // 正在编辑哪个多行参数（"" = 无）。横屏键盘一弹只剩 ~20dp 内容区，行内文本框
     // 根本没法用（2026-11-08 真机），所以 JVM / 游戏参数改成弹窗编辑。
     var editingArgs by remember { mutableStateOf("") }
-    val backDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner
-        .current?.onBackPressedDispatcher
     androidx.activity.compose.BackHandler(enabled = state.dirty && !confirmDiscard) {
         confirmDiscard = true
     }
@@ -126,8 +124,6 @@ fun InstanceSettingsTab(
                     onClick = {
                         confirmDiscard = false
                         onDiscard()
-                        @Suppress("DEPRECATION")
-                        backDispatcher?.onBackPressed()
                     },
                     tone = QkButtonTone.Text,
                     compact = true,

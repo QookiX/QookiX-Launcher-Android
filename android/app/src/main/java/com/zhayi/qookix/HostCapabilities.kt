@@ -835,6 +835,13 @@ class HostCapabilities(private val activity: Activity) {
         return v
     }
 
+    /**
+     * 把选中的 `content://` 文件复制到应用缓存（或退回真实路径）。
+     * 耗时 IO，调用方必须在后台线程调用，结果再切回主线程。
+     */
+    internal fun copyPickedFileToCache(uri: Uri): String? =
+        copyToTemp(uri) ?: resolveToRealPath(uri)
+
     /** 由 Activity 的 onActivityResult 调用。 */
     fun onPickFileResult(uri: Uri?) {
         if (uri == null) {
@@ -847,7 +854,7 @@ class HostCapabilities(private val activity: Activity) {
         // `appops get … MANAGE_EXTERNAL_STORAGE` = No operations）。
         // ContentResolver 走的是 SAF 授权，任何 ROM 都有效 → 复制一份最稳。
         // 顺序：先复制；复制失败再退回真实路径（老行为）；最后才是 content://（Rust 读不了，仅兜底）。
-        pendingPickedFile = copyToTemp(uri) ?: resolveToRealPath(uri)
+        pendingPickedFile = copyPickedFileToCache(uri)
         Log.i(TAG, "已选文件: ${pendingPickedFile ?: "(无法读取)"}")
     }
 

@@ -32,10 +32,9 @@ jobs:
   # ── 闸门：不通过就不打包 ────────────────────────────────────────────────
   #
   # 以前这个仓库是「CI 只打包、从不测试」，所以「依赖库显示已就绪、实际一个
-  # 都没装」这类 bug 能活到发版。这里只做一件低成本的：
-  #   `cargo test`：57 个单测（加载器解析、JVM 参数、路径拼装等纯函数）
-  # 注意：文件体量棘轮（scripts/check-file-size.mjs）已从发布流程移除
-  # （见 f90ccd9），现在只能本地手动跑，gate 不再拦体量 —— 别指望它。
+  # 都没装」这类 bug 能活到发版。这里做两件低成本闸门：
+  #   1. `cargo test`：Rust 纯逻辑与状态机单测
+  #   2. `scripts/check-file-size.mjs`：文件体量棘轮，防止巨型文件继续膨胀
   gate:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -46,6 +45,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+
+      - name: 安装 Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
 
       - name: 安装 Rust
         uses: dtolnay/rust-toolchain@stable
@@ -60,6 +64,9 @@ jobs:
       - name: Rust 单测
         working-directory: src-tauri
         run: cargo test --lib --no-fail-fast
+
+      - name: 文件体量闸门
+        run: node scripts/check-file-size.mjs
 
   build:
     needs: gate
@@ -277,6 +284,7 @@ jobs:
               echo "::error::标签发布必须提供正式签名密钥（QOOKIX_KEYSTORE_BASE64 / PASSWORD / KEY_ALIAS / KEY_PASSWORD），拒绝退回 debug 签名"
               exit 1
             fi
+            echo "QOOKIX_ALLOW_DEBUG_SIGNING=1" >> $GITHUB_ENV
             echo "未配置签名密钥；本次为手动验证构建（非标签发布），使用 debug 签名"
           fi
 
@@ -312,21 +320,7 @@ jobs:
       # sha256 8d41ec40…），对不上直接让构建失败 —— 既是「缺运行时的包不许发」，
       # 也是「下载源被换掉不许发」：只比大小挡不住等长替换。
       - name: 内置 Java 21 运行时
-        run: |
-          mkdir -p android/app/src/main/assets/jre/jre-21
-          OUT=android/app/src/main/assets/jre/jre-21/jre21-android-arm64.tar.xz
-          curl -fL --retry 3 --retry-delay 5 -o "$OUT" \
-            https://github.com/AngelAuraMC/angelauramc-openjdk-build/releases/download/download_jre21/jre21-android-arm64.tar.xz
-          ACTUAL=$(stat -c%s "$OUT")
-          # 哈希值取自 java.rs 的 JRE_MIRRORS（运行期也是按它校验的），
-          # 改这里之前先改那边，别让两处对不上。
-          EXPECTED_SHA256=8d41ec401ee59f7722df60ed991f81ad146e130452804bfdd8a05d3436f7bbfe
-          ACTUAL_SHA256=$(sha256sum "$OUT" | cut -d' ' -f1)
-          if [ "$ACTUAL" != "28675516" ] || [ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]; then
-            echo "内置运行时校验失败：size=$ACTUAL（期望 28675516）sha256=$ACTUAL_SHA256（期望 $EXPECTED_SHA256）" >&2
-            exit 1
-          fi
-          ls -lh "$OUT"
+        run: node scripts/ensure-jre.mjs
 
       - name: Gradle 打包
         working-directory: android
@@ -347,11 +341,24 @@ jobs:
           ls -lh dist
 
       # 验证将要上传的 APK，而不是文件名或 Gradle 配置。
-      - name: 校验发布 APK 版本
+      - name: 校验发布 APK 版本与签名
         if: github.event_name == 'push' && github.ref_type == 'tag'
         run: |
+          if [ -z "$QOOKIX_KEYSTORE" ] || [ -z "$QOOKIX_KEY_ALIAS" ] || [ -z "$QOOKIX_KEYSTORE_PASSWORD" ]; then
+            echo "::error::缺少签名环境变量，无法校验 APK 签名证书"
+            exit 1
+          fi
+          EXPECTED_CERT_SHA256=$(keytool -exportcert -alias "$QOOKIX_KEY_ALIAS" \
+            -keystore "$QOOKIX_KEYSTORE" -storepass "$QOOKIX_KEYSTORE_PASSWORD" 2>/dev/null \
+            | sha256sum | cut -d' ' -f1)
+          if [ "${#EXPECTED_CERT_SHA256}" -ne 64 ]; then
+            echo "::error::无法从 keystore 计算期望的签名证书 SHA-256（keytool 输出异常）"
+            exit 1
+          fi
           node scripts/verify-release-apks.mjs "$GITHUB_REF_NAME" \
             "$ANDROID_HOME/build-tools/36.0.0/aapt" \
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" \
+            "$EXPECTED_CERT_SHA256" \
             "dist/QookiX-Launcher-Android-${GITHUB_REF_NAME}-arm64.apk" \
             "dist/QookiX-Launcher-Android-${GITHUB_REF_NAME}-x86_64.apk"
 

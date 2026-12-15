@@ -37,7 +37,7 @@ fun ServerDetailRoute(
     var state by remember(serverId) { mutableStateOf(ServerDetailUiState(id = serverId)) }
     // ── 监听 server://stage（过程态轮询查不到，按 serverId 过滤）
     androidx.compose.runtime.DisposableEffect(bridge, serverId) {
-        repo.shareAlive = true
+        repo.onPageEnter()
         val sub = bridge.listen("server://stage") { payload ->
             runCatching {
                 org.json.JSONObject(payload).optString("id") to
@@ -48,7 +48,15 @@ fun ServerDetailRoute(
                 }
             }
         }
-        onDispose { repo.shareAlive = false; bridge.unlisten(sub) }
+        onDispose {
+            repo.onPageLeave()
+            // 离开时还在等待授权/开房（未真正进入分享态）：释放归属，
+            // 否则 ownerServerId 会永久留在本服务器上，别的服务器再也无法开房。
+            if (state.shareBusy || !state.shareOn) {
+                TunnelSharing.release(serverId)
+            }
+            bridge.unlisten(sub)
+        }
     }
 
     val scope = remember(bridgeReady, repo, serverId) { DetailRouteScope() }
@@ -73,6 +81,7 @@ fun ServerDetailRoute(
         }
         // 服务器内存建议（2026-10-21 补：suggestServerMemory 一直没 UI）
         api.suggestServerMemory { r ->
+            if (!scope.active) return@suggestServerMemory
             r.onSuccess { o ->
                 state = state.copy(
                     suggestedMemMin = o.optInt("minMemoryMb", 0),
@@ -119,6 +128,7 @@ fun ServerDetailRoute(
     fun refreshPlugins() {
         state = state.copy(loadingPlugins = true)
         repo.loadPlugins(serverId) { r ->
+            if (!scope.active) return@loadPlugins
             state = r.fold(
                 onSuccess = { state.copy(plugins = it, loadingPlugins = false) },
                 onFailure = {
@@ -223,6 +233,7 @@ fun ServerDetailRoute(
         }
         state = state.copy(loadingConfig = true)
         repo.loadProperties(serverId) { r ->
+            if (!scope.active) return@loadProperties
             state = r.fold(
                 onSuccess = { state.copy(properties = it, loadingConfig = false) },
                 onFailure = {
@@ -272,9 +283,11 @@ fun ServerDetailRoute(
     }
     val startAction: () -> Unit = { changeLifecycle(true) }
     val stopAction: () -> Unit = { changeLifecycle(false) }
-    val installCoreAction: () -> Unit = {
+    val installCoreAction: () -> Unit = installCore@{
+        if (state.installing) return@installCore
         state = state.copy(installing = true, error = null)
-        repo.installCore(serverId) { r ->
+        repo.installCore(serverId) coreResult@{ r ->
+            if (!scope.active) return@coreResult
             r.fold(
                 onSuccess = {
                     state = state.copy(
@@ -282,6 +295,7 @@ fun ServerDetailRoute(
                         notice = ctx.getString(R.string.server_detail_core_installed_notice),
                     )
                     repo.load(serverId) { lr ->
+                        if (!scope.active) return@load
                         lr.onSuccess {
                             state = state.copy(
                                 coreInstalled = it.coreInstalled,
@@ -406,7 +420,8 @@ fun ServerDetailRoute(
                 onSetEula = { agreed ->
                     api.updateHostedServer(
                         org.json.JSONObject().put("id", serverId).put("eula", agreed),
-                    ) { r ->
+                    ) eulaResult@{ r ->
+                        if (!scope.active) return@eulaResult
                         r.fold(
                             onSuccess = { state = state.copy(eulaAgreed = agreed) },
                             onFailure = { e ->
@@ -431,10 +446,11 @@ fun ServerDetailRoute(
                 // 顺序有讲究：先停广播，再让 Terracotta 回到等待 ——
                 // `/waiting` 里也会顺手停广播，但先停一次能保证「立刻」
                 // 不再对外宣称有台服务器。
-                repo.stopShare { r ->
+                repo.stopShare stop@{ r ->
+                    if (r.isSuccess) TunnelSharing.release(serverId) // 房间停了，归属清空（B24）
+                    if (!scope.active) return@stop
                     r.fold(
                         onSuccess = {
-                            TunnelSharing.release(serverId) // 房间停了，归属清空（B24）
                             state = state.copy(
                                 shareOn = false,
                                 shareRoom = "",
@@ -479,8 +495,14 @@ fun ServerDetailRoute(
                 id = serverId,
                 port = state.port,
                 name = serverName.ifBlank { ctx.getString(R.string.server_detail_untitled) },
-                onProgress = { msg -> state = state.copy(shareMessage = msg) },
-            ) { r ->
+                onProgress = { msg ->
+                    if (scope.active) state = state.copy(shareMessage = msg)
+                },
+            ) startShare@{ r ->
+                if (!scope.active) {
+                    if (r.isFailure) TunnelSharing.release(serverId)
+                    return@startShare
+                }
                 r.fold(
                     onSuccess = {
                         // 房间码由上面那个 LaunchedEffect 轮询拿到
@@ -516,7 +538,8 @@ fun ServerDetailRoute(
         onAskDeletePlugin = { p -> state = state.copy(confirmDeletePlugin = p) },
         onDeletePlugin = { p ->
             state = state.copy(deletingPlugin = p.fileName, confirmDeletePlugin = null)
-            repo.deletePlugin(serverId, p.fileName) { r ->
+            repo.deletePlugin(serverId, p.fileName) deletePlugin@{ r ->
+                if (!scope.active) return@deletePlugin
                 r.fold(
                     onSuccess = {
                         state = state.copy(
@@ -541,7 +564,8 @@ fun ServerDetailRoute(
             // open_hosted_server_folder 在 Android 上**不弹文件管理器**，
             // 只返回路径（server_files.rs:72 的注释写了原因）。
             // 所以这里把路径提示出来 / 复制走，否则用户点了会以为按钮坏了。
-            repo.openFolder(serverId, "plugins") { r ->
+            repo.openFolder(serverId, "plugins") openFolder@{ r ->
+                if (!scope.active) return@openFolder
                 r.fold(
                     onSuccess = { path ->
                         onCopyText(path)
@@ -565,7 +589,8 @@ fun ServerDetailRoute(
             }
         },
         onRequestBatteryUnrestricted = {
-            api.requestBatteryUnrestricted { r ->
+            api.requestBatteryUnrestricted battery@{ r ->
+                if (!scope.active) return@battery
                 r.fold(
                     onSuccess = { state = state.copy(notice = ctx.getString(R.string.server_detail_request_battery)) },
                     onFailure = { state = state.copy(error = it.message) },
@@ -575,7 +600,8 @@ fun ServerDetailRoute(
         onSetMemory = { maxMb, minMb ->
             // 先纠正「最小 > 最大」（JVM 会直接拒绝启动），再交给后端钳制
             val fixedMin = minMb.coerceAtMost(maxMb)
-            repo.setMemory(serverId, maxMb, fixedMin) { r ->
+            repo.setMemory(serverId, maxMb, fixedMin) setMemory@{ r ->
+                if (!scope.active) return@setMemory
                 r.fold(
                     onSuccess = { cfg ->
                         // 以**后端返回值**为准：它会 clamp 到 256–8192，
@@ -593,7 +619,8 @@ fun ServerDetailRoute(
             }
         },
         onDeleteServer = {
-            repo.deleteServer(serverId) { r ->
+            repo.deleteServer(serverId) deleteServer@{ r ->
+                if (!scope.active) return@deleteServer
                 r.fold(
                     // 删完必须退回列表页 —— 留着详情页会对着一个不存在的 id
                     // 一直轮询，每 2 秒报一次「服务器不存在」
@@ -620,7 +647,8 @@ fun ServerDetailRoute(
                 id = serverId,
                 key = key,
                 value = num ?: value,
-            ) { r ->
+            ) setProp@{ r ->
+                if (!scope.active) return@setProp
                 // 以**后端返回值**为准刷新：它会做范围钳制，
                 // 用户填了超范围的值时，界面显示的才是真正落盘的。
                 r.fold(
@@ -632,7 +660,8 @@ fun ServerDetailRoute(
             }
         },
         onToggleProperty = { key, value ->
-            repo.setProperty(serverId, key, value) { r ->
+            repo.setProperty(serverId, key, value) toggleProp@{ r ->
+                if (!scope.active) return@toggleProp
                 r.fold(
                     onSuccess = { props -> state = state.copy(properties = props) },
                     onFailure = { e ->

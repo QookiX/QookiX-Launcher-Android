@@ -2413,11 +2413,21 @@ pub async fn check_updates(instance_id: &str, kind: &str) -> Result<Vec<Value>, 
 /// `ContentTab.vue` 监听 `content://update-finished`，用它弹成功/失败提示并重新拉列表 ——
 /// 但这个事件**后端此前从来不发**（监听器一直挂着空等）。表现就是：用户点了「更新」之后
 /// 界面毫无反馈，必须手动退出再进这个页签才知道到底成没成。
-fn emit_update_finished(filename: &str, result: &Result<Value>) {
-    
+fn emit_update_finished(instance_id: &str, kind: &str, filename: &str, result: &Result<Value>) {
     let payload = match result {
-        Ok(_) => serde_json::json!({ "filename": filename, "ok": true }),
-        Err(e) => serde_json::json!({ "filename": filename, "ok": false, "error": e.to_string() }),
+        Ok(_) => serde_json::json!({
+            "instanceId": instance_id,
+            "kind": kind,
+            "filename": filename,
+            "ok": true,
+        }),
+        Err(e) => serde_json::json!({
+            "instanceId": instance_id,
+            "kind": kind,
+            "filename": filename,
+            "ok": false,
+            "error": e.to_string(),
+        }),
     };
     crate::progress::push_ser("content://update-finished", payload);
 }
@@ -2433,8 +2443,8 @@ pub async fn apply_update(
 ) -> Result<Value, String> {
     // 先安装新版本（同名文件会覆盖；不同名则额外下载）
     let result = install_content(instance_id, provider, project_id, new_version_id, kind).await;
-    // 成败都要报给前端（失败时把原因一起带上，前端会显示）
-    emit_update_finished(old_filename, &result);
+    // 成败都要报给前端（失败时把原因一起带上）；事件带实例/分类，便于订阅方过滤
+    emit_update_finished(instance_id, kind, old_filename, &result);
     let result = result.map_err(|e| e.to_string())?;
     // ⚠️ 2026-10-29（外部审计 B08 核实成立）：原来**无条件**删 old_filename。
     // 新版本文件名叫同一个名字时（重新上传、或是同一版本的修复包），

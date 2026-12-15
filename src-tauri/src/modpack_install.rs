@@ -19,7 +19,7 @@ use anyhow::{bail, Context, Result};
 ///
 /// 1 MiB 足够覆盖几千个文件的大包，同时仍然有上限（恶意包塞一个巨长的清单
 /// 也只是白读 1 MiB，不会 OOM）。
-const MANIFEST_READ_LIMIT: u64 = 1024 * 1024;
+pub(crate) const MANIFEST_READ_LIMIT: u64 = 1024 * 1024;
 
 /// 临时下载包守卫：作用域退出（含错误早退）时清理临时文件。
 struct TempFileGuard(PathBuf);

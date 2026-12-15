@@ -788,11 +788,15 @@ internal fun CreateRoute(
 
     // 预估下载体积（2026-10-21 补：estimateDownload 一直没 UI）
     LaunchedEffect(bridgeReady, state.version) {
-        if (!bridgeReady || state.version.isBlank()) {
+        val reqVersion = state.version
+        if (!bridgeReady || reqVersion.isBlank()) {
             state = state.copy(estimatedDownloadMb = null)
         } else {
-            api.estimateDownload(state.version) { r ->
+            state = state.copy(estimatedDownloadMb = null)
+            api.estimateDownload(reqVersion) { r ->
                 r.onSuccess { o ->
+                    // 请求期间用户可能已经切了版本：旧响应不能覆盖新版本估算
+                    if (state.version != reqVersion) return@onSuccess
                     val bytes = o.optLong("download_bytes", 0)
                     if (bytes > 0) state = state.copy(estimatedDownloadMb = bytes / 1_000_000)
                 }
@@ -807,18 +811,25 @@ internal fun CreateRoute(
     var loaderVersions by remember { mutableStateOf<List<String>>(emptyList()) }
     var loaderVersionsLoading by remember { mutableStateOf(false) }
     var loaderVersionsError by remember { mutableStateOf<String?>(null) }
+    val loaderVersionsSeq = remember { java.util.concurrent.atomic.AtomicInteger(0) }
 
     /** 换加载器或换游戏版本都重取，默认选最新（列表第一项）。 */
     fun loadLoaderVersions() {
+        val reqLoader = state.loader
+        val reqVersion = state.version
+        val seq = loaderVersionsSeq.incrementAndGet()
         state = state.copy(loaderVersion = "")
-        if (state.loader == "vanilla" || state.version.isBlank()) {
-            loaderVersions = emptyList()
-            loaderVersionsError = null
+        loaderVersions = emptyList()
+        loaderVersionsError = null
+        if (reqLoader == "vanilla" || reqVersion.isBlank()) {
+            loaderVersionsLoading = false
             return
         }
         loaderVersionsLoading = true
-        loaderVersionsError = null
-        api.getLoaderVersions(state.loader, state.version) { r ->
+        api.getLoaderVersions(reqLoader, reqVersion) { r ->
+            // 旧加载器/旧版本的迟到响应直接丢弃（快速切换时否则会覆盖新选择）
+            if (seq != loaderVersionsSeq.get()) return@getLoaderVersions
+            if (state.loader != reqLoader || state.version != reqVersion) return@getLoaderVersions
             loaderVersionsLoading = false
             r.fold(
                 onSuccess = { arr ->
@@ -827,7 +838,7 @@ internal fun CreateRoute(
                     }
                     loaderVersions = list
                     if (list.isEmpty()) {
-                        loaderVersionsError = context.getString(R.string.loader_no_versions, state.loader)
+                        loaderVersionsError = context.getString(R.string.loader_no_versions, reqLoader)
                     } else {
                         state = state.copy(loaderVersion = list.first())
                     }
@@ -856,11 +867,13 @@ internal fun CreateRoute(
     var importTotal by remember { mutableStateOf(0) }
     DisposableEffect(bridge) {
         val sub = bridge.listen("install://progress") { payload ->
-            runCatching {
+            val info = runCatching {
                 val o = org.json.JSONObject(payload)
-                Triple(o.optString("message"), o.optInt("done", 0), o.optInt("total", 0))
-            }.getOrNull()?.let { (msg, done, total) ->
-                // 只在导入期间采纳：别的安装（补全/装插件）也会发同样的阶段，别串到导入页
+                // 只采纳「整合包导入」来源的任务；别的安装/补全/插件任务也会发同一事件
+                if (o.optString("source") != "整合包导入") null
+                else Triple(o.optString("message"), o.optInt("done", 0), o.optInt("total", 0))
+            }.getOrNull()
+            info?.let { (msg, done, total) ->
                 if (importing) {
                     importStage = msg
                     importDone = done

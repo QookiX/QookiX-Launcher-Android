@@ -112,9 +112,19 @@ fun ContentInstallHost(
     }
     // 版本请求序号：并发只认最后一次，避免「选好了又跳回默认」
     var versionsSeq by remember(start.id) { mutableStateOf(0) }
+    var depsSeq by remember(start.id) { mutableStateOf(0) }
     // 目标候选（实例 / 服务器列表）
     var instances by remember(start.id) { mutableStateOf<List<InstallTargetUi>>(emptyList()) }
     var servers by remember(start.id) { mutableStateOf<List<ServerUi>>(emptyList()) }
+
+    /** 拉某个版本的依赖；旧版本/旧请求的迟到响应丢弃。 */
+    fun loadDependencies(vid: String) {
+        val seq = ++depsSeq
+        api.projectDependencies(target.provider, target.id, vid) { dr ->
+            if (seq != depsSeq || version != vid) return@projectDependencies
+            dr.onSuccess { arr -> deps = parseDependencies(arr, target.provider, context) }
+        }
+    }
 
     /** 预选版本优先，否则最新正式版，再否则第一条。 */
     fun pickVersion(list: List<ContentVersionUi>): String? {
@@ -128,6 +138,7 @@ fun ContentInstallHost(
     /** 拉版本列表（按目标实例筛选，无结果回退全量）。 */
     fun loadVersions() {
         val seq = ++versionsSeq
+        ++depsSeq
         loadingVersions = true
         version = null
         deps = emptyList()
@@ -151,7 +162,9 @@ fun ContentInstallHost(
                             r2.onSuccess { all ->
                                 list = parseContentVersions(context, all)
                                 versions = list
-                                version = pickVersion(list)
+                                val picked = pickVersion(list)
+                                version = picked
+                                if (!isModpack) picked?.let(::loadDependencies)
                             }
                             r2.onFailure { e ->
                                 // e.message 为 null 时 getString 会把字面量 "null" 拼进文案
@@ -162,16 +175,11 @@ fun ContentInstallHost(
                         return@fold
                     }
                     versions = list
-                    version = pickVersion(list)
+                    val picked = pickVersion(list)
+                    version = picked
                     loadingVersions = false
                     // 拉依赖
-                    if (!isModpack) {
-                        version?.let { vid ->
-                            api.projectDependencies(target.provider, target.id, vid) { dr ->
-                                dr.onSuccess { arr -> deps = parseDependencies(arr, target.provider, context) }
-                            }
-                        }
-                    }
+                    if (!isModpack) picked?.let(::loadDependencies)
                 },
                 onFailure = { e ->
                     loadingVersions = false

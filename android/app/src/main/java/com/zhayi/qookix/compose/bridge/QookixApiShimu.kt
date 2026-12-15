@@ -1,5 +1,6 @@
 package com.zhayi.qookix.compose.bridge
 
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -51,8 +52,8 @@ fun QookixApi.shimuListPosts(
     onResult: (Result<JSONObject>) -> Unit,
 ) = callObj("shimu_list_posts", JSONObject().put("query", query), onResult)
 
-fun QookixApi.shimuCategories(onResult: (Result<JSONObject>) -> Unit) =
-    callObj("shimu_categories", JSONObject(), onResult)
+fun QookixApi.shimuCategories(onResult: (Result<JSONArray>) -> Unit) =
+    callArr("shimu_categories", JSONObject(), onResult)
 
 fun QookixApi.shimuPostDetail(
     postId: Long,
@@ -119,11 +120,11 @@ fun QookixApi.copyFileToInstanceSchematics(
     sourcePath: String,
     instanceId: String,
     filename: String? = null,
-    onResult: (Result<JSONObject>) -> Unit,
+    onResult: (Result<String>) -> Unit,
 ) {
     val p = JSONObject()
         .put("sourcePath", sourcePath)
         .put("instanceId", instanceId)
     if (!filename.isNullOrEmpty()) p.put("filename", filename)
-    callObj("copy_file_to_instance_schematics", p, onResult)
+    call("copy_file_to_instance_schematics", p, onResult)
 }

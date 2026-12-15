@@ -1323,7 +1323,10 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
                     ?: "无法读取日志，可用 adb logcat 查看（游戏崩溃时会保存崩溃报告到实例目录 crash-reports/）"
             )
             .setCancelable(false)
-            .setPositiveButton("知道了") { _, _ -> finishAndRemoveTask() }
+            .setPositiveButton("知道了") { _, _ ->
+                // 游戏 JVM 在同一进程里只能启动一次：确认看完崩溃信息后再重启进程回到启动器。
+                com.zhayi.qookix.services.GameGuardService.restartLauncherProcess(this)
+            }
             .show()
     }
 

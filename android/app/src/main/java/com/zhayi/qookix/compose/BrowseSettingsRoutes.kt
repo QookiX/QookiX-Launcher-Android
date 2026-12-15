@@ -335,7 +335,13 @@ internal fun SettingsRoute(
                 onSuccess = {
                     // ⚠️ 3D 预览渲染方式**不在 Rust 的 settings 里** ——
                     // 设置页的选项也一并撤掉了，等链路真的接通再放出来。
-                    it.copy(loading = false, previewRenderMode = "compose")
+                    val loaded = it.copy(loading = false, previewRenderMode = "compose")
+                    // 回读结果同步回根节点：保存失败自动 reload 时，把主题/缩放/侧栏/背景
+                    // 从“乐观更新的假值”纠回磁盘真实值，避免界面与设置页永久分叉。
+                    onAppearanceChanged(loaded.theme, loaded.themeColor, loaded.uiScale, loaded.previewRenderMode)
+                    onSidebarWidthChanged(loaded.sidebarWidth)
+                    onBackgroundImageChanged(loaded.backgroundImage)
+                    loaded
                 },
                 onFailure = { state.copy(loading = false, error = context.getString(R.string.settings_read_failed, friendlyError(context, it))) },
             )
@@ -940,6 +946,7 @@ internal fun BrowseRoute(
         if (!ready) return
         val q = state.query.trim()
         page = 0
+        loadingMore = false
         hasMore = true
         state = state.copy(items = emptyList(), loading = true, error = null)
         val seq = ++searchSeq
@@ -996,8 +1003,9 @@ internal fun BrowseRoute(
         // 当前列表了，追加进去会把别的类型的条目混进来（审计 B19 的另一半）。
         val seq = searchSeq
         repo.search(state.query.trim(), state.type, page = next, loader = state.loader, sort = state.sort, provider = state.provider) { r ->
-            loadingMore = false
+            // 先校验代际再清 loading：旧搜索/旧筛选的迟到回调不能清掉新一次翻页的标志
             if (seq != searchSeq) return@search
+            loadingMore = false
             r.fold(
                 onSuccess = { more ->
                     // 不满一页 ⇒ 到底了（对齐旧 BrowseView 的

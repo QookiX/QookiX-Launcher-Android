@@ -268,6 +268,8 @@ fn prepare_server_files(dir: &Path, s: &ServerConfig) -> Result<(), String> {
         ("enable-rcon", "true".to_string()),
         ("rcon.password", rcon.password.clone()),
         ("rcon.port", rcon.port.to_string()),
+        // 支持 rcon.bind 的核心（Paper/新版原版等）只监听回环；不支持的会忽略该键。
+        ("rcon.bind", "127.0.0.1".to_string()),
         ("broadcast-rcon-to-ops", "false".to_string()),
     ];
     if fresh {

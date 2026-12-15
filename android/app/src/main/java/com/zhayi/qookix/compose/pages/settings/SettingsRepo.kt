@@ -19,6 +19,39 @@ class SettingsRepo(private val api: QookixApi) {
 
     companion object {
         private const val TAG = "SettingsRepo"
+        private const val SAVE_DEBOUNCE_MS = 300L
+
+        private data class PendingSave(
+            val api: QookixApi,
+            var patch: SettingsPatch,
+            var callback: (Result<String>) -> Unit,
+        )
+
+        private val pending = LinkedHashMap<String, PendingSave>()
+        private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        private var inFlight = false
+        private var lastQueuedAt = 0L
+
+        private val flushRunnable = Runnable { flushNext() }
+
+        private fun flushNext() {
+            if (inFlight) return
+            val key = pending.keys.firstOrNull() ?: return
+            val item = pending.remove(key) ?: return
+            inFlight = true
+            val (jsonKey, jsonValue) = item.patch.toJson()
+            val payload = JSONObject().put(jsonKey, jsonValue)
+            item.api.updateSettings(payload) { r ->
+                r.onFailure { Log.w(TAG, "更新设置 $jsonKey 失败: ${it.message}") }
+                item.callback(r)
+                inFlight = false
+                if (pending.isNotEmpty()) {
+                    val wait = (lastQueuedAt + SAVE_DEBOUNCE_MS - android.os.SystemClock.uptimeMillis()).coerceAtLeast(0L)
+                    handler.removeCallbacks(flushRunnable)
+                    handler.postDelayed(flushRunnable, wait)
+                }
+            }
+        }
     }
 
     /** 读取设置。 */
@@ -34,14 +67,19 @@ class SettingsRepo(private val api: QookixApi) {
         }
     }
 
-    /** 更新一个设置项（patch 形式）。 */
+    /**
+     * 更新一个设置项（patch 形式）。
+     *
+     * 滑块拖动/文本输入会高频触发，这里按字段 key 合并 + 300ms 防抖，并且同一时刻
+     * 只允许一条 `update_settings` 在飞：否则几十个线程并发写盘，锁顺序不确定会把
+     * 较早的值落成最终值。离开设置页后排队项仍由主线程 Handler 冲刷，不丢最后一次修改。
+     */
     fun update(patch: SettingsPatch, onResult: (Result<String>) -> Unit = {}) {
-        val (key, value) = patch.toJson()
-        val payload = JSONObject().put(key, value)
-        api.updateSettings(payload) { r ->
-            r.onFailure { Log.w(TAG, "更新设置 $key 失败: ${it.message}") }
-            onResult(r)
-        }
+        val (key, _) = patch.toJson()
+        pending[key] = PendingSave(api, patch, onResult)
+        lastQueuedAt = android.os.SystemClock.uptimeMillis()
+        handler.removeCallbacks(flushRunnable)
+        handler.postDelayed(flushRunnable, SAVE_DEBOUNCE_MS)
     }
 
     /**

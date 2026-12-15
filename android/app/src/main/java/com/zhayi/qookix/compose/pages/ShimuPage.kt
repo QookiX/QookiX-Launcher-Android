@@ -378,16 +378,15 @@ fun ShimuRoute(
     fun installToInstance(sourcePath: String, instanceId: String) {
         api.copyFileToInstanceSchematics(sourcePath, instanceId, null) { r ->
             r.fold(
-                onSuccess = { v ->
+                onSuccess = { destPath ->
                     toast = context.getString(
                         R.string.shimu_installed,
                         instances.firstOrNull { it.id == instanceId }?.name ?: instanceId,
                     )
-                    val path = v.optString("path").ifBlank { v.optString("data") }
-                    if (path.isNotBlank()) {
+                    if (destPath.isNotBlank()) {
                         // 后端把文件复制到 <data>/instances/<id>/schematics/，
                         // 预览页要的是相对实例根的路径，因此要带 schematics/ 前缀。
-                        onOpenSchematic(instanceId, "schematics/" + path.substringAfterLast('/'))
+                        onOpenSchematic(instanceId, "schematics/" + destPath.substringAfterLast('/'))
                     }
                 },
                 onFailure = { toast = it.message ?: "安装失败" },
@@ -461,12 +460,12 @@ fun ShimuRoute(
 
     LaunchedEffect(bridgeReady) {
         refreshStatus()
-        api.shimuCategories { r -> r.fold(onSuccess = { v ->
-            categories = (0 until v.optJSONArray("data")?.length().orZero()).mapNotNull { i ->
-                val o = v.optJSONArray("data")?.optJSONObject(i) ?: return@mapNotNull null
+        api.shimuCategories { r -> r.fold(onSuccess = { arr ->
+            categories = (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
                 ShimuCategoryUi(o.optLong("categoryId"), o.optString("name"))
             }
-        }, onFailure = { }) }
+        }, onFailure = { android.util.Log.w("ShimuPage", "加载分类失败", it) }) }
         loadList(1)
     }
 

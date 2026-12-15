@@ -85,12 +85,18 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:glEsVersion="0x00030000" android:required="false" />
 
+    <!--
+      16 KB 页兼容：随包仍有部分预编译 .so 为 4 KB 对齐（见 KNOWN_ISSUES.md）。
+      Android 16+ 声明 enabled 后以 4 KB 兼容模式运行且不弹兼容性提示；
+      等全部原生库完成 16 KB 重建后应移除该属性。
+    -->
     <application
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:localeConfig="@xml/locales_config"
         android:theme="@style/Theme.qookix_launcher"
         android:allowNativeHeapPointerTagging="false"
+        android:pageSizeCompat="enabled"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
 
         <!--

@@ -2,12 +2,13 @@
 
 use super::github;
 use super::store;
+use bytes::Bytes;
 use futures::StreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::path::Path;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 #[derive(Clone, Deserialize, Serialize)]
 pub struct SnapshotVolume {
@@ -274,6 +275,7 @@ pub async fn create_and_upload(
         return Err("创建 Release 失败：响应缺少 id".into());
     }
 
+    let progress: std::sync::Arc<dyn Fn(u64, u64) + Send + Sync> = std::sync::Arc::new(progress);
     let upload_res: Result<(), String> = async {
         let grand_total: u64 = parts.iter().map(|p| p.size).sum();
         let mut grand_sent = 0u64;
@@ -284,16 +286,52 @@ pub async fn create_and_upload(
                 github::UPLOADS,
                 urlencoding::encode(&part.asset_name)
             );
-            let bytes = tokio::fs::read(&part.path)
+            // 流式上传：单卷最大接近 2 GiB，整卷 tokio::fs::read 进内存会在手机上直接 OOM。
+            let actual_size = tokio::fs::metadata(&part.path)
                 .await
-                .map_err(|e| format!("读取压缩包失败: {e}"))?;
+                .map_err(|e| format!("读取压缩包信息失败: {e}"))?
+                .len();
+            if actual_size != part.size {
+                return Err(format!(
+                    "压缩包 {} 大小在打包后发生变化（清单 {}，实际 {}），已中止上传",
+                    part.asset_name, part.size, actual_size
+                ));
+            }
+            let file = tokio::fs::File::open(&part.path)
+                .await
+                .map_err(|e| format!("打开压缩包失败: {e}"))?;
+            let reader = tokio::io::BufReader::with_capacity(256 * 1024, file);
+            let progress_stream = std::sync::Arc::clone(&progress);
+            let stream = futures_util::stream::unfold(
+                (reader, grand_sent, 0u64),
+                move |(mut reader, base_sent, mut uploaded)| {
+                    let progress = std::sync::Arc::clone(&progress_stream);
+                    async move {
+                        let mut buf = vec![0u8; 256 * 1024];
+                        match reader.read(&mut buf).await {
+                            Ok(0) => None,
+                            Ok(n) => {
+                                buf.truncate(n);
+                                uploaded += n as u64;
+                                progress(base_sent + uploaded, grand_total);
+                                Some((
+                                    Ok::<Bytes, std::io::Error>(Bytes::from(buf)),
+                                    (reader, base_sent, uploaded),
+                                ))
+                            }
+                            Err(e) => Some((Err(e), (reader, base_sent, uploaded))),
+                        }
+                    }
+                },
+            );
             let resp = github::client()
                 .post(&upload_url)
                 .header("User-Agent", github::UA)
                 .header("Accept", "application/vnd.github+json")
                 .header("Content-Type", "application/zip")
+                .header(reqwest::header::CONTENT_LENGTH, part.size)
                 .bearer_auth(token)
-                .body(bytes)
+                .body(reqwest::Body::wrap_stream(stream))
                 .send()
                 .await
                 .map_err(|e| format!("上传附件失败: {e}"))?;

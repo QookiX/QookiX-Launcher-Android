@@ -246,8 +246,8 @@ internal fun FileBrowserRoute(
     onOpenSchematic: ((String) -> Unit)? = null,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var path by remember { mutableStateOf("") }
-    var state by remember { mutableStateOf(FileManagerUiState(title = context.getString(ops.labelRes))) }
+    var path by remember(ops) { mutableStateOf("") }
+    var state by remember(ops) { mutableStateOf(FileManagerUiState(title = context.getString(ops.labelRes))) }
 
     // 正在编辑的文件（null = 在列表层）；读/改/存都在 FileEditorController 里
     val editor = rememberFileEditor(ops, context)
@@ -287,7 +287,7 @@ internal fun FileBrowserRoute(
         )
     }
 
-    LaunchedEffect(bridgeReady, path) {
+    LaunchedEffect(bridgeReady, ops, path) {
         if (bridgeReady) reload()
     }
 

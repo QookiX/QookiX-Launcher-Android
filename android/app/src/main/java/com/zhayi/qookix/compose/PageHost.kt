@@ -1344,32 +1344,9 @@ private fun InstanceDetailRoute(
         }
     }
 
-    // 后台更新完成事件（A1）：`apply_update` 是后台跑的，完成后后端 emit
-    // `content://update-finished`（payload：{filename, ok, error?}）。
-    // 不监听的话用户点「更新」后要退出再进才知道成没成。
-    DisposableEffect(bridgeReady, instanceId) {
-        if (!bridgeReady) {
-            onDispose { }
-        } else {
-            val sub = bridge.listen("content://update-finished") { payload ->
-                runCatching {
-                    val o = org.json.JSONObject(payload)
-                    val ok = o.optBoolean("ok", false)
-                    val filename = o.optString("filename")
-                    if (ok) QkFeedback.show(context.getString(R.string.update_done_for, filename))
-                    else QkFeedback.showError(context.getString(R.string.update_failed, o.optText("error").orEmpty()))
-                    // 重新拉当前分类，让新版本号/状态即时反映
-                    repo.loadContent(state.contentKind, instanceId) { lr ->
-                        state = lr.fold(
-                            onSuccess = { state.copy(content = it, loading = false) },
-                            onFailure = { state.copy(loading = false) },
-                        )
-                    }
-                }.onFailure { android.util.Log.w("InstanceDetail", "解析 content://update-finished 失败", it) }
-            }
-            onDispose { bridge.unlisten(sub) }
-        }
-    }
+    // 内容更新完成提示统一由 `onApplyUpdate` 的命令回调处理：
+    // Rust 的 apply_update 是同步等待安装完成的，命令返回时事件也已发出；
+    // 两边都处理会弹两次并重载两次，而全局事件本身又缺实例/分类过滤，容易串台。
 
     // 游戏运行时实时日志（A2）：后端后台跟随日志文件，新增行通过
     // `launch://log` 推送（payload：{instanceId, stream, line}）。
@@ -1814,10 +1791,19 @@ private fun InstanceDetailRoute(
     var repairFraction by remember { mutableStateOf(-1f) }
     DisposableEffect(bridge) {
         val sub = bridge.listen("install://progress") { payload ->
-            runCatching {
+            val info = runCatching {
                 val o = org.json.JSONObject(payload)
-                Triple(o.optString("message"), o.optInt("done", 0), o.optInt("total", 0))
-            }.getOrNull()?.let { (msg, done, total) ->
+                // 只采纳当前实例的「补全」任务（游戏本体 / Java 运行时下载），
+                // 否则同页其他实例或同实例的插件/内容安装会把进度串过来。
+                val eventInstance = o.optString("instanceId")
+                val source = o.optString("source")
+                if (eventInstance != instanceId || (source != "游戏本体" && source != "Java 运行时")) {
+                    null
+                } else {
+                    Triple(o.optString("message"), o.optInt("done", 0), o.optInt("total", 0))
+                }
+            }.getOrNull()
+            info?.let { (msg, done, total) ->
                 if (repairing) {
                     repairStage = msg
                     repairFraction = if (total > 0) done.toFloat() / total else -1f
@@ -2117,13 +2103,22 @@ private fun InstanceDetailRoute(
         // 现在乐观更新本地 state，失败时回滚并提示。
         onToggleContent = { c, enabled ->
             val prev = c.enabled
+            val kindAtClick = state.contentKind
             state = state.copy(content = state.content.map { if (it.rel == c.rel) it.copy(enabled = enabled) else it })
-            api.toggleContentEnabled(instanceId, state.contentKind, c.rel, enabled) { r ->
+            api.toggleContentEnabled(instanceId, kindAtClick, c.rel, enabled) { r ->
                 r.onFailure { e ->
-                    state = state.copy(
-                        content = state.content.map { if (it.rel == c.rel) it.copy(enabled = prev) else it },
-                        error = context.getString(R.string.update_failed, e.message),
-                    )
+                    val message = context.getString(R.string.update_failed, e.message)
+                    state = if (state.contentKind != kindAtClick || state.tab != InstanceTab.Content) {
+                        state.copy(error = message)
+                    } else {
+                        state.copy(
+                            content = state.content.map {
+                                // 只回滚仍停留在本次乐观值的那一条，避免盖掉期间的其他变化
+                                if (it.rel == c.rel && it.enabled == enabled) it.copy(enabled = prev) else it
+                            },
+                            error = message,
+                        )
+                    }
                 }
             }
         },
@@ -2151,14 +2146,25 @@ private fun InstanceDetailRoute(
                 // 列表不变 → 要切走再切回才看到删除生效。
                 // 现在乐观移除该行，失败时重载整个分类兜底。
                 action = {
-                    val removed = state.content
+                    val kindAtClick = state.contentKind
                     state = state.copy(content = state.content.filterNot { it.rel == c.rel })
-                    api.uninstallContent(instanceId, state.contentKind, c.rel) { r ->
+                    api.uninstallContent(instanceId, kindAtClick, c.rel) { r ->
                         r.onFailure { e ->
-                            state = state.copy(
-                                content = removed,
-                                error = context.getString(R.string.update_failed, e.message),
-                            )
+                            val message = context.getString(R.string.update_failed, e.message)
+                            if (state.contentKind != kindAtClick || state.tab != InstanceTab.Content) {
+                                state = state.copy(error = message)
+                            } else {
+                                // 失败后从后端重载该分类，而不是拿旧列表快照整体覆盖：
+                                // 卸载期间可能还有别的增删/重载，快照回滚会把这些操作一起抹掉。
+                                repo.loadContent(kindAtClick, instanceId) { lr ->
+                                    if (state.contentKind == kindAtClick && state.tab == InstanceTab.Content) {
+                                        state = lr.fold(
+                                            onSuccess = { state.copy(content = it, loading = false, error = message) },
+                                            onFailure = { state.copy(loading = false, error = message) },
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 },
@@ -2247,10 +2253,10 @@ private fun InstanceDetailRoute(
                         loader = o.optString("loader"),
                         linked = o.optInt("linked", 0),
                         bundledCount = count,
-                        bundledBytes = if (bytes > 0) bytes else o.optLong("bundled_bytes", 0),
-                        hasSaves = o.optBoolean("has_saves", false),
-                        hasScreenshots = o.optBoolean("has_screenshots", false),
-                        hasConfig = o.optBoolean("has_config", false),
+                        bundledBytes = if (bytes > 0) bytes else o.optLong("bundledBytes", o.optLong("bundled_bytes", 0)),
+                        hasSaves = o.optBoolean("hasSaves", o.optBoolean("has_saves", false)),
+                        hasScreenshots = o.optBoolean("hasScreenshots", o.optBoolean("has_screenshots", false)),
+                        hasConfig = o.optBoolean("hasConfig", o.optBoolean("has_config", false)),
                     )
                 }
                 // 体检失败就带着空统计导出（不挡流程）
@@ -2281,15 +2287,13 @@ private fun InstanceDetailRoute(
         onOpenContentProject = onOpenContentProject,
         onApplyUpdate = { c ->
             val newId = c.latestVersionId
+            val kindAtClick = state.contentKind
             if (newId.isBlank()) {
                 QkFeedback.show(context.getString(R.string.update_none_for, c.name))
             } else {
-                // ⚠️ 2026-10-21 真机修：以前成功后只弹一句提示，不刷新列表 →
-                // 该行 updatable 仍为 true、「更新」按钮还在，且看不到版本号变化。
-                // 现在成功后重载该分类内容，让新版本号/状态即时反映。
                 api.applyUpdate(
                     instanceId = instanceId,
-                    kind = state.contentKind,
+                    kind = kindAtClick,
                     oldFilename = c.rel,
                     provider = c.provider,
                     projectId = c.projectId,
@@ -2298,11 +2302,14 @@ private fun InstanceDetailRoute(
                     r.fold(
                         onSuccess = {
                             QkFeedback.show(context.getString(R.string.update_done_for, c.name))
-                            repo.loadContent(state.contentKind, instanceId) { lr ->
-                                state = lr.fold(
-                                    onSuccess = { state.copy(content = it, loading = false) },
-                                    onFailure = { state.copy(loading = false) },
-                                )
+                            // 更新期间用户可能切了分类：只刷新发起时那个分类，且仅当仍在当前分类才回写 UI。
+                            repo.loadContent(kindAtClick, instanceId) { lr ->
+                                if (state.contentKind == kindAtClick && state.tab == InstanceTab.Content) {
+                                    state = lr.fold(
+                                        onSuccess = { state.copy(content = it, loading = false) },
+                                        onFailure = { state.copy(loading = false) },
+                                    )
+                                }
                             }
                         },
                         onFailure = { e -> state = state.copy(error = context.getString(R.string.update_failed, e.message)) },
@@ -2424,7 +2431,12 @@ private fun InstanceDetailRoute(
         // 2026-11-04（审计 UI-01/UI-02）：读失败禁用保存 + 给重试；离开前确认放弃改动
         settingsCanSave = settingsCtl.canSave,
         onSettingsRetry = settingsCtl::retry,
-        onSettingsDiscard = settingsCtl::discard,
+        onSettingsDiscard = {
+            settingsCtl.discard()
+            // 确认放弃修改后直接退出详情页；不再依赖 BackDispatcher 同步派发
+            // （状态更新要等重组才禁用 BackHandler，同步派发会被同一个回调二次拦截）。
+            onBack()
+        },
         onAnalyzeCrash = { file -> analyzeCrash(file, force = false) },
         onReanalyzeCrash = { file -> analyzeCrash(file, force = true) },
         onDeleteCrash = { file ->

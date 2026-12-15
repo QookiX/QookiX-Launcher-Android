@@ -1218,8 +1218,10 @@ private fun FilesTab(
     onOpenSchematic: ((String) -> Unit)? = null,
 ) {
     val ctx = LocalContext.current
-    var path by remember { mutableStateOf("") }
-    var state by remember { mutableStateOf(FileManagerUiState(title = ctx.getString(ops.labelRes))) }
+    // 按 ops 归属缓存：同一组合位置原地切换实例（如崩溃报告跳转）时，
+    // 不能把上一个实例的路径/列表状态继续用在新的 ops 上。
+    var path by remember(ops) { mutableStateOf("") }
+    var state by remember(ops) { mutableStateOf(FileManagerUiState(title = ctx.getString(ops.labelRes))) }
     // 点文件进编辑器（原来 onOpenFile 是空 lambda：点 jar / options.txt 毫无反应）
     val editor = rememberFileEditor(ops, ctx)
     if (FileEditorOverlay(editor)) return
@@ -1244,8 +1246,8 @@ private fun FilesTab(
         }
     }
 
-    // path 变化就重新拉（含首次）
-    LaunchedEffect(path) { reload() }
+    // path / ops 变化就重新拉（含首次与切换实例）
+    LaunchedEffect(ops, path) { reload() }
 
     Column(modifier = Modifier.fillMaxSize()) {
         // ── 共享游戏文件占用 ──────────────────────────────────────────

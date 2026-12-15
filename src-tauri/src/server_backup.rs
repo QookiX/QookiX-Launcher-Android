@@ -181,7 +181,34 @@ pub async fn create_backup(
     Ok(made)
 }
 
-/// 恢复备份：先自动备份当前状态，再把 zip 覆盖解压回服务器目录。
+/// 把服务器目录里除 `SKIP_TOP` / 临时恢复目录外的顶层条目移到 `to`。
+/// 失败时把已经移走的条目原样移回。
+fn move_entries(from: &Path, to: &Path) -> Result<Vec<PathBuf>, String> {
+    let rd = std::fs::read_dir(from).map_err(|e| format!("读取服务器目录失败：{e}"))?;
+    let mut names: Vec<PathBuf> = rd
+        .flatten()
+        .map(|e| PathBuf::from(e.file_name()))
+        .collect();
+    names.sort();
+    let mut moved = Vec::new();
+    for name in names {
+        let name_str = name.to_string_lossy();
+        if SKIP_TOP.contains(&name_str.as_ref()) || name_str.starts_with(".restore-") {
+            continue;
+        }
+        if let Err(e) = std::fs::rename(from.join(&name), to.join(&name)) {
+            for m in &moved {
+                let _ = std::fs::rename(to.join(m), from.join(m));
+            }
+            return Err(format!("移动 {} 失败：{e}", name.display()));
+        }
+        moved.push(name);
+    }
+    Ok(moved)
+}
+
+/// 恢复备份：先自动备份当前状态，再在**临时目录**解压并原子替换服务器目录内容。
+/// 解压/应用失败时原服务器目录保持（或回滚）可用；`backups/`、`logs/` 等不随备份回退/丢失。
 pub async fn restore_backup(id: String, file_name: String) -> Result<Value, String> {
     let file_name = checked_name(&file_name)?;
     if crate::servers::is_hosted_server_running(id.clone()) {
@@ -201,7 +228,76 @@ pub async fn restore_backup(id: String, file_name: String) -> Result<Value, Stri
         create_archive(&src, &backup_dir(&id_for_task)?, Some("prerestore"))
             .map_err(|e| format!("恢复前自动备份失败，已中止（服务器目录未改动）：{e}"))?;
         let dest = crate::servers::server_dir(&id_for_task)?;
-        let count = crate::util::extract_zip(&zip_path, &dest, &[])?;
+        let token = uuid::Uuid::new_v4().simple().to_string();
+        let staging = dest.join(format!(".restore-tmp-{token}"));
+        let old = dest.join(format!(".restore-old-{token}"));
+        std::fs::create_dir_all(&staging).map_err(|e| format!("创建恢复临时目录失败：{e}"))?;
+        let count = match crate::util::extract_zip(&zip_path, &staging, &[]) {
+            Ok(n) => n,
+            Err(e) => {
+                let _ = std::fs::remove_dir_all(&staging);
+                return Err(format!("解压备份失败（服务器目录未改动）：{e}"));
+            }
+        };
+        if count == 0 {
+            let _ = std::fs::remove_dir_all(&staging);
+            return Err("备份内容为空，已中止（服务器目录未改动）".into());
+        }
+        std::fs::create_dir_all(&old).map_err(|e| format!("创建恢复回滚目录失败：{e}"))?;
+        let moved_old = match move_entries(&dest, &old) {
+            Ok(v) => v,
+            Err(e) => {
+                let _ = std::fs::remove_dir_all(&staging);
+                let _ = std::fs::remove_dir_all(&old);
+                return Err(format!("准备恢复失败（服务器目录未改动）：{e}"));
+            }
+        };
+        let mut moved_new: Vec<PathBuf> = Vec::new();
+        let mut apply_err: Option<String> = None;
+        let staged_entries = match std::fs::read_dir(&staging) {
+            Ok(rd) => rd,
+            Err(e) => {
+                for name in &moved_old {
+                    let _ = std::fs::rename(old.join(name), dest.join(name));
+                }
+                let _ = std::fs::remove_dir_all(&staging);
+                let _ = std::fs::remove_dir_all(&old);
+                return Err(format!("读取恢复临时目录失败，已回滚原服务器目录：{e}"));
+            }
+        };
+        for entry in staged_entries.flatten() {
+            let name = PathBuf::from(entry.file_name());
+            let from = staging.join(&name);
+            let to = dest.join(&name);
+            if to.exists() {
+                apply_err = Some(format!("备份包含与保留目录冲突的条目：{}", name.display()));
+                break;
+            }
+            if let Err(e) = std::fs::rename(&from, &to) {
+                apply_err = Some(format!("写入恢复条目 {} 失败：{e}", name.display()));
+                break;
+            }
+            moved_new.push(name);
+        }
+        if let Some(err) = apply_err {
+            // 回滚：删掉已经写入的新条目，把原服务器目录移回来
+            for name in &moved_new {
+                let p = dest.join(name);
+                if p.is_dir() {
+                    let _ = std::fs::remove_dir_all(&p);
+                } else {
+                    let _ = std::fs::remove_file(&p);
+                }
+            }
+            for name in &moved_old {
+                let _ = std::fs::rename(old.join(name), dest.join(name));
+            }
+            let _ = std::fs::remove_dir_all(&staging);
+            let _ = std::fs::remove_dir_all(&old);
+            return Err(format!("应用备份失败，已回滚原服务器目录：{err}"));
+        }
+        let _ = std::fs::remove_dir_all(&staging);
+        let _ = std::fs::remove_dir_all(&old);
         Ok(json!({ "restoredFiles": count }))
     })
     .await

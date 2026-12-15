@@ -76,6 +76,17 @@ class QookixApi(private val bridge: RustBridge) {
             "install_content",
             "install_modpack",
             "import_modpack",
+            "install_hosted_server_core",
+            "delete_hosted_server",
+            "install_server_plugin",
+            "install_server_content",
+            "delete_server_plugin",
+            "restore_server_backup",
+            "restore_world_backup",
+            "install_plugin",
+            "install_plugin_from_file",
+            "uninstall_plugin",
+            "install_recommended_plugins",
         )
 
         /** 正在飞的重命令（`命令|payload`）。必须放在 companion：api 会被 new 很多次。 */
@@ -119,6 +130,16 @@ class QookixApi(private val bridge: RustBridge) {
         val key = if (cmd in SIDE_EFFECT_COMMANDS) "$cmd|$body" else null
         if (key != null && !inFlight.add(key)) {
             Log.w(TAG, "忽略重复调用：$cmd（上一次还没返回）")
+            // 必须回调失败：否则调用方已经置上的 loading 状态永远等不到复位。
+            onResult(
+                Result.failure(
+                    ApiError(
+                        code = ApiError.CODE_UNKNOWN,
+                        message = "操作正在进行中，请稍候",
+                        retryable = true,
+                    ),
+                ),
+            )
             return
         }
         bridge.invoke(cmd, body, timeoutFor(cmd)) { r ->

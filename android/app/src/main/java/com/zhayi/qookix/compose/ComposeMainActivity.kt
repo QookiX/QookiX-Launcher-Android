@@ -120,7 +120,16 @@ class ComposeMainActivity : ComponentActivity() {
         runCatching {
             val b = com.zhayi.qookix.compose.bridge.RustBridge(this)
             exitWatcher = b // 持有引用，避免被回收导致订阅丢失
-            b.listen("launch://exit") { restartForNextLaunch() }
+            b.listen("launch://exit") { payload ->
+                // 正常退出才自动重启进程；异常退出必须把现场留给 GameActivity 的崩溃弹窗
+                // （用户点“知道了”后由弹窗触发重启），否则弹窗 100–800ms 就被进程退出带走。
+                val code = runCatching { JSONObject(payload).optInt("code", 0) }.getOrDefault(0)
+                if (code == 0) {
+                    restartForNextLaunch()
+                } else {
+                    Log.w(TAG, "游戏异常退出（code=$code），保留崩溃弹窗，不自动重启进程")
+                }
+            }
         }
     }
 
@@ -789,38 +798,47 @@ class ComposeMainActivity : ComponentActivity() {
             controlEditorReturnTick.value++
             return
         }
-        if (requestCode == HostCapabilities.REQ_PICK_CONTROL_LAYOUT) caps.clearPickerInFlight()
         if (requestCode == controlImportPreviewRequest) {
             if (resultCode == RESULT_OK) data?.getStringExtra(CustomControlsActivity.EXTRA_IMPORT_RESULT)?.let(::publishControlImport)
             else java.io.File(filesDir, "controlmap/TMP_IMPORT_FILE.json").delete()
             return
         }
+        val isPickerRequest = requestCode == REQ_PICK_IMAGE ||
+            requestCode == REQ_PICK_FILE ||
+            requestCode == REQ_CREATE_TEXT_DOC ||
+            requestCode == HostCapabilities.REQ_PICK_CONTROL_LAYOUT ||
+            requestCode == HostCapabilities.REQ_PICK_GAME_DIR
+        if (isPickerRequest) caps.clearPickerInFlight()
         if (resultCode != android.app.Activity.RESULT_OK) {
-            // 用户取消了选择：把「另存为」的回调丢掉，否则它会一直
-            // 持有那个页面的 lambda（页面早就不在了）。
-            if (requestCode == REQ_CREATE_TEXT_DOC) pendingSaveCallback = null
+            // 用户取消了选择：所有 pending 回调都要清掉并回传 null，
+            // 否则它会一直持有页面的 lambda，5 秒防抖也会挡住紧接着的重试。
+            if (isPickerRequest) {
+                when (requestCode) {
+                    REQ_PICK_IMAGE -> {
+                        val cb = pendingImageCallback
+                        pendingImageCallback = null
+                        cb?.invoke(null)
+                    }
+                    REQ_PICK_FILE -> {
+                        val cb = pendingFileCallback
+                        pendingFileCallback = null
+                        cb?.invoke(null)
+                    }
+                    REQ_CREATE_TEXT_DOC -> {
+                        val cb = pendingSaveCallback
+                        pendingSaveCallback = null
+                        cb?.invoke(null)
+                    }
+                    HostCapabilities.REQ_PICK_GAME_DIR -> caps.onPickGameDirResult(null)
+                    HostCapabilities.REQ_PICK_CONTROL_LAYOUT ->
+                        publishControlImport(JSONObject().put("ok", false).put("error", "已取消").toString())
+                }
+            }
             return
         }
         when (requestCode) {
-            REQ_PICK_IMAGE -> {
-                caps.onPickFileResult(data?.data)
-                dispatchPickResult()
-            }
-            REQ_PICK_FILE -> {
-                caps.onPickFileResult(data?.data)
-                var path = caps.consumePickedFile()
-                // ⚠️ 2026-10-18 补（修「整合包导入没反应」）：
-                // 现代 DocumentsProvider 的 query("_data") 基本返回 null，
-                // onPickFileResult 只能存下 content:// URI —— 而 Rust 的
-                // import_modpack 对 URI 直接 bail。这里把 URI 内容拷到
-                // cacheDir 成真实文件，Rust 的 std::fs 才读得到。
-                if (path != null && path.startsWith("content://")) {
-                    path = landUriToCache(android.net.Uri.parse(path))
-                }
-                val cb = pendingFileCallback
-                pendingFileCallback = null
-                cb?.invoke(path)
-            }
+            REQ_PICK_IMAGE -> handlePickedFile(data?.data, isImage = true)
+            REQ_PICK_FILE -> handlePickedFile(data?.data, isImage = false)
             REQ_CREATE_TEXT_DOC -> {
                 // D5a「另存为」：把 SAF 的 content:// URI 回调给调用方，
                 // 内容由调用方经 Rust save_text_file → writeTextToUri 写入。
@@ -1030,11 +1048,36 @@ class ComposeMainActivity : ComponentActivity() {
     private var pendingFileCallback: ((String?) -> Unit)? = null
     private val REQ_PICK_FILE = 1002
 
-    private fun dispatchPickResult() {
-        val path = caps.consumePickedFile()
-        val cb = pendingImageCallback
-        pendingImageCallback = null
-        cb?.invoke(path)
+    /**
+     * 文件选择结果在后台线程复制到缓存，再回主线程回调调用方。
+     * 以前 `onActivityResult` 里直接 `input.copyTo(output)`，选大整合包时主线程卡死/ANR。
+     */
+    private fun handlePickedFile(uri: android.net.Uri?, isImage: Boolean) {
+        val cb = if (isImage) {
+            val c = pendingImageCallback
+            pendingImageCallback = null
+            c
+        } else {
+            val c = pendingFileCallback
+            pendingFileCallback = null
+            c
+        }
+        if (uri == null) {
+            cb?.invoke(null)
+            return
+        }
+        Thread {
+            val path = runCatching {
+                var p = caps.copyPickedFileToCache(uri)
+                // 现代 DocumentsProvider 的 query("_data") 基本返回 null；
+                // 复制失败退回到 content:// 时再落地到 cacheDir，Rust std::fs 才读得到。
+                if (!isImage && p != null && p.startsWith("content://")) {
+                    p = landUriToCache(android.net.Uri.parse(p))
+                }
+                p
+            }.onFailure { Log.w("ComposeMain", "处理所选文件失败", it) }.getOrNull()
+            runOnUiThread { cb?.invoke(path) }
+        }.start()
     }
 
     private var pendingImageCallback: ((String?) -> Unit)? = null

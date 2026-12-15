@@ -71,6 +71,8 @@ pub async fn init_repo() -> Result<Value, String> {
 }
 
 pub async fn world_info(instance_id: &str, world: &str) -> Result<Value, String> {
+    crate::fsutil::validate_id(instance_id, "实例")?;
+    crate::fsutil::validate_name(world)?;
     let data_dir = crate::settings::get_data_dir()
         .await
         .map_err(|e| e.to_string())?;
@@ -113,6 +115,8 @@ pub async fn upload(
     world_name: &str,
     game_version: &str,
 ) -> Result<Value, String> {
+    crate::fsutil::validate_id(instance_id, "实例")?;
+    crate::fsutil::validate_name(world)?;
     let (data_dir, token, cs) = ctx().await?;
     let inst_dir = crate::settings::instance_dir(instance_id)
         .await
@@ -186,6 +190,8 @@ pub async fn restore(
     release_id: u64,
     world_id: Option<String>,
 ) -> Result<Value, String> {
+    crate::fsutil::validate_id(instance_id, "实例")?;
+    crate::fsutil::validate_name(world)?;
     let (data_dir, token, cs) = ctx().await?;
     let inst_dir = crate::settings::instance_dir(instance_id)
         .await

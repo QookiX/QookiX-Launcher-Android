@@ -889,27 +889,35 @@ pub async fn import_modpack(file_path: &str) -> Result<ModpackImportResult> {
         anyhow::bail!("整合包路径未被落地为真实文件（收到 content:// URI，请从应用内选择文件）");
     }
 
-    let file = std::fs::File::open(file_path).context("Failed to open modpack file")?;
-    let mut archive = zip::ZipArchive::new(file).context("Failed to open zip archive")?;
-
-    // 按优先级找清单
-    let mut json_content = String::new();
-    let mut manifest_name = "";
-    for name in MODPACK_MANIFESTS {
-        let Ok(mut entry) = archive.by_name(name) else {
-            continue;
-        };
-        if entry.read_to_string(&mut json_content).is_ok() && !json_content.trim().is_empty() {
-            manifest_name = name;
-            break;
-        }
-        json_content.clear();
-    }
-    if manifest_name.is_empty() {
-        anyhow::bail!(
-            "无法识别整合包格式：包内没有 modrinth.index.json / manifest.json / modpack.json"
-        );
-    }
+    // 打开 zip 与读取清单是同步磁盘 IO，且清单来自用户可下载文件：放进
+    // spawn_blocking，并复用 modpack_install 的 1 MiB 上限（防高压缩比清单打爆内存）。
+    let manifest_path = file_path.to_string();
+    let (manifest_name, json_content) = tokio::task::spawn_blocking(
+        move || -> Result<(String, String)> {
+            let file = std::fs::File::open(&manifest_path).context("Failed to open modpack file")?;
+            let mut archive = zip::ZipArchive::new(file).context("Failed to open zip archive")?;
+            for name in MODPACK_MANIFESTS {
+                let Ok(entry) = archive.by_name(name) else {
+                    continue;
+                };
+                let mut raw = String::new();
+                let mut limited = entry.take(crate::modpack_install::MANIFEST_READ_LIMIT + 1);
+                if limited.read_to_string(&mut raw).is_ok() {
+                    if raw.len() as u64 > crate::modpack_install::MANIFEST_READ_LIMIT {
+                        anyhow::bail!("整合包清单 {name} 过大（超过 1 MiB），已拒绝");
+                    }
+                    if !raw.trim().is_empty() {
+                        return Ok((name.to_string(), raw));
+                    }
+                }
+            }
+            anyhow::bail!(
+                "无法识别整合包格式：包内没有 modrinth.index.json / manifest.json / modpack.json"
+            )
+        },
+    )
+    .await
+    .map_err(|e| anyhow::anyhow!("读取整合包清单任务失败: {e}"))??;
     tracing::info!("整合包清单：{manifest_name}");
 
     let modpack_info: Value = serde_json::from_str(&json_content)
