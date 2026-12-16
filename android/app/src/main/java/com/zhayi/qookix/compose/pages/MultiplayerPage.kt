@@ -304,12 +304,13 @@ internal fun ServerCard(
     onStart: () -> Unit,
     onStop: () -> Unit,
     onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     // 极窄判定（竖屏 + 大缩放）：等效宽度，算法见 ui/ScreenMetrics.kt
     val veryNarrow = com.zhayi.qookix.compose.ui.scaledScreenWidthDp().dp < 360.dp
     com.zhayi.qookix.compose.ui.QkCard(
         onClick = onOpen,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // 运行状态指示点（MD3：用色点表示状态，比文字徽标更直观）

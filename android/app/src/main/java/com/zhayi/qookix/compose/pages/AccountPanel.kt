@@ -308,6 +308,7 @@ fun AccountPanel(
                         isCurrent = a.uuid == currentUuid,
                         onSelect = { onSelect(a.uuid) },
                         onRemove = { removeTarget = a },
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }
@@ -388,17 +389,17 @@ fun AccountPanel(
         )
     }
 }
-
 @Composable
 private fun AccountCard(
     account: AccountUi,
     isCurrent: Boolean,
     onSelect: () -> Unit,
     onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     com.zhayi.qookix.compose.ui.QkCard(
         onClick = onSelect,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         color = if (isCurrent) {
             MaterialTheme.colorScheme.secondaryContainer
@@ -464,7 +465,6 @@ private fun AccountCard(
         }
     }
 }
-
 @Composable
 private fun OfflineAddDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var name by remember { mutableStateOf("") }

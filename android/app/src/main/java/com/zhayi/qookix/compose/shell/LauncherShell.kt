@@ -62,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import com.zhayi.qookix.compose.theme.QkRadius
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -419,6 +420,11 @@ private fun QkRailItem(
     )
     val icon = if (selected) dest.selectedIcon else dest.unselectedIcon
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val iconScale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (selected) 1.08f else 1f,
+        animationSpec = QookiX.fastSpatialSpec(),
+        label = "railIconScale",
+    )
 
     val base = Modifier
         .fillMaxWidth()
@@ -448,7 +454,12 @@ private fun QkRailItem(
                 imageVector = if (isSel) dest.selectedIcon else dest.unselectedIcon,
                 contentDescription = if (expanded) null else stringResource(dest.labelRes),
                 tint = fg,
-                modifier = Modifier.size(if (expanded) 22.dp else 24.dp),
+                modifier = Modifier
+                    .size(if (expanded) 22.dp else 24.dp)
+                    .graphicsLayer {
+                        scaleX = iconScale
+                        scaleY = iconScale
+                    },
             )
         }
         AnimatedVisibility(

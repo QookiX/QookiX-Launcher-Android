@@ -250,7 +250,7 @@ fun PlaytimePage(
                         QkSection(stringResource(R.string.playtime_by_instance))
                     }
                     items(state.byInstance, key = { it.id }) { inst ->
-                        InstancePlaytimeRow(inst)
+                        InstancePlaytimeRow(inst, Modifier.animateItem())
                     }
                 }
             }
@@ -296,10 +296,10 @@ private fun DailyBars(values: List<Long>) {
 }
 
 @Composable
-private fun InstancePlaytimeRow(inst: InstancePlaytimeUi) {
+private fun InstancePlaytimeRow(inst: InstancePlaytimeUi, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     QkCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

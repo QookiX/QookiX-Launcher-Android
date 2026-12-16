@@ -1,6 +1,7 @@
 package com.zhayi.qookix.compose.ui
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -55,6 +56,8 @@ data class QkBackdrop(
     val rootSize: IntSize,
     /** 氛围背景容器在窗口根坐标中的原点（像素）；外层可能有 inset/padding 偏移。 */
     val origin: IntOffset = IntOffset.Zero,
+    /** 当前泛光强度（0..1，随开关过渡）；卡片内复刻背景时同步使用。 */
+    val glowAlpha: Float = 1f,
 )
 
 /** 由 QkAmbientBackground 提供；不在氛围背景内（例如独立 Dialog）时为 null。 */
@@ -86,16 +89,15 @@ fun QkCard(
     animateSize: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val surfaceColor = qkFrostedSurfaceColor(color)
     val clickMod = if (onClick != null) Modifier.qkPressable { onClick() } else Modifier
     Surface(
         modifier = modifier.clip(shape).then(clickMod),
         shape = shape,
-        color = surfaceColor,
+        color = Color.Transparent,
         border = border,
     ) {
         Box {
-            if (UiPrefs.cardFrosted) QkFrostedCardLayers(shape, color)
+            QkFrostedCardLayers(shape, color)
             val sizeMod = if (animateSize) Modifier.animateContentSize(animationSpec = QookiX.layoutSpec()) else Modifier
             Column(sizeMod.padding(contentPadding), content = content)
         }
@@ -103,31 +105,45 @@ fun QkCard(
 }
 
 /**
- * 按当前「卡片效果」设置计算卡片容器底色。
- * 开启磨砂时由内容层自己绘制磨砂底 + 底色，容器本身设为透明；
- * 关闭时恢复接近实色的普通卡片。
+ * 卡片容器表面色：内容层现在总是自己绘制“普通底 / 磨砂底”的过渡，
+ * Surface 本身保持透明，便于开关磨砂时平滑淡入淡出。
  */
 @Composable
-fun qkFrostedSurfaceColor(color: Color): Color =
-    if (UiPrefs.cardFrosted) Color.Transparent else color.copy(alpha = 0.96f)
+fun qkFrostedSurfaceColor(@Suppress("UNUSED_PARAMETER") color: Color): Color = Color.Transparent
 
 /**
- * 非 QkCard 的自绘卡片可在内容 Box 最底层调用，复用同一套磨砂背景、暗色底与高光层。
+ * 非 QkCard 的自绘卡片可在内容 Box 最底层调用，复用同一套
+ * 普通底色 ↔ 磨砂背景/暗色底/高光的过渡层。
  * [baseColor] 传卡片原本的表面色，用于判断是否是中性卡并保持语义彩色卡不变色。
  */
 @Composable
 fun BoxScope.QkFrostedCardLayers(shape: Shape, baseColor: Color) {
-    if (!UiPrefs.cardFrosted) return
-    val strength = UiPrefs.cardFrostedStrength.coerceIn(0, 100) / 100f
-    QkFrostedUnderlay(Modifier.matchParentSize(), shape, strength)
-    // 压在模糊底图上的磨砂底色：深色主题用背景色压暗，避免卡片比周围背景更亮
-    Box(
-        modifier = Modifier
-            .matchParentSize()
-            .clip(shape)
-            .background(qkFrostedTintColor(baseColor, strength)),
+    val frost by animateFloatAsState(
+        targetValue = if (UiPrefs.cardFrosted) 1f else 0f,
+        animationSpec = QookiX.effectsSpec(),
+        label = "cardFrost",
     )
-    QkFrostedSheen(Modifier.matchParentSize(), strength)
+    val strength = UiPrefs.cardFrostedStrength.coerceIn(0, 100) / 100f
+    if (frost < 0.999f) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clip(shape)
+                .background(baseColor.copy(alpha = 0.96f * (1f - frost))),
+        )
+    }
+    if (frost > 0.001f) {
+        QkFrostedUnderlay(Modifier.matchParentSize(), shape, strength, frost)
+        // 压在模糊底图上的磨砂底色：深色主题用背景色压暗，避免卡片比周围背景更亮
+        val tint = qkFrostedTintColor(baseColor, strength)
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clip(shape)
+                .background(tint.copy(alpha = tint.alpha * frost)),
+        )
+        QkFrostedSheen(Modifier.matchParentSize(), strength * frost)
+    }
 }
 
 @Composable
@@ -155,12 +171,13 @@ private fun QkFrostedUnderlay(
     modifier: Modifier,
     shape: Shape,
     strength: Float,
+    factor: Float,
 ) {
     val backdrop = LocalQkBackdrop.current ?: return
-    if (backdrop.imagePath.isBlank() || strength <= 0f) return
+    if (backdrop.imagePath.isBlank() || strength <= 0f || factor <= 0f) return
     val scheme = MaterialTheme.colorScheme
     val isDark = scheme.background.luminance() < 0.5f
-    val glowEnabled = UiPrefs.ambientGlow
+    val glowAlpha = backdrop.glowAlpha
     val brightness = UiPrefs.backgroundBrightness
     var positionInRoot by remember { mutableStateOf(IntOffset.Zero) }
     Box(
@@ -197,14 +214,14 @@ private fun QkFrostedUnderlay(
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.matchParentSize(),
-                    alpha = 0.85f,
+                    alpha = 0.85f * factor,
                 )
                 Canvas(Modifier.matchParentSize()) {
                     drawQkAmbientBackdrop(
                         scheme = scheme,
                         isDark = isDark,
                         hasImage = true,
-                        glowEnabled = glowEnabled,
+                        glowAlpha = glowAlpha,
                         brightness = brightness,
                     )
                 }

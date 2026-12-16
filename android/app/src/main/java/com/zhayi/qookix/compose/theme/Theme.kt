@@ -263,7 +263,7 @@ fun QookiXTheme(
     }
 
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = animateColorScheme(colorScheme),
         typography = QookiXTypography,
         shapes = QookiXShapes,
         content = content,

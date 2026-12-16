@@ -1,5 +1,7 @@
 package com.zhayi.qookix.compose.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxScope
@@ -26,6 +28,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import coil3.compose.AsyncImage
 import com.zhayi.qookix.compose.UiPrefs
+import com.zhayi.qookix.compose.motion.QookiX
 import java.io.File
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -51,7 +54,11 @@ fun QkAmbientBackground(
     val isDark = scheme.background.luminance() < 0.5f
     val hasImage = backgroundImage.isNotBlank()
     val imageModel = remember(backgroundImage) { if (hasImage) File(backgroundImage) else null }
-    val glowEnabled = UiPrefs.ambientGlow
+    val glowAlpha by animateFloatAsState(
+        targetValue = if (UiPrefs.ambientGlow) 1f else 0f,
+        animationSpec = QookiX.effectsSpec(),
+        label = "ambientGlow",
+    )
     val brightness = UiPrefs.backgroundBrightness
     var ambientOrigin by remember { mutableStateOf(IntOffset.Zero) }
 
@@ -66,14 +73,21 @@ fun QkAmbientBackground(
     ) {
         val rootSize = IntSize(constraints.maxWidth, constraints.maxHeight)
         val boxScope: BoxScope = this
-        if (imageModel != null) {
-            AsyncImage(
-                model = imageModel,
-                contentDescription = null,
-                modifier = Modifier.matchParentSize(),
-                contentScale = ContentScale.Crop,
-                alpha = 0.85f,
-            )
+        Crossfade(
+            targetState = imageModel,
+            modifier = Modifier.matchParentSize(),
+            animationSpec = QookiX.effectsSpec(),
+            label = "ambientImage",
+        ) { model ->
+            if (model != null) {
+                AsyncImage(
+                    model = model,
+                    contentDescription = null,
+                    modifier = Modifier.matchParentSize(),
+                    contentScale = ContentScale.Crop,
+                    alpha = 0.85f,
+                )
+            }
         }
 
         Canvas(modifier = Modifier.matchParentSize()) {
@@ -81,13 +95,13 @@ fun QkAmbientBackground(
                 scheme = scheme,
                 isDark = isDark,
                 hasImage = hasImage,
-                glowEnabled = glowEnabled,
+                glowAlpha = glowAlpha,
                 brightness = brightness,
             )
         }
 
         CompositionLocalProvider(
-            LocalQkBackdrop provides QkBackdrop(backgroundImage, rootSize, ambientOrigin),
+            LocalQkBackdrop provides QkBackdrop(backgroundImage, rootSize, ambientOrigin, glowAlpha),
         ) {
             boxScope.content()
         }
@@ -102,19 +116,19 @@ internal fun DrawScope.drawQkAmbientBackdrop(
     scheme: ColorScheme,
     isDark: Boolean,
     hasImage: Boolean,
-    glowEnabled: Boolean,
+    glowAlpha: Float,
     brightness: Int,
 ) {
     val w = size.width
     val h = size.height
     val span = max(w, h)
 
-    if (glowEnabled) {
+    if (glowAlpha > 0.001f) {
         // 主色柔光：左上角，像壁纸受光面，给画面一个视觉重心
         drawRect(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    scheme.primary.copy(alpha = if (isDark) 0.20f else 0.12f),
+                    scheme.primary.copy(alpha = (if (isDark) 0.20f else 0.12f) * glowAlpha),
                     Color.Transparent,
                 ),
                 center = Offset(w * 0.14f, h * 0.04f),
@@ -125,7 +139,7 @@ internal fun DrawScope.drawQkAmbientBackdrop(
         drawRect(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    scheme.tertiary.copy(alpha = if (isDark) 0.14f else 0.09f),
+                    scheme.tertiary.copy(alpha = (if (isDark) 0.14f else 0.09f) * glowAlpha),
                     Color.Transparent,
                 ),
                 center = Offset(w * 0.90f, h * 0.94f),
@@ -136,7 +150,7 @@ internal fun DrawScope.drawQkAmbientBackdrop(
         drawRect(
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    scheme.surfaceBright.copy(alpha = if (isDark) 0.05f else 0.22f),
+                    scheme.surfaceBright.copy(alpha = (if (isDark) 0.05f else 0.22f) * glowAlpha),
                     Color.Transparent,
                 ),
                 startY = 0f,

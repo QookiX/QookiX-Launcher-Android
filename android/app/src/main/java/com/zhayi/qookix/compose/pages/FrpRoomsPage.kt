@@ -255,6 +255,7 @@ fun FrpRoomsPage(
                             onEnterWithPassword = { pwd -> onEnterWithPassword(r, pwd) },
                             onExit = { onExit(r) },
                             onReadClipboard = onReadClipboard,
+                            modifier = Modifier.animateItem(),
                         )
                     }
                 }
@@ -286,7 +287,6 @@ fun FrpRoomsPage(
         }
     }
 }
-
 @Composable
 private fun FrpRoomCard(
     room: FrpRoomUi,
@@ -297,11 +297,12 @@ private fun FrpRoomCard(
     onEnterWithPassword: (String) -> Unit = {},
     /** 读系统剪贴板（密码框「粘贴」）；null = 不显示该按钮。 */
     onReadClipboard: (((String?) -> Unit) -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
     var showPasswordDialog by remember { mutableStateOf(false) }
     var passwordInput by remember { mutableStateOf("") }
     com.zhayi.qookix.compose.ui.QkCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
@@ -440,7 +441,6 @@ private fun FrpRoomCard(
         )
     }
 }
-
 @Composable
 private fun RoomStatusBadge(status: String) {
     // 状态色：在线用主题色，离线/关闭用灰，其余用中性

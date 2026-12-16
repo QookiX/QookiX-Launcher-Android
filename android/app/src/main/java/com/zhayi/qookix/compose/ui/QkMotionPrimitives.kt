@@ -5,6 +5,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,7 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,15 +52,19 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import com.zhayi.qookix.R
 import com.zhayi.qookix.compose.motion.QkMotionPolicy
 import com.zhayi.qookix.compose.motion.QookiX
 import com.zhayi.qookix.compose.motion.qkExpandVertically
 import com.zhayi.qookix.compose.motion.qkShrinkVertically
 import com.zhayi.qookix.compose.theme.QkSpacing
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -214,7 +220,13 @@ fun QkBottomSheetDialog(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (!visible) return
+    val animations = QkMotionPolicy.animationsEnabled
+    var rendered by remember { mutableStateOf(visible) }
+    LaunchedEffect(visible) {
+        if (visible) rendered = true
+        else if (!animations) rendered = false
+    }
+    if (!rendered) return
 
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
     val sheetMaxHeight = (screenHeightDp * 0.85f).dp
@@ -227,11 +239,19 @@ fun QkBottomSheetDialog(
             decorFitsSystemWindows = false,
         ),
     ) {
-        var shown by remember { mutableStateOf(!QkMotionPolicy.animationsEnabled) }
-        LaunchedEffect(Unit) { shown = true }
+        var shown by remember { mutableStateOf(!animations) }
+        LaunchedEffect(rendered) { if (animations) shown = true }
+        // 关闭时先播退场，再让 Dialog 真正离开组合
+        LaunchedEffect(visible) {
+            if (!visible) {
+                shown = false
+                if (animations) delay(200)
+                rendered = false
+            }
+        }
         val slide by animateDpAsState(
             targetValue = if (shown) 0.dp else startOffset,
-            animationSpec = QookiX.defaultSpatialSpec(),
+            animationSpec = if (shown) QookiX.defaultSpatialSpec() else QookiX.layoutSpec(),
             label = "qkSheetSlide",
         )
         val fade by animateFloatAsState(
@@ -249,6 +269,12 @@ fun QkBottomSheetDialog(
                 ),
             contentAlignment = Alignment.BottomCenter,
         ) {
+            // 遮罩层随抽屉一起淡入淡出
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(Color.Black.copy(alpha = 0.36f * fade)),
+            )
             Surface(
                 modifier = modifier
                     .fillMaxWidth()
@@ -257,8 +283,10 @@ fun QkBottomSheetDialog(
                         indication = null,
                     ) { }
                     .heightIn(max = sheetMaxHeight)
-                    .offset { IntOffset(0, slide.roundToPx()) }
-                    .graphicsLayer { alpha = fade },
+                    .graphicsLayer {
+                        alpha = fade.coerceIn(0f, 1f)
+                        translationY = slide.toPx()
+                    },
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
@@ -303,27 +331,11 @@ fun QkDialog(
         onDismissRequest = onDismissRequest,
         properties = properties,
     ) {
-        var shown by remember { mutableStateOf(!QkMotionPolicy.animationsEnabled) }
-        LaunchedEffect(Unit) { shown = true }
-        val scale by animateFloatAsState(
-            targetValue = if (shown) 1f else 0.92f,
-            animationSpec = QookiX.defaultSpatialSpec(),
-            label = "qkDialogScale",
-        )
-        val alpha by animateFloatAsState(
-            targetValue = if (shown) 1f else 0f,
-            animationSpec = QookiX.effectsSpec(),
-            label = "qkDialogAlpha",
-        )
+        DialogWindowAnimations()
         Surface(
             modifier = modifier
                 .widthIn(min = 280.dp, max = 560.dp)
-                .heightIn(max = maxDialogHeight)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                    this.alpha = alpha
-                },
+                .heightIn(max = maxDialogHeight),
             shape = shape,
             color = containerColor,
             tonalElevation = 0.dp,
@@ -376,5 +388,17 @@ fun QkDialog(
                 }
             }
         }
+    }
+}
+
+/** 给 Dialog 窗口挂上缩放+淡入/退出的窗口动画（退场由系统在窗口销毁时播放）。 */
+@Composable
+private fun DialogWindowAnimations() {
+    if (!QkMotionPolicy.animationsEnabled) return
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = (view.parent as? DialogWindowProvider)?.window
+        if (window != null) window.setWindowAnimations(R.style.QkDialogWindowAnimation)
+        onDispose { }
     }
 }

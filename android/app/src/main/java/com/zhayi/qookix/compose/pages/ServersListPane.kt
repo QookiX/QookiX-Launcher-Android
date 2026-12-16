@@ -134,6 +134,7 @@ internal fun ServersListPane(
                         onStart = { onStartServer(s.id) },
                         onStop = { onStopServer(s.id) },
                         onOpen = { onOpenServer(s.id) },
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }

@@ -174,7 +174,7 @@ private fun QkTabIndicator(
         )
         val width by animateDpAsState(
             targetValue = current.width,
-            animationSpec = QookiX.layoutSpec(),
+            animationSpec = QookiX.fastSpatialSpec(),
             label = "tabIndWidth",
         )
         Modifier.offset { IntOffset(left.roundToPx(), 0) }.width(width)
@@ -214,6 +214,8 @@ private fun QkTab(selected: Boolean, onClick: () -> Unit, label: String) {
     Tab(
         selected = selected,
         onClick = onClick,
+        selectedContentColor = MaterialTheme.colorScheme.primary,
+        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         text = {
             Text(
                 text = label,
