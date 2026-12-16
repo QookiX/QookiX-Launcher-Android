@@ -2,6 +2,7 @@ package com.zhayi.qookix.compose.ui
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -66,35 +67,6 @@ import kotlinx.coroutines.delay
  * - 老代码：改到某个页面时顺手替换（不搞一次性大重构，避免"全 App 重排"的风险）；
  * - 需要特殊外观的：用 `modifier` 覆盖，不要在页面里重新定义圆角/边距。
  */
-
-/**
- * 标准卡片。
- *
- * @param onClick 传了就带**按压回弹**（`qkPressable`）并可点击；不传就是纯展示容器。
- * @param contentPadding 默认 `QkSpacing.md`（16dp），需要更紧凑时传 `QkSpacing.sm`。
- */
-@Composable
-fun QkCard(
-    modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null,
-    color: Color = MaterialTheme.colorScheme.surfaceContainer,
-    shape: Shape = RoundedCornerShape(QkRadius.card),
-    border: BorderStroke? = null,
-    contentPadding: PaddingValues = PaddingValues(QkSpacing.md),
-    animateSize: Boolean = true,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val clickMod = if (onClick != null) Modifier.qkPressable { onClick() } else Modifier
-    Surface(
-        modifier = modifier.clip(shape).then(clickMod),
-        shape = shape,
-        color = color,
-        border = border,
-    ) {
-        val sizeMod = if (animateSize) Modifier.animateContentSize(animationSpec = QookiX.layoutSpec()) else Modifier
-        Column(sizeMod.padding(contentPadding), content = content)
-    }
-}
 
 /**
  * 分区标题（带右侧可选操作）。替代各页面手写的
@@ -211,30 +183,42 @@ fun QkEmpty(
         verticalArrangement = Arrangement.Center,
     ) {
         if (icon != null) {
-            androidx.compose.material3.Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(36.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .background(
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.75f),
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.material3.Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
             Spacer(Modifier.height(QkSpacing.sm))
         }
         Text(
             text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
         if (!hint.isNullOrBlank()) {
             Spacer(Modifier.height(QkSpacing.xs))
             Text(
                 text = hint,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
         }
         if (actionText != null && onAction != null) {
             Spacer(Modifier.height(QkSpacing.md))
-            QkButton(text = actionText, onClick = onAction, tone = QkButtonTone.Tonal, compact = true)
+            QkButton(text = actionText, onClick = onAction, tone = QkButtonTone.Tonal)
         }
     }
 }
@@ -274,6 +258,38 @@ fun QkBusy(
  * @param index 在列表中的位置（算延迟用）
  * @param maxStagger 最多错开几档 —— 长列表末尾不该等几秒才出现
  */
+/** 内容进场：淡入 + 轻微上浮。用于设置子页、首页分区等稳定容器，滚动列表请勿套用。 */
+@Composable
+fun QkEnter(
+    modifier: Modifier = Modifier,
+    delayMillis: Int = 0,
+    offsetY: androidx.compose.ui.unit.Dp = 8.dp,
+    content: @Composable () -> Unit,
+) {
+    if (!QkMotionPolicy.animationsEnabled) {
+        Box(modifier) { content() }
+        return
+    }
+    var started by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (delayMillis > 0) delay(delayMillis.toLong())
+        started = true
+    }
+    val progress by animateFloatAsState(
+        targetValue = if (started) 1f else 0f,
+        animationSpec = QookiX.enterSpec(),
+        label = "qkEnter",
+    )
+    Box(
+        modifier.graphicsLayer {
+            alpha = progress
+            translationY = offsetY.toPx() * (1f - progress)
+        },
+    ) {
+        content()
+    }
+}
+
 /**
  * 已经播过入场的**分组**（进程内有效）。
  *

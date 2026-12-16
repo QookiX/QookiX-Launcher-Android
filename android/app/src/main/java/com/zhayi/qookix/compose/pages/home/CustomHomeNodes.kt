@@ -115,7 +115,7 @@ private fun HomeComponent(node: HomeNode, vars: Map<String, String>, run: (List<
             }
             QkCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium,
+                shape = MaterialTheme.shapes.large,
                 color = background,
             ) {
                 Text(text, color = foreground, style = MaterialTheme.typography.bodyMedium)
@@ -134,7 +134,7 @@ private fun HomeComponent(node: HomeNode, vars: Map<String, String>, run: (List<
             QkCard(
                 modifier = Modifier.fillMaxWidth(),
                 onClick = if (clickable) { { run(node.actions) } } else null,
-                shape = MaterialTheme.shapes.medium,
+                shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -347,7 +347,7 @@ private fun HomeImage(source: String, fallback: String, modifier: Modifier) {
     var backupFailed by remember(original, backup) { mutableStateOf(false) }
     val model = if (failed || original == null) backup else original
     if (model == null || backupFailed) {
-        Surface(modifier, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Surface(modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
             Box(contentAlignment = Alignment.Center) { Text(stringResource(R.string.custom_home_image_unavailable)) }
         }
     } else {

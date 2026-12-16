@@ -138,8 +138,6 @@ private fun NewsCard(n: NewsItemUi, modifier: Modifier = Modifier, onClick: () -
     QkCard(
         modifier = modifier.fillMaxWidth(),
         onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
         contentPadding = PaddingValues(QkSpacing.sm),
     ) {
         val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==

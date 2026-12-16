@@ -4,6 +4,7 @@ import com.zhayi.qookix.compose.crashAutoDialogEnabled
 import com.zhayi.qookix.compose.setCrashAutoDialog
 import com.zhayi.qookix.compose.theme.Hsl
 import com.zhayi.qookix.compose.theme.QkSpacing
+import com.zhayi.qookix.compose.theme.qkPressable
 import com.zhayi.qookix.compose.theme.QookiXGold
 import com.zhayi.qookix.compose.theme.parseHexColorOrNull
 import com.zhayi.qookix.compose.theme.toColor
@@ -48,6 +49,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -109,10 +112,14 @@ fun AppearancePane(
                 subtitle = stringResource(R.string.settings_appearance_theme_color_desc),
                 column = true,
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm),
-                    verticalAlignment = Alignment.CenterVertically,
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
+                    ThemeDynamicSwatch(
+                        selected = state.themeColor.isBlank(),
+                        onClick = { onChange(SettingsPatch.ThemeColor("")) },
+                    )
                     ThemeColorPresets.forEach { hex ->
                         ThemeColorSwatch(
                             hex = hex,
@@ -120,32 +127,38 @@ fun AppearancePane(
                             onClick = { onChange(SettingsPatch.ThemeColor(hex)) },
                         )
                     }
-                    // 自定义入口：比预设小一圈 + 虚线环，
-                    // 一眼看出是「入口」而不是第 10 个预设（照搬旧 UI 的视觉区分）。
+                    // 自定义入口：选中自定义颜色时显示当前色，否则显示「+」
                     val isPreset = ThemeColorPresets.any {
                         it.equals(state.themeColor, ignoreCase = true)
                     }
-                    Surface(
-                        onClick = { showColorPicker = true },
-                        shape = CircleShape,
-                        color = if (isPreset) {
-                            MaterialTheme.colorScheme.surfaceContainerHighest
-                        } else {
-                            parseHexColorOrNull(state.themeColor)
-                                ?: MaterialTheme.colorScheme.surfaceContainerHighest
-                        },
-                        modifier = Modifier.size(28.dp),
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .qkPressable { showColorPicker = true },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            if (isPreset) {
-                                Icon(
-                                    Icons.Filled.Add,
-                                    contentDescription = stringResource(
-                                        R.string.settings_appearance_custom_color
-                                    ),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp),
-                                )
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isPreset) {
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                            } else {
+                                parseHexColorOrNull(state.themeColor)
+                                    ?: MaterialTheme.colorScheme.surfaceContainerHighest
+                            },
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                if (isPreset) {
+                                    Icon(
+                                        Icons.Filled.Add,
+                                        contentDescription = stringResource(
+                                            R.string.settings_appearance_custom_color
+                                        ),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -253,6 +266,21 @@ fun AppearancePane(
                 },
             )
 
+            // ── 背景泛光 ──────────────────────────────────────────────
+            SettingsRow(
+                title = stringResource(R.string.settings_appearance_ambient_glow),
+                subtitle = stringResource(R.string.settings_appearance_ambient_glow_desc),
+                trailing = {
+                    Switch(
+                        checked = com.zhayi.qookix.compose.UiPrefs.ambientGlow,
+                        onCheckedChange = { on ->
+                            com.zhayi.qookix.compose.UiPrefs.ambientGlow = on
+                            com.zhayi.qookix.compose.saveAmbientGlowPref(cutoutCtx, on)
+                        },
+                    )
+                },
+            )
+
             // ── 侧边栏宽度：**已移除**（2026-10-29 用户要求）───────────────
             //
             // 原来这里有一个 140–260dp 的滑杆。现在侧栏改成了「展开 168 / 收起 88」
@@ -300,6 +328,8 @@ fun AppearancePane(
             }
         }
 
+        BackgroundBrightnessSettingsGroup()
+        CardEffectSettingsGroup()
         CustomHomeSettings()
         SettingsGroup(stringResource(R.string.settings_appearance_home_group)) {
             SettingsRow(
@@ -623,36 +653,6 @@ val ThemeColorPresets = listOf(
     "#4ec9a0",
     "#f5c518",
 )
-
-/** 一个圆形预设色块；选中时加一圈描边。 */
-@Composable
-private fun ThemeColorSwatch(
-    hex: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val color = parseHexColorOrNull(hex) ?: MaterialTheme.colorScheme.surfaceContainerHighest
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = color,
-        modifier = Modifier
-            .size(32.dp)
-            .then(
-                if (selected) {
-                    Modifier.border(
-                        width = 2.dp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        shape = CircleShape,
-                    )
-                } else {
-                    Modifier
-                },
-            ),
-    ) {}
-}
-
-
 
 /**
  * 自定义取色面板（HSL 三滑杆）。

@@ -350,8 +350,6 @@ fun CreateInstancePage(
                     .weight(1f)
                     .fillMaxHeight()
                     .padding(end = QkSpacing.lg, bottom = QkSpacing.lg),
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
                 contentPadding = PaddingValues(0.dp),
             ) {
                 Column {

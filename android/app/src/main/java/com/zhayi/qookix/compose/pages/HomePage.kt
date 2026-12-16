@@ -32,6 +32,7 @@ import com.zhayi.qookix.compose.ui.QkAppear
 import com.zhayi.qookix.compose.ui.QkButton
 import com.zhayi.qookix.compose.ui.QkButtonTone
 import com.zhayi.qookix.compose.ui.QkCard
+import com.zhayi.qookix.compose.ui.QkEnter
 import com.zhayi.qookix.compose.ui.QkProgressBar
 import com.zhayi.qookix.compose.ui.QkSection
 import com.zhayi.qookix.compose.ui.scaledScreenWidthDp
@@ -190,43 +191,63 @@ private fun HomeSecondaryContent(
     onCancelTask: (Long) -> Unit = {},
 ) {
     if (state.pinned.isNotEmpty()) {
-        QkSection(stringResource(R.string.home_pinned))
-        InstanceGrid(
-            instances = state.pinned,
-            columns = columns,
-            onOpen = onOpenInstance,
-            scope = "home_pinned",
-        )
+        QkEnter(delayMillis = 0) {
+            Column(verticalArrangement = Arrangement.spacedBy(QkSpacing.sm)) {
+                QkSection(stringResource(R.string.home_pinned))
+                InstanceGrid(
+                    instances = state.pinned,
+                    columns = columns,
+                    onOpen = onOpenInstance,
+                    scope = "home_pinned",
+                )
+            }
+        }
     }
     if (state.recent.isNotEmpty()) {
-        QkSection(stringResource(R.string.home_recent_instances))
-        InstanceGrid(
-            instances = state.recent,
-            columns = columns,
-            onOpen = onOpenInstance,
-            scope = "home",
-        )
+        QkEnter(delayMillis = 45) {
+            Column(verticalArrangement = Arrangement.spacedBy(QkSpacing.sm)) {
+                QkSection(stringResource(R.string.home_recent_instances))
+                InstanceGrid(
+                    instances = state.recent,
+                    columns = columns,
+                    onOpen = onOpenInstance,
+                    scope = "home",
+                )
+            }
+        }
     }
 
     if (state.tasks.isNotEmpty()) {
-        QkSection(stringResource(R.string.home_in_progress))
-        state.tasks.forEach { t -> TaskRow(t, onCancel = { onCancelTask(t.id) }) }
+        QkEnter(delayMillis = 90) {
+            Column(verticalArrangement = Arrangement.spacedBy(QkSpacing.sm)) {
+                QkSection(stringResource(R.string.home_in_progress))
+                state.tasks.forEach { t -> TaskRow(t, onCancel = { onCancelTask(t.id) }) }
+            }
+        }
     }
 
     if (state.news.isNotEmpty()) {
-        QkSection(
-            title = stringResource(R.string.home_latest_news),
-            actionText = stringResource(R.string.home_view_all),
-            onAction = onOpenNews,
-        )
-        state.news.take(4).forEach { n -> NewsRow(n) }
+        QkEnter(delayMillis = 135) {
+            Column(verticalArrangement = Arrangement.spacedBy(QkSpacing.sm)) {
+                QkSection(
+                    title = stringResource(R.string.home_latest_news),
+                    actionText = stringResource(R.string.home_view_all),
+                    onAction = onOpenNews,
+                )
+                state.news.take(4).forEach { n -> NewsRow(n) }
+            }
+        }
     }
 
     // 游玩统计（B3）：旧 Vue 首页底部有 PlaytimeCard，迁移时漏了。
     // 独立页「更多 → 游玩统计」还在，这里给首页一个总时长的入口。
     if (state.playtimeSeconds > 0L) {
-        QkSection(stringResource(R.string.home_playtime))
-        PlaytimeCard(state.playtimeSeconds)
+        QkEnter(delayMillis = 180) {
+            Column(verticalArrangement = Arrangement.spacedBy(QkSpacing.sm)) {
+                QkSection(stringResource(R.string.home_playtime))
+                PlaytimeCard(state.playtimeSeconds)
+            }
+        }
     }
 }
 
@@ -237,8 +258,6 @@ private fun PlaytimeCard(seconds: Long) {
     val minutes = (seconds % 3600) / 60
     QkCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
@@ -264,8 +283,6 @@ private fun PlaytimeCard(seconds: Long) {
 private fun TaskRow(t: TaskUi, onCancel: () -> Unit = {}) {
     QkCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -305,8 +322,6 @@ private fun TaskRow(t: TaskUi, onCancel: () -> Unit = {}) {
 private fun NewsRow(n: NewsItemUi) {
     QkCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Text(
             text = n.title,

@@ -106,9 +106,9 @@ fun AboutPane(
         // 是一个品牌标志，但是你给删掉了」。
         Box(modifier = Modifier.fillMaxWidth()) {
             Column {
-                AboutShowcase(height = 160)
+                AboutShowcase(height = 112)
 
-                Spacer(Modifier.height(QkSpacing.sm))
+                Spacer(Modifier.height(QkSpacing.xs))
 
                 // ⚠️ 2026-10-28（issue #2「关于页版本号字符显示不全」）：
                 // 原来是一个 Row + alignByBaseline 把「QookiX Launcher Android」
@@ -135,7 +135,7 @@ fun AboutPane(
             }
         }
 
-        Spacer(Modifier.height(QkSpacing.lg))
+        Spacer(Modifier.height(QkSpacing.sm))
 
         // 顺序与用户给的截图一致（2026-10-18）：品牌卡 → 更新 → 开发者 → 链接 → 致谢 → 许可 → 依赖
         UpdateSection(
@@ -206,7 +206,7 @@ fun AboutPane(
                 OutlinedButton(
                     onClick = { onOpenUrl?.invoke(link.url) },
                     modifier = Modifier.weight(1f),
-                    shape = MaterialTheme.shapes.small,
+                    shape = MaterialTheme.shapes.medium,
                 ) {
                     // 小图标：GitHub 链接给 GitHub 标，其余给「外链」箭头。
                     // 用户要求「相当于一个箭头朝外那种外链的标」。

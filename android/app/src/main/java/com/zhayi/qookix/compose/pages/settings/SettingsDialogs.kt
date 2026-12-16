@@ -111,6 +111,9 @@ fun TextInputDialog(
                     onValueChange = { value = it },
                     label = { Text(label) },
                     singleLine = !multiline,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(
+                        com.zhayi.qookix.compose.theme.QkRadius.medium,
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .then(
@@ -134,7 +137,7 @@ fun TextInputDialog(
                     Text(
                         text = helperText,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -143,7 +146,7 @@ fun TextInputDialog(
             QkButton(
                 text = confirmLabel,
                 onClick = { onConfirm(value.trim()) },
-                tone = QkButtonTone.Text,
+                tone = QkButtonTone.Tonal,
             )
         },
         dismissButton = {

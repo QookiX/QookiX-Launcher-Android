@@ -688,7 +688,7 @@ private fun SkinPreview3d(
                         }
                     }
                 },
-            shape = MaterialTheme.shapes.medium,
+            shape = MaterialTheme.shapes.large,
             // ⚠️ 2026-10-29（竖屏检查）：原来 compose 模式用 surfaceContainerLowest
             // （比页面背景还暗）、webview 模式用全透明 —— 没选皮肤时整个预览区
             // 就是一整块和背景同色的黑洞，看不出这里是个「预览框」。
@@ -818,7 +818,7 @@ private fun SkinView(img: ImageBitmap, label: String, front: Boolean) {
             modifier = Modifier
                 .width(110.dp)
                 .height(150.dp),
-            shape = MaterialTheme.shapes.medium,
+            shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
         ) {
             // 用 Canvas 手绘：把头/身/腿按标准布局拼成一个「平面人形」
@@ -880,7 +880,7 @@ private fun SkinCard(
 ) {
     com.zhayi.qookix.compose.ui.QkCard(
         onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         color = if (selected) {
             MaterialTheme.colorScheme.secondaryContainer
         } else {

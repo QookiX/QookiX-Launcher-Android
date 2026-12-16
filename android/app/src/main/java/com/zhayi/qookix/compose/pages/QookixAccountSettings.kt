@@ -110,7 +110,7 @@ internal fun QookixAccountSettings(
             )
         }
         val settings: @Composable () -> Unit = {
-            Surface(Modifier.fillMaxSize(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            Surface(Modifier.fillMaxSize(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
                 Column {
                     val labels = listOf(
                         stringResource(R.string.qookix_tab_profile),
@@ -169,7 +169,7 @@ internal fun QookixAccountSettings(
 private fun QookixIdentity(profile: QookixUser, busy: Boolean, onRefresh: () -> Unit, onLogout: () -> Unit) {
     com.zhayi.qookix.compose.ui.QkCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(QkSpacing.sm)) {

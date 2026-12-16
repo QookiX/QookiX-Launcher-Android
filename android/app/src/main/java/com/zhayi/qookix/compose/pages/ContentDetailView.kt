@@ -380,7 +380,7 @@ private fun BodyContent(
                 BodyPaneState.Content -> LazyColumn(modifier = Modifier.fillMaxSize()) {
                     item(key = "__md__") {
                         Markdown(
-                            content = body,
+                            content = displayBody(body),
                             // 默认 transformer 是 NoOp（图片不显示），换成 Coil3 那份
                             imageTransformer = Coil3ImageTransformerImpl,
                             // ⚠️ 2026-10-28（竖屏审计）：正文开头的 H1 字号过大
@@ -400,10 +400,16 @@ private fun BodyContent(
     }
 }
 
+/**
+ * 页面顶栏已经展示了项目名；正文若以 Markdown 一级标题开头，
+ * 库内置的 display 级 H1 会占满首屏，这里降为二级标题。
+ */
+private fun displayBody(body: String): String =
+    body.replaceFirst(Regex("(?m)^#\\s+"), "## ")
+
 /** 窄屏正文：外面已经是 LazyColumn，这里不能再嵌一个同方向的滚动容器。 */
 @Composable
-private fun BodyInline(
-    body: String,
+private fun BodyInline(    body: String,
     loading: Boolean,
     error: String?,
     onRetry: () -> Unit,
@@ -426,7 +432,7 @@ private fun BodyInline(
             BodyPaneState.Error -> ErrorRow(text = lastError, onRetry = onRetry)
             BodyPaneState.Empty -> EmptyBody()
             BodyPaneState.Content -> Markdown(
-                content = body,
+                content = displayBody(body),
                 imageTransformer = Coil3ImageTransformerImpl,
                 modifier = Modifier.fillMaxWidth(),
             )

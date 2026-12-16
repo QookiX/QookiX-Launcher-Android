@@ -204,7 +204,7 @@ fun AccountPanel(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.xxs),
-                shape = MaterialTheme.shapes.medium,
+                shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.primaryContainer,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -399,7 +399,7 @@ private fun AccountCard(
     com.zhayi.qookix.compose.ui.QkCard(
         onClick = onSelect,
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         color = if (isCurrent) {
             MaterialTheme.colorScheme.secondaryContainer
         } else {

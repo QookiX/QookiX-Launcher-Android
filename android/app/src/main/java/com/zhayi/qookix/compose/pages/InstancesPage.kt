@@ -1,9 +1,8 @@
 package com.zhayi.qookix.compose.pages
 
-
+import com.zhayi.qookix.compose.ui.QkFrostedCardLayers
 import com.zhayi.qookix.compose.bridge.*
 import com.zhayi.qookix.compose.theme.QkSpacing
-
 import com.zhayi.qookix.compose.theme.QkRadius
 import com.zhayi.qookix.compose.theme.parseHexColorOrNull
 import com.zhayi.qookix.compose.ui.iconGlyph
@@ -135,7 +134,7 @@ fun InstancesPage(
     Column(modifier = Modifier.fillMaxSize()) {
         if (state.sections.isEmpty()) {
             // 读不到 ≠ 没有：错误与重试的区分逻辑在 InstancesEmptyState 里
-            InstancesEmptyState(error = error, onRetry = onRetry)
+            InstancesEmptyState(error = error, onRetry = onRetry, onCreate = onCreate)
             return@Column
         }
 
@@ -498,9 +497,10 @@ private fun InstanceCard(
                 },
                 onLongClick = onLongClick,
             ),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
+        shape = RoundedCornerShape(QkRadius.card), color = com.zhayi.qookix.compose.ui.qkFrostedSurfaceColor(MaterialTheme.colorScheme.surfaceContainer),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f)),
+    ) { Box {
+        QkFrostedCardLayers(RoundedCornerShape(QkRadius.card), MaterialTheme.colorScheme.surfaceContainer)
         Row(
             modifier = Modifier.padding(QkSpacing.md),
             verticalAlignment = Alignment.CenterVertically,
@@ -622,8 +622,8 @@ private fun InstanceCard(
             }
         }
     }
+    }
 }
-
 /**
  * 实例（UI 模型，对应旧 types.ts 的 Instance 关键字段）。
  *

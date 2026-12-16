@@ -140,7 +140,7 @@ fun FrpRoomsPage(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.xxs),
-                shape = MaterialTheme.shapes.medium,
+                shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.primaryContainer,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -302,7 +302,7 @@ private fun FrpRoomCard(
     var passwordInput by remember { mutableStateOf("") }
     com.zhayi.qookix.compose.ui.QkCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

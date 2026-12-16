@@ -278,7 +278,7 @@ private fun ConsoleTab(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = QkSpacing.sm, vertical = QkSpacing.xxs),
-                shape = MaterialTheme.shapes.medium,
+                shape = MaterialTheme.shapes.large,
             ) {
                 Text(
                     text = stringResource(R.string.server_detail_setup_help),
@@ -308,7 +308,7 @@ private fun ConsoleTab(
                 .fillMaxWidth()
                 .weight(1f)
                 .padding(horizontal = QkSpacing.sm, vertical = 8.dp),
-            shape = MaterialTheme.shapes.medium,
+            shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
         ) {
             if (state.logs.isEmpty()) {
@@ -477,7 +477,7 @@ private fun ServerEulaCard(state: ServerDetailUiState, onSetEula: (Boolean) -> U
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = QkSpacing.sm),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         color = if (state.eulaAgreed) {
             MaterialTheme.colorScheme.surfaceContainerLow
         } else {
@@ -531,7 +531,7 @@ private fun ShareCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = QkSpacing.sm),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         color = if (state.shareRoom.isNotBlank()) {
             MaterialTheme.colorScheme.tertiaryContainer
         } else {
@@ -624,7 +624,7 @@ private fun FilesTab(
         item {
             com.zhayi.qookix.compose.ui.QkCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium,
+                shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
                 Text(
@@ -666,7 +666,7 @@ private fun FilesTab(
         item {
             com.zhayi.qookix.compose.ui.QkCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium,
+                shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.errorContainer,
             ) {
                 Text(
@@ -696,7 +696,7 @@ private fun FilesTab(
             item {
                 com.zhayi.qookix.compose.ui.QkCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
+                    shape = MaterialTheme.shapes.large,
                     color = MaterialTheme.colorScheme.tertiaryContainer,
                 ) {
                     Text(
@@ -716,7 +716,7 @@ private fun FileEntryCard(onOpen: () -> Unit, modifier: Modifier, builtIn: Boole
     val colors = MaterialTheme.colorScheme
     com.zhayi.qookix.compose.ui.QkCard(
         modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         color = if (builtIn) colors.primaryContainer else colors.surfaceContainerLow,
     ) {
         Text(
@@ -773,7 +773,7 @@ private fun MemoryCard(
 
     com.zhayi.qookix.compose.ui.QkCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Text(

@@ -265,8 +265,6 @@ internal fun InstanceCoverCard(
     QkCard(
         modifier = modifier.fillMaxWidth(),
         onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
         contentPadding = PaddingValues(0.dp),
         animateSize = false,
     ) {

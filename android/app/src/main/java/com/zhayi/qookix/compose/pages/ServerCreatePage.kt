@@ -384,7 +384,7 @@ private fun ServerVersionPanel(
     // 右侧版本行需要浮在一块带圆角的浅色面板上，而不是直接贴在页面背景。
     com.zhayi.qookix.compose.ui.QkCard(
         modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
     ) {

@@ -1,8 +1,10 @@
 package com.zhayi.qookix.compose.pages.settings
 
 import com.zhayi.qookix.compose.theme.QkSpacing
+import com.zhayi.qookix.compose.theme.qkPressable
 
 import com.zhayi.qookix.compose.ui.QkCard
+import com.zhayi.qookix.compose.ui.QkEnter
 import com.zhayi.qookix.compose.ui.QkTabContent
 import com.zhayi.qookix.compose.ui.QkTabRow
 
@@ -173,8 +175,6 @@ fun SettingsPage(
             pagerState = pager,
         )
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             QkTabContent(
                 tabs = SettingsTab.entries,
@@ -218,19 +218,18 @@ fun SettingsGroup(
     title: String? = null,
     content: @Composable () -> Unit,
 ) {
-    Column(modifier = Modifier.padding(bottom = QkSpacing.lg)) {
+    Column(modifier = Modifier.padding(bottom = QkSpacing.md)) {
         if (title != null) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = QkSpacing.xxs, bottom = QkSpacing.sm),
+                modifier = Modifier.padding(start = QkSpacing.xs, bottom = 6.dp),
             )
         }
         QkCard(
             modifier = Modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
             contentPadding = PaddingValues(0.dp),
         ) {
             content()
@@ -269,9 +268,9 @@ fun SettingsRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(
-                        if (onClick != null) Modifier.androidxClickable(onClick) else Modifier
+                        if (onClick != null) Modifier.qkPressable { onClick() } else Modifier
                     )
-                    .padding(horizontal = QkSpacing.md, vertical = 12.dp),
+                    .padding(horizontal = QkSpacing.md, vertical = 10.dp),
             ) {
                 Text(
                     text = title,
@@ -296,9 +295,9 @@ fun SettingsRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(
-                        if (onClick != null) Modifier.androidxClickable(onClick) else Modifier
+                        if (onClick != null) Modifier.qkPressable { onClick() } else Modifier
                     )
-                    .padding(horizontal = QkSpacing.md, vertical = 12.dp),
+                    .padding(horizontal = QkSpacing.md, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -331,7 +330,7 @@ fun SettingsRow(
     }
 }
 
-/** 设置子页的统一容器（带标题 + 滚动）。 */
+/** 设置子页的统一容器（紧凑间距；当前 tab 已在顶部高亮，不再重复大标题）。 */
 @Composable
 fun SettingsPane(
     title: String,
@@ -341,16 +340,15 @@ fun SettingsPane(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(QkSpacing.xl),
+            .padding(horizontal = QkSpacing.md, vertical = 10.dp),
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(bottom = QkSpacing.lg),
-        )
-        content()
+        QkEnter(modifier = Modifier.fillMaxWidth()) {
+            // content() 是多个 SettingsGroup 兄弟节点，必须包一层 Column，
+            // 否则会被 QkEnter 内部的 Box 叠放在同一位置。
+            Column(modifier = Modifier.fillMaxWidth()) {
+                content()
+            }
+        }
     }
 }
 

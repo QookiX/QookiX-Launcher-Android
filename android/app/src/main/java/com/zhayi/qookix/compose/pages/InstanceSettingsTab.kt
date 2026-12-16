@@ -505,8 +505,6 @@ data class ExportPlanUi(
 private fun SettingsCard(title: String, content: @Composable () -> Unit) {
     QkCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
             QkSection(title = title)

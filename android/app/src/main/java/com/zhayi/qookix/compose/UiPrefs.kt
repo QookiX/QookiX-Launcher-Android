@@ -32,4 +32,64 @@ object UiPrefs {
      * 用户 2026-10-29 要求能自己关掉。
      */
     var cutoutInset by mutableStateOf(true)
+
+    /**
+     * 是否启用背景泛光（主题色径向柔光 + 顶部高光）。
+     *
+     * 默认开启；关闭后只保留主题底色或用户设置的背景图。
+     * 内存镜像保证外观页一拨立即刷新根布局；真实值在 SharedPreferences。
+     */
+    var ambientGlow by mutableStateOf(true)
+
+    /** 是否启用卡片磨砂效果；关闭后卡片恢复接近实色。 */
+    var cardFrosted by mutableStateOf(true)
+
+    /** 卡片磨砂强度 0..100：越高越通透、模糊与高光越明显。 */
+    var cardFrostedStrength by mutableStateOf(60)
+
+    /** 背景整体亮度 50..150（100=默认）；同时作用于氛围背景与卡片内的模糊底图。 */
+    var backgroundBrightness by mutableStateOf(100)
+}
+
+private const val UI_PREFS_NAME = "qookix_ui"
+private const val KEY_AMBIENT_GLOW = "ambient_glow"
+private const val KEY_CARD_FROSTED = "card_frosted"
+private const val KEY_CARD_FROSTED_STRENGTH = "card_frosted_strength"
+private const val KEY_BACKGROUND_BRIGHTNESS = "background_brightness"
+
+/** 读取背景泛光偏好。放在 UiPrefs 里，避免再往 ComposeMainActivity 里堆偏好读写。 */
+fun loadAmbientGlowPref(context: android.content.Context): Boolean =
+    context.getSharedPreferences(UI_PREFS_NAME, android.content.Context.MODE_PRIVATE)
+        .getBoolean(KEY_AMBIENT_GLOW, true)
+
+fun saveAmbientGlowPref(context: android.content.Context, on: Boolean) {
+    context.getSharedPreferences(UI_PREFS_NAME, android.content.Context.MODE_PRIVATE)
+        .edit().putBoolean(KEY_AMBIENT_GLOW, on).apply()
+}
+
+fun loadCardFrostedPref(context: android.content.Context): Boolean =
+    context.getSharedPreferences(UI_PREFS_NAME, android.content.Context.MODE_PRIVATE)
+        .getBoolean(KEY_CARD_FROSTED, true)
+
+fun saveCardFrostedPref(context: android.content.Context, on: Boolean) {
+    context.getSharedPreferences(UI_PREFS_NAME, android.content.Context.MODE_PRIVATE)
+        .edit().putBoolean(KEY_CARD_FROSTED, on).apply()
+}
+
+fun loadCardFrostedStrengthPref(context: android.content.Context): Int =
+    context.getSharedPreferences(UI_PREFS_NAME, android.content.Context.MODE_PRIVATE)
+        .getInt(KEY_CARD_FROSTED_STRENGTH, 60).coerceIn(0, 100)
+
+fun saveCardFrostedStrengthPref(context: android.content.Context, value: Int) {
+    context.getSharedPreferences(UI_PREFS_NAME, android.content.Context.MODE_PRIVATE)
+        .edit().putInt(KEY_CARD_FROSTED_STRENGTH, value.coerceIn(0, 100)).apply()
+}
+
+fun loadBackgroundBrightnessPref(context: android.content.Context): Int =
+    context.getSharedPreferences(UI_PREFS_NAME, android.content.Context.MODE_PRIVATE)
+        .getInt(KEY_BACKGROUND_BRIGHTNESS, 100).coerceIn(50, 150)
+
+fun saveBackgroundBrightnessPref(context: android.content.Context, value: Int) {
+    context.getSharedPreferences(UI_PREFS_NAME, android.content.Context.MODE_PRIVATE)
+        .edit().putInt(KEY_BACKGROUND_BRIGHTNESS, value.coerceIn(50, 150)).apply()
 }

@@ -169,7 +169,7 @@ internal fun QookixCrashAiDialog(
                         res.likelyCauses.forEach { cause ->
                             com.zhayi.qookix.compose.ui.QkCard(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.medium,
+                                shape = MaterialTheme.shapes.large,
                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 contentPadding = PaddingValues(QkSpacing.sm),
                             ) {

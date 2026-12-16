@@ -32,6 +32,7 @@ import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import com.zhayi.qookix.compose.ui.QkAmbientBackground
 import com.zhayi.qookix.compose.ui.QkGlobalFeedbackHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -152,7 +153,15 @@ fun LauncherShell(
     val size = rememberWindowSize()
 
     val topBar: @Composable () -> Unit = {
-        LauncherTopBar(current, title, titleContent, onBack, onCreateInstance, onOpenAccount)
+        LauncherTopBar(
+            current = current,
+            title = title,
+            titleContent = titleContent,
+            onBack = onBack,
+            onCreateInstance = onCreateInstance,
+            onOpenAccount = onOpenAccount,
+            compact = size.useRail,
+        )
     }
 
     // ⚠️ 2026-11-30：**两种形态都要吃掉 inset**。
@@ -171,6 +180,10 @@ fun LauncherShell(
         )
         .imePadding()
 
+    QkAmbientBackground(
+        modifier = Modifier.fillMaxSize(),
+        backgroundImage = backgroundImage,
+    ) {
     if (size.useRail) {
         // ── 侧栏收起 / 展开（2026-10-27）─────────────────────────────
         //
@@ -312,9 +325,9 @@ fun LauncherShell(
                 // ⚠️ 必须用 weight(1f)，不能 fillMaxSize()：左边是固定 196dp 的导航栏，
                 // fillMaxSize() 会和它**抢宽度**（窄屏/大缩放时内容区被压成一条竖线）。
                 modifier = Modifier.weight(1f).fillMaxHeight(),
-                containerColor = MaterialTheme.colorScheme.background,
+                containerColor = Color.Transparent,
             ) { inner ->
-                LauncherContent(inner, backgroundImage, content)
+                LauncherContent(inner, content)
             }
         }
         }
@@ -324,10 +337,13 @@ fun LauncherShell(
             // inset 与侧栏分支共用 rootInsets（挖孔可开关 + IME）：
             // 竖屏下键盘弹出时底栏和内容一起上移，输入框不会被盖住。
             modifier = Modifier.fillMaxSize().then(rootInsets),
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = Color.Transparent,
             topBar = topBar,
             bottomBar = {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f),
+                    tonalElevation = 0.dp,
+                ) {
                     NavDestination.bottomBar.forEach { dest ->
                         val selected = dest == current.rootTab()
                         val navInteraction = remember { MutableInteractionSource() }
@@ -354,52 +370,18 @@ fun LauncherShell(
                 }
             },
         ) { inner ->
-            LauncherContent(inner, backgroundImage, content)
+            LauncherContent(inner, content)
         }
+    }
     }
 }
 
 @Composable
 private fun LauncherContent(
     inner: PaddingValues,
-    backgroundImage: String,
     content: @Composable () -> Unit,
 ) {
     Box(Modifier.fillMaxSize().padding(inner)) {
-        if (backgroundImage.isNotBlank()) {
-            // 背景图分两层画：图本身 + 一层纵向 scrim。
-            //
-            // ⚠️ 2026-12-09 修：原来只有一层 `alpha = 0.30f`。
-            // 30% 的图直接压在纯色底上，出来的效果是「一层脏灰膜」——
-            // 既没有图的氛围（细节全被压没了），也不够干净（底色和图的色相打架，
-            // 整屏发浑）。这是用户设置背景图后观感反而变差的原因。
-            //
-            // 现在按「图要真看得见、文字要压得住」分成两步：
-            //   1. 图用 55% 不透明画出来，顶部保留细节；
-            //   2. 在图上盖一层从透明到背景色的纵向渐变 —— 顶部几乎不压，
-            //      底部压到 82%，正好是内容区文字最密的地方。
-            // 这样顶部有氛围、底部可读，而不是整屏均匀发灰。
-            // 文件缺失或读不出来就只剩底色，与之前一致。
-            AsyncImage(
-                model = remember(backgroundImage) { File(backgroundImage) },
-                contentDescription = null,
-                modifier = Modifier.matchParentSize(),
-                contentScale = ContentScale.Crop,
-                alpha = 0.55f,
-            )
-            val scrim = MaterialTheme.colorScheme.background
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.00f to scrim.copy(alpha = 0.18f),
-                            0.45f to scrim.copy(alpha = 0.52f),
-                            1.00f to scrim.copy(alpha = 0.82f),
-                        ),
-                    ),
-            )
-        }
         content()
         QkGlobalFeedbackHost(Modifier.align(Alignment.TopEnd))
     }

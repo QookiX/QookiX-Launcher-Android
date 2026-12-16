@@ -392,7 +392,7 @@ class ComposeMainActivity : ComponentActivity() {
         // `findTauriWebView` 遍历视图树 —— 实测它在 3/8/15 秒都返回 null
         // （Tauri 的 WebView 不在这个 Activity 的视图树里），于是回调永远装不上。
         // 把持久化的界面偏好读进内存镜像（UiPrefs），供 Compose 即时响应。
-        UiPrefs.cutoutInset = cutoutInsetPref()
+        UiPrefs.cutoutInset = cutoutInsetPref(); UiPrefs.ambientGlow = loadAmbientGlowPref(this@ComposeMainActivity); UiPrefs.cardFrosted = loadCardFrostedPref(this@ComposeMainActivity); UiPrefs.cardFrostedStrength = loadCardFrostedStrengthPref(this@ComposeMainActivity); UiPrefs.backgroundBrightness = loadBackgroundBrightnessPref(this@ComposeMainActivity)
 
         setContent {
                         QookiXTheme {

@@ -292,12 +292,13 @@ fun QkDialog(
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
     shape: Shape = MaterialTheme.shapes.extraLarge,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.97f),
     iconContentColor: Color = MaterialTheme.colorScheme.secondary,
     titleContentColor: Color = MaterialTheme.colorScheme.onSurface,
     textContentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     properties: DialogProperties = DialogProperties(),
 ) {
+    val maxDialogHeight = (LocalConfiguration.current.screenHeightDp * 0.9f).dp
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = properties,
@@ -317,6 +318,7 @@ fun QkDialog(
         Surface(
             modifier = modifier
                 .widthIn(min = 280.dp, max = 560.dp)
+                .heightIn(max = maxDialogHeight)
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
@@ -324,7 +326,8 @@ fun QkDialog(
                 },
             shape = shape,
             color = containerColor,
-            tonalElevation = 6.dp,
+            tonalElevation = 0.dp,
+            shadowElevation = 8.dp,
         ) {
             Column(
                 modifier = Modifier

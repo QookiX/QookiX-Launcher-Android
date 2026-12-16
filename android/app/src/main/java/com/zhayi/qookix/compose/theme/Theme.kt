@@ -141,16 +141,16 @@ private fun retunedSurfaces(
     dark: Boolean,
 ): androidx.compose.material3.ColorScheme {
     val hue = base.primary.toHsl().h
-    // ⚠️ 2026-12-09：0.16 → 0.055。
-    // 0.16 在深色底上生成出来的 surfaceContainerHigh 是 #423930 —— 明显发褐，
-    // 整屏（背景 + 侧栏 + 卡片）叠在一起就是"一片土黄"，比原来的纯灰更难看。
-    // 现在只保留一丝暖调（约 5% 彩度），层次仍然靠明度差，但不会染色。
-    val sat = if (dark) 0.055f else 0.05f
+    // 2026-12-16：氛围层升级后重新调色温。
+    // 0.055 的彩度在带柔光的背景上会显得像一层死灰，看不到主色倾向；
+    // 这里深色提到 0.085、浅色 0.06，并整体提亮一档（背景 0.070），
+    // 既保留暖调层次，又不会像 0.16 那样发褐。
+    val sat = if (dark) 0.085f else 0.06f
     // 索引：0 背景 / 1 侧栏(surface) / 2 低卡 / 3 卡片 / 4 高卡 / 5 最高
     val ladder = if (dark) {
-        floatArrayOf(0.050f, 0.088f, 0.128f, 0.174f, 0.224f, 0.274f)
+        floatArrayOf(0.070f, 0.104f, 0.142f, 0.186f, 0.234f, 0.284f)
     } else {
-        floatArrayOf(0.988f, 0.974f, 0.950f, 0.924f, 0.896f, 0.862f)
+        floatArrayOf(0.988f, 0.972f, 0.948f, 0.922f, 0.892f, 0.858f)
     }
     fun at(i: Int) = Hsl(hue, sat, ladder[i]).toColor()
     return base.copy(

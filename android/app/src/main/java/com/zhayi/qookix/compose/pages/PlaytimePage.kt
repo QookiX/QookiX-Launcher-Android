@@ -1,5 +1,7 @@
 package com.zhayi.qookix.compose.pages
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Timeline
 import com.zhayi.qookix.compose.theme.QkSpacing
 
 import android.content.Context
@@ -158,6 +160,7 @@ fun PlaytimePage(
                 QkEmpty(
                     text = stringResource(R.string.playtime_empty),
                     hint = stringResource(R.string.playtime_empty_hint),
+                    icon = Icons.Filled.Timeline,
                 )
             }
 
@@ -170,7 +173,6 @@ fun PlaytimePage(
                 item {
                     QkCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
                         color = MaterialTheme.colorScheme.primaryContainer,
                         contentPadding = PaddingValues(QkSpacing.xl),
                     ) {
@@ -219,8 +221,6 @@ fun PlaytimePage(
                     item {
                         QkCard(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
                         ) {
                             Text(
                                 text = stringResource(
@@ -301,7 +301,6 @@ private fun InstancePlaytimeRow(inst: InstancePlaytimeUi) {
     QkCard(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {

@@ -94,7 +94,7 @@ fun FrpPage(
             item {
                 com.zhayi.qookix.compose.ui.QkCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
+                    shape = MaterialTheme.shapes.large,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
                     Text(
@@ -123,7 +123,7 @@ fun FrpPage(
             item {
                 com.zhayi.qookix.compose.ui.QkCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
+                    shape = MaterialTheme.shapes.large,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
                     Text(
@@ -192,7 +192,7 @@ fun FrpPage(
                 item {
                     com.zhayi.qookix.compose.ui.QkCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
+                        shape = MaterialTheme.shapes.large,
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {
                         Text(
@@ -220,7 +220,7 @@ fun FrpPage(
                 item {
                     com.zhayi.qookix.compose.ui.QkCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
+                        shape = MaterialTheme.shapes.large,
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {
                         Text(
@@ -342,7 +342,7 @@ private fun FrpTunnelCard(
 ) {
     com.zhayi.qookix.compose.ui.QkCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -486,7 +486,7 @@ fun FrpLoginDialog(
 
                 if (state.userCode.isNotBlank()) {
                     Surface(
-                        shape = MaterialTheme.shapes.medium,
+                        shape = MaterialTheme.shapes.large,
                         color = MaterialTheme.colorScheme.surfaceVariant,
                     ) {
                         Text(

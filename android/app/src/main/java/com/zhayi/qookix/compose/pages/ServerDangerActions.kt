@@ -38,7 +38,7 @@ fun DeleteServerCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = QkSpacing.sm),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f),
     ) {
         Text(

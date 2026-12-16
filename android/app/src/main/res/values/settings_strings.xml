@@ -74,6 +74,16 @@
     <string name="settings_appearance_theme_group">主题</string>
     <string name="settings_appearance_theme_color">主题色</string>
     <string name="settings_appearance_theme_color_desc">主色调，影响按钮、选中态与强调色</string>
+    <string name="settings_appearance_theme_color_dynamic">动态取色</string>
+    <string name="settings_appearance_ambient_glow">背景泛光</string>
+    <string name="settings_appearance_ambient_glow_desc">在背景叠加主题色柔光；关闭后只保留纯色或背景图</string>
+    <string name="settings_appearance_card_effect_group">卡片效果</string>
+    <string name="settings_appearance_background_effect_group">背景效果</string>
+    <string name="settings_appearance_background_brightness">背景亮度</string>
+    <string name="settings_appearance_background_brightness_desc">调整氛围背景与背景图的整体明暗</string>
+    <string name="settings_appearance_card_frosted">磨砂卡片</string>
+    <string name="settings_appearance_card_frosted_desc">卡片透出模糊后的背景并叠加柔光高光；关闭后恢复普通卡片</string>
+    <string name="settings_appearance_card_frosted_strength">磨砂强度</string>
     <string name="settings_appearance_custom_color">自定义颜色</string>
     <string name="settings_appearance_dark_mode">深浅模式</string>
     <string name="settings_appearance_dark_mode_desc">跟随系统，或强制浅色/深色</string>

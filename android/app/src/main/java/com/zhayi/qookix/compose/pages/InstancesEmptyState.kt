@@ -1,5 +1,7 @@
 package com.zhayi.qookix.compose.pages
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +36,7 @@ fun InstancesEmptyState(
     error: String?,
     onRetry: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    onCreate: (() -> Unit)? = null,
 ) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -56,6 +59,9 @@ fun InstancesEmptyState(
                 QkEmpty(
                     text = stringResource(R.string.instances_empty),
                     hint = stringResource(R.string.instances_empty_hint),
+                    icon = Icons.Filled.GridView,
+                    actionText = if (onCreate != null) stringResource(R.string.instances_new) else null,
+                    onAction = onCreate,
                 )
             }
         }

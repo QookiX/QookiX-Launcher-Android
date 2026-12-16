@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -86,14 +87,17 @@ fun QkTabRow(
         val availableDp = maxWidth.value
         val neededDp = labels.size * minTabWidth
 
-        // 容器色统一（三处页面用同一个颜色，避免"又是两套"的观感）
-        val container = MaterialTheme.colorScheme.surfaceContainerLow
+        // 页签栏不画底板：直接浮在全局氛围背景上，避免在页面上方压出一条硬边色带。
+        // 只有横向滚动时的渐隐提示需要一个背景色，用页面底色即可。
+        val container = Color.Transparent
+        val fadeColor = MaterialTheme.colorScheme.background.copy(alpha = 0.92f)
 
         if (neededDp <= availableDp) {
             TabRow(
                 selectedTabIndex = selectedIndex,
                 containerColor = container,
                 indicator = { tabPositions -> QkTabIndicator(tabPositions, selectedIndex, pagerState) },
+                divider = {},
             ) {
                 labels.forEachIndexed { i, label ->
                     QkTab(
@@ -111,6 +115,7 @@ fun QkTabRow(
                     edgePadding = 8.dp,
                     containerColor = container,
                     indicator = { tabPositions -> QkTabIndicator(tabPositions, selectedIndex, pagerState) },
+                    divider = {},
                 ) {
                     labels.forEachIndexed { i, label ->
                         Box(modifier = Modifier.width(minTabWidth.dp)) {
@@ -133,7 +138,7 @@ fun QkTabRow(
                         .height(48.dp)
                         .background(
                             Brush.horizontalGradient(
-                                listOf(container.copy(alpha = 0f), container),
+                                listOf(fadeColor.copy(alpha = 0f), fadeColor),
                             ),
                         ),
                     contentAlignment = Alignment.CenterEnd,

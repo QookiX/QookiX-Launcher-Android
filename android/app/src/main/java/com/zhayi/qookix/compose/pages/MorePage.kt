@@ -91,8 +91,6 @@ fun MorePage(
 internal fun MoreEntryList(entries: List<MoreEntry>, modifier: Modifier = Modifier) {
     QkCard(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
         contentPadding = PaddingValues(0.dp),
     ) {
         entries.forEachIndexed { i, e ->

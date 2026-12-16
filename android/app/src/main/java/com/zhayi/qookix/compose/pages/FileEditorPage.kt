@@ -137,7 +137,7 @@ fun FileEditorPage(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = QkSpacing.sm, vertical = QkSpacing.xs),
-            shape = MaterialTheme.shapes.medium,
+            shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
         ) {

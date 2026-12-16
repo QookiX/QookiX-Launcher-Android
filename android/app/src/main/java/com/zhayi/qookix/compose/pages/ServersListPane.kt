@@ -1,5 +1,8 @@
 package com.zhayi.qookix.compose.pages
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +49,7 @@ internal fun ServersListPane(
     onStopServer: (String) -> Unit,
     onOpenServer: (String) -> Unit,
     onRetry: () -> Unit,
+    onCreateServer: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val paneState = when {
@@ -90,23 +94,23 @@ internal fun ServersListPane(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = if (query.isNotBlank() && state.servers.isNotEmpty())
-                            stringResource(R.string.multiplayer_search_no_result)
-                        else stringResource(R.string.multiplayer_empty_servers_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.height(QkSpacing.xs))
-                    if (query.isBlank()) {
-                        Text(
-                            text = stringResource(R.string.multiplayer_empty_servers_desc),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                val noResult = query.isNotBlank() && state.servers.isNotEmpty()
+                com.zhayi.qookix.compose.ui.QkEmpty(
+                    text = if (noResult) stringResource(R.string.multiplayer_search_no_result)
+                    else stringResource(R.string.multiplayer_empty_servers_title),
+                    hint = if (!noResult) stringResource(R.string.multiplayer_empty_servers_desc) else null,
+                    icon = if (!noResult) {
+                        Icons.Filled.Dns
+                    } else {
+                        Icons.Filled.Search
+                    },
+                    actionText = if (!noResult && onCreateServer != null) {
+                        stringResource(R.string.multiplayer_new_server)
+                    } else {
+                        null
+                    },
+                    onAction = if (!noResult) onCreateServer else null,
+                )
             }
 
             ServersPaneState.Content -> LazyColumn(

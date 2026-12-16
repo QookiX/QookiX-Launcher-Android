@@ -70,6 +70,16 @@
     <string name="settings_appearance_theme_group">"Theme"</string>
     <string name="settings_appearance_theme_color">"Theme color"</string>
     <string name="settings_appearance_theme_color_desc">"Accent color for buttons, selection and highlights"</string>
+    <string name="settings_appearance_theme_color_dynamic">"Dynamic color"</string>
+    <string name="settings_appearance_ambient_glow">"Ambient glow"</string>
+    <string name="settings_appearance_ambient_glow_desc">"Overlay soft theme-colored light on the background; turn off to keep only the flat color or wallpaper"</string>
+    <string name="settings_appearance_card_effect_group">"Card effect"</string>
+    <string name="settings_appearance_background_effect_group">"Background effect"</string>
+    <string name="settings_appearance_background_brightness">"Background brightness"</string>
+    <string name="settings_appearance_background_brightness_desc">"Adjust overall brightness of the ambient background and wallpaper"</string>
+    <string name="settings_appearance_card_frosted">"Frosted cards"</string>
+    <string name="settings_appearance_card_frosted_desc">"Let cards show the blurred background with a soft glass sheen; turn off for standard cards"</string>
+    <string name="settings_appearance_card_frosted_strength">"Frosted strength"</string>
     <string name="settings_appearance_custom_color">"Custom color"</string>
     <string name="settings_appearance_dark_mode">"Light/dark mode"</string>
     <string name="settings_appearance_dark_mode_desc">"Follow system, or force light/dark"</string>

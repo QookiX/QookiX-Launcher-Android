@@ -8,20 +8,17 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -30,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +50,8 @@ internal fun LauncherTopBar(
     onBack: (() -> Unit)?,
     onCreateInstance: () -> Unit,
     onOpenAccount: () -> Unit,
+    /** 横屏/平板：使用 48dp 紧凑顶栏，把高度让给内容（384dp 横屏里 16dp 很可观）。 */
+    compact: Boolean = false,
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val barResolvedTitle = title ?: when {
@@ -62,113 +62,142 @@ internal fun LauncherTopBar(
     }
     val titleShift = with(LocalDensity.current) { 12.dp.roundToPx() }
     val barTitle = BarTitle(current, barResolvedTitle, titleContent)
-    TopAppBar(
-        navigationIcon = {
-            AnimatedContent(
-                targetState = onBack != null,
-                transitionSpec = {
-                    if (!QkMotionPolicy.animationsEnabled) {
-                        EnterTransition.None togetherWith ExitTransition.None
-                    } else {
-                        (slideInHorizontally(QookiX.fastSpatialSpec()) { it / 2 } +
-                            fadeIn(QookiX.fastEffectsSpec())) togetherWith
-                            (slideOutHorizontally(QookiX.fastEffectsSpec()) { -it / 2 } +
-                                fadeOut(QookiX.fastEffectsSpec()))
-                    }
-                },
-                label = "barIcon",
-            ) { hasBack ->
-                if (hasBack) {
-                    QkIconButton(
-                        icon = Icons.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.shell_action_back),
-                        onClick = { onBack?.invoke() },
-                    )
+
+    val navigationIcon: @Composable () -> Unit = {
+        AnimatedContent(
+            targetState = onBack != null,
+            transitionSpec = {
+                if (!QkMotionPolicy.animationsEnabled) {
+                    EnterTransition.None togetherWith ExitTransition.None
                 } else {
-                    Spacer(Modifier.width(QkSpacing.xxs))
+                    (slideInHorizontally(QookiX.fastSpatialSpec()) { it / 2 } +
+                        fadeIn(QookiX.fastEffectsSpec())) togetherWith
+                        (slideOutHorizontally(QookiX.fastEffectsSpec()) { -it / 2 } +
+                            fadeOut(QookiX.fastEffectsSpec()))
                 }
+            },
+            label = "barIcon",
+        ) { hasBack ->
+            if (hasBack) {
+                QkIconButton(
+                    icon = Icons.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.shell_action_back),
+                    onClick = { onBack?.invoke() },
+                )
+            } else {
+                Spacer(Modifier.width(QkSpacing.xxs))
             }
-        },
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (current == NavDestination.Browse || (titleContent == null && barResolvedTitle.isNotEmpty())) {
-                    Text(
-                        text = "QookiX",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.width(QkSpacing.md))
-                }
-                AnimatedContent(
-                    targetState = barTitle,
-                    contentKey = { it.transitionKey },
-                    modifier = Modifier.clipToBounds(),
-                    contentAlignment = Alignment.CenterStart,
-                    transitionSpec = {
-                        val transition = if (QkMotionPolicy.animationsEnabled) {
-                            (slideInHorizontally(QookiX.fastSpatialSpec()) { titleShift } +
-                                fadeIn(QookiX.fastEffectsSpec())) togetherWith
-                                (slideOutHorizontally(QookiX.fastEffectsSpec()) { -titleShift } +
-                                    fadeOut(QookiX.fastEffectsSpec()))
-                        } else {
-                            EnterTransition.None togetherWith ExitTransition.None
-                        }
-                        transition.using(null)
-                    },
-                    label = "barTitle",
-                ) { shown ->
-                    val body = shown.content
-                    if (body != null) {
-                        body()
-                    } else if (shown.text.isNotEmpty()) {
-                        // 页面按钮在自己的过渡内容里测量，避免挤压其他页面的工具栏。
-                        val showCreate = shown.destination == NavDestination.Instances && current == shown.destination
-                        Row(
-                            modifier = if (showCreate) Modifier.fillMaxWidth() else Modifier,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = shown.text,
-                                modifier = if (showCreate) Modifier.weight(1f) else Modifier,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        }
+    }
+
+    val titleSlot: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (current == NavDestination.Browse || (titleContent == null && barResolvedTitle.isNotEmpty())) {
+                Text(
+                    text = "QookiX",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.width(QkSpacing.md))
+            }
+            AnimatedContent(
+                targetState = barTitle,
+                contentKey = { it.transitionKey },
+                modifier = Modifier.clipToBounds(),
+                contentAlignment = Alignment.CenterStart,
+                transitionSpec = {
+                    val transition = if (QkMotionPolicy.animationsEnabled) {
+                        (slideInHorizontally(QookiX.fastSpatialSpec()) { titleShift } +
+                            fadeIn(QookiX.fastEffectsSpec())) togetherWith
+                            (slideOutHorizontally(QookiX.fastEffectsSpec()) { -titleShift } +
+                                fadeOut(QookiX.fastEffectsSpec()))
+                    } else {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    }
+                    transition.using(null)
+                },
+                label = "barTitle",
+            ) { shown ->
+                val body = shown.content
+                if (body != null) {
+                    body()
+                } else if (shown.text.isNotEmpty()) {
+                    // 页面按钮在自己的过渡内容里测量，避免挤压其他页面的工具栏。
+                    val showCreate = shown.destination == NavDestination.Instances && current == shown.destination
+                    Row(
+                        modifier = if (showCreate) Modifier.fillMaxWidth() else Modifier,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = shown.text,
+                            modifier = if (showCreate) Modifier.weight(1f) else Modifier,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = if (compact) {
+                                MaterialTheme.typography.titleSmall
+                            } else {
+                                MaterialTheme.typography.titleMedium
+                            },
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (showCreate) {
+                            QkButton(
+                                text = stringResource(R.string.instances_new),
+                                onClick = onCreateInstance,
+                                tone = QkButtonTone.Tonal,
+                                icon = Icons.Filled.Add,
+                                compact = true,
                             )
-                            if (showCreate) {
-                                QkButton(
-                                    text = stringResource(R.string.instances_new),
-                                    onClick = onCreateInstance,
-                                    tone = QkButtonTone.Tonal,
-                                    icon = Icons.Filled.Add,
-                                    compact = true,
-                                )
-                            }
                         }
                     }
                 }
             }
-        },
-        actions = {
-            // 账号入口固定最右（对齐旧界面「顶栏右侧是账号」的位置语义）
-            QkIconButton(
-                icon = Icons.Filled.AccountCircle,
-                contentDescription = stringResource(R.string.shell_action_account),
-                onClick = onOpenAccount,
-            )
-        },
-        scrollBehavior = scrollBehavior,
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.background,
-            // 滚动时也不再变成一块更亮的色块 —— 那会在内容上方压出一条"假分隔"，
-            // 和 ZL2 那种「顶栏完全融进背景」相反。
-            scrolledContainerColor = MaterialTheme.colorScheme.background,
-            // 标题用次级色（灰），和 ZL2 一致：焦点留给内容
-            titleContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        ),
-    )
+        }
+    }
+
+    val actions: @Composable () -> Unit = {
+        // 账号入口固定最右（对齐旧界面「顶栏右侧是账号」的位置语义）
+        QkIconButton(
+            icon = Icons.Filled.AccountCircle,
+            contentDescription = stringResource(R.string.shell_action_account),
+            onClick = onOpenAccount,
+        )
+    }
+
+    if (compact) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .padding(horizontal = QkSpacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            navigationIcon()
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = QkSpacing.xxs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                titleSlot()
+            }
+            actions()
+        }
+    } else {
+        TopAppBar(
+            navigationIcon = navigationIcon,
+            title = titleSlot,
+            actions = { actions() },
+            scrollBehavior = scrollBehavior,
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = Color.Transparent,
+                scrolledContainerColor = Color.Transparent,
+                titleContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+        )
+    }
 }
 
 /** 顶栏标题（i18n：取自 string 资源）。 */

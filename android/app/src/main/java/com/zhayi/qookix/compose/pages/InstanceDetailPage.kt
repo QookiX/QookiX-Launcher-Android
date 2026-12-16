@@ -421,7 +421,7 @@ internal fun InstanceDetailPage(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.xxs),
-                shape = MaterialTheme.shapes.medium,
+                shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 contentPadding = PaddingValues(start = QkSpacing.md, end = QkSpacing.xs, top = QkSpacing.xs, bottom = QkSpacing.xs),
             ) {
@@ -463,7 +463,7 @@ internal fun InstanceDetailPage(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.xxs),
-                shape = MaterialTheme.shapes.medium,
+                shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.errorContainer,
                 contentPadding = PaddingValues(start = QkSpacing.md, end = QkSpacing.xs, top = QkSpacing.xs, bottom = QkSpacing.xs),
             ) {
@@ -695,7 +695,7 @@ private fun SavesTab(
             items(state.worlds, key = { it.name }) { w ->
                 QkCard(
                     modifier = Modifier.fillMaxWidth().animateItem(),
-                    shape = MaterialTheme.shapes.medium,
+                    shape = MaterialTheme.shapes.large,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -921,7 +921,7 @@ private fun KeysTab(
                 QkCard(
                     onClick = { onSelect(l.name) },
                     modifier = Modifier.fillMaxWidth().animateItem(),
-                    shape = MaterialTheme.shapes.medium,
+                    shape = MaterialTheme.shapes.large,
                     color = if (l.current) {
                         MaterialTheme.colorScheme.secondaryContainer
                     } else {
@@ -1261,7 +1261,7 @@ private fun FilesTab(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.xs),
-                shape = MaterialTheme.shapes.medium,
+                shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
                 Text(
@@ -1783,7 +1783,7 @@ private fun CrashTab(
         items(state.crashLogs, key = { it }) { name ->
             QkCard(
                 modifier = Modifier.fillMaxWidth().animateItem(),
-                shape = MaterialTheme.shapes.medium,
+                shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.errorContainer,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

@@ -292,6 +292,7 @@ private fun ServersTab(
             onStopServer = onStopServer,
             onOpenServer = onOpenServer,
             onRetry = onRetry,
+            onCreateServer = onCreateServer,
             modifier = Modifier,
         )
     }
@@ -309,8 +310,6 @@ internal fun ServerCard(
     com.zhayi.qookix.compose.ui.QkCard(
         onClick = onOpen,
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // 运行状态指示点（MD3：用色点表示状态，比文字徽标更直观）

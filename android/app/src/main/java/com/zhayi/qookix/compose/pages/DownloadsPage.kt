@@ -1,5 +1,7 @@
 package com.zhayi.qookix.compose.pages
 
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DownloadDone
 import com.zhayi.qookix.compose.theme.QkSpacing
 
 import androidx.compose.foundation.layout.Arrangement
@@ -129,6 +131,11 @@ fun DownloadsPage(
                             QkEmpty(
                                 text = if (tab == DownloadsTab.Active) stringResource(R.string.download_empty_active)
                                 else stringResource(R.string.download_empty_finished),
+                                icon = if (tab == DownloadsTab.Active) {
+                                    Icons.Filled.Download
+                                } else {
+                                    Icons.Filled.DownloadDone
+                                },
                             )
                         }
                     } else {
@@ -159,8 +166,6 @@ internal fun TaskCard(t: TaskUi, modifier: Modifier = Modifier, onCancel: () -> 
     val hasDetail = t.stage.isNotBlank() || t.bytesTotal > 0 || t.fileTotal > 0 || t.stepTotal > 0
     QkCard(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
