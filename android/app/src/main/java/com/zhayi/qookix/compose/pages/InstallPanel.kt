@@ -85,7 +85,7 @@ fun InstallPanel(
                         v = v,
                         selected = state.selectedVersion == v.id,
                         onClick = { onSelectVersion(v.id) },
-                        modifier = Modifier.padding(bottom = QkSpacing.xxs),
+                        modifier = Modifier.animateItem().padding(bottom = QkSpacing.xxs),
                     )
                 }
             }

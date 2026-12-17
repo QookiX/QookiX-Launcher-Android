@@ -35,6 +35,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
+import android.os.Build
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -112,6 +115,34 @@ fun QkCard(
 fun qkFrostedSurfaceColor(@Suppress("UNUSED_PARAMETER") color: Color): Color = Color.Transparent
 
 /**
+ * 自绘卡片使用的磨砂 Surface 容器：与 [QkCard] 共享同一套底色/磨砂过渡与描边，
+ * content 为 BoxScope，适合原有直接用 Surface 搭建的自定义布局。
+ */
+@Composable
+fun QkFrostedSurface(
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(QkRadius.card),
+    color: Color = MaterialTheme.colorScheme.surfaceContainer,
+    border: BorderStroke? = BorderStroke(
+        width = 1.dp,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f),
+    ),
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Surface(
+        modifier = modifier.clip(shape),
+        shape = shape,
+        color = qkFrostedSurfaceColor(color),
+        border = border,
+    ) {
+        Box {
+            QkFrostedCardLayers(shape, color)
+            content()
+        }
+    }
+}
+
+/**
  * 非 QkCard 的自绘卡片可在内容 Box 最底层调用，复用同一套
  * 普通底色 ↔ 磨砂背景/暗色底/高光的过渡层。
  * [baseColor] 传卡片原本的表面色，用于判断是否是中性卡并保持语义彩色卡不变色。
@@ -124,6 +155,13 @@ fun BoxScope.QkFrostedCardLayers(shape: Shape, baseColor: Color) {
         label = "cardFrost",
     )
     val strength = UiPrefs.cardFrostedStrength.coerceIn(0, 100) / 100f
+    val context = LocalContext.current
+    // Android 12 以下不支持 Compose 的 RenderEffect 模糊；低内存设备也主动降级，
+    // 避免多张全屏背景副本的 GPU 模糊把低端机拖慢。
+    val blurSupported = remember(context) {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && am?.isLowRamDevice != true
+    }
     if (frost < 0.999f) {
         Box(
             modifier = Modifier
@@ -133,9 +171,9 @@ fun BoxScope.QkFrostedCardLayers(shape: Shape, baseColor: Color) {
         )
     }
     if (frost > 0.001f) {
-        QkFrostedUnderlay(Modifier.matchParentSize(), shape, strength, frost)
+        if (blurSupported) QkFrostedUnderlay(Modifier.matchParentSize(), shape, strength, frost)
         // 压在模糊底图上的磨砂底色：深色主题用背景色压暗，避免卡片比周围背景更亮
-        val tint = qkFrostedTintColor(baseColor, strength)
+        val tint = qkFrostedTintColor(baseColor, strength, opaqueFallback = !blurSupported)
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -147,7 +185,7 @@ fun BoxScope.QkFrostedCardLayers(shape: Shape, baseColor: Color) {
 }
 
 @Composable
-private fun qkFrostedTintColor(baseColor: Color, strength: Float): Color {
+private fun qkFrostedTintColor(baseColor: Color, strength: Float, opaqueFallback: Boolean = false): Color {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.background.luminance() < 0.5f
     // 中性表面（默认 surfaceContainer 等）走主题化压暗；语义彩色卡保留自己的色相
@@ -157,7 +195,9 @@ private fun qkFrostedTintColor(baseColor: Color, strength: Float): Color {
     } else {
         baseColor
     }
-    val alpha = if (neutral) {
+    val alpha = if (opaqueFallback) {
+        if (neutral) 0.92f else 0.95f
+    } else if (neutral) {
         if (dark) 0.48f + 0.26f * strength else 0.58f + 0.22f * strength
     } else {
         0.78f + 0.14f * strength

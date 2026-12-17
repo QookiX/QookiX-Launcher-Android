@@ -686,11 +686,11 @@ fun PageHost(
             .fillMaxSize()
             .onGloballyPositioned { contentOrigin = it.localToWindow(Offset.Zero) },
     ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .clipToBounds()
-            .qkPageLayer(pageTransition),
+    com.zhayi.qookix.compose.motion.QkPageTransitionHost(
+        dest = dest,
+        kind = transitionKind,
+        pageTransition = pageTransition,
+        modifier = Modifier.fillMaxSize(),
     ) {
     when (dest) {
             NavDestination.Home -> HomeRoute(

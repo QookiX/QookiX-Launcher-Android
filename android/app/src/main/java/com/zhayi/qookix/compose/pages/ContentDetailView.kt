@@ -451,7 +451,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.taskItems(
     }
     tasks.forEach { t ->
         item(key = "__task_${t.id}__") {
-            TaskCard(t, onCancel = { onCancelTask(t.id) })
+            TaskCard(t, modifier = Modifier.animateItem(), onCancel = { onCancelTask(t.id) })
         }
     }
 }

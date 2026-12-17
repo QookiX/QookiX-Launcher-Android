@@ -303,7 +303,7 @@ private fun ConsoleTab(
         // 陶瓦联机已移到「服务器设置」tab（2026-10-18）：
         // 用户要求「对外开放陶瓦联机的这四个给它放到服务器设置里，而不是这儿」。
 
-        Surface(
+        com.zhayi.qookix.compose.ui.QkFrostedSurface(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
