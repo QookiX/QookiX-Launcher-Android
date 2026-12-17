@@ -240,10 +240,12 @@ fun QkBottomSheetDialog(
         ),
     ) {
         var shown by remember { mutableStateOf(!animations) }
-        LaunchedEffect(rendered) { if (animations) shown = true }
-        // 关闭时先播退场，再让 Dialog 真正离开组合
+        // 关闭时先播退场再移除 Dialog；重开时也要把 shown 拉回 true，
+        // 否则在退场 200ms 内快速重开会卡在透明/偏移状态。
         LaunchedEffect(visible) {
-            if (!visible) {
+            if (visible) {
+                shown = true
+            } else {
                 shown = false
                 if (animations) delay(200)
                 rendered = false
