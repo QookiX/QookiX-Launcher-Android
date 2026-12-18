@@ -62,11 +62,11 @@ public class ControlSubButton extends ControlButton {
 
     @Override
     public void removeButton() {
-        parentDrawer.drawerData.buttonProperties.remove(getProperties());
-        parentDrawer.drawerData.buttonProperties.remove(getProperties());
-        parentDrawer.buttons.remove(this);
-
-        parentDrawer.syncButtons();
+        if (parentDrawer != null) {
+            parentDrawer.drawerData.buttonProperties.remove(getProperties());
+            parentDrawer.buttons.remove(this);
+            parentDrawer.syncButtons();
+        }
 
         super.removeButton();
     }

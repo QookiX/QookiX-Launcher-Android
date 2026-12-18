@@ -98,6 +98,7 @@ public class ControlHandleView extends View {
     public void hide(){
         if(mView != null)
             mView.getControlView().getViewTreeObserver().removeOnPreDrawListener(mPositionListener);
+        mView = null;
         setVisibility(GONE);
     }
 }

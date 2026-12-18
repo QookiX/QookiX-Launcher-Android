@@ -128,8 +128,13 @@ public class ControlJoystick extends JoystickView implements ControlInterface {
 
     @Override
     public void removeButton() {
-        getControlLayoutParent().getLayout().mJoystickDataList.remove(getProperties());
-        getControlLayoutParent().removeView(this);
+        ControlLayout layout = getControlLayoutParent();
+        if (layout == null) return;
+        if (layout.getLayout() != null) {
+            layout.getLayout().mJoystickDataList.remove(getProperties());
+        }
+        layout.removeView(this);
+        layout.setModified(true);
     }
 
     @Override

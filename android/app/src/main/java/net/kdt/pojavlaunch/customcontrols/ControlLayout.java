@@ -566,6 +566,10 @@ public class ControlLayout extends FrameLayout implements GrabListener {
         if (!(child instanceof ControlInterface)) return;
         ((ControlInterface) child).cancelControlInput();
         mButtons = null;
+        // 选中的控件被删掉后，悬浮操作条与缩放手柄还持有它的引用；
+        // 先清掉，避免下一次绘制/触摸再访问已移除的视图。
+        if (mActionRow != null) mActionRow.setFollowedButton(null);
+        if (mHandleView != null) mHandleView.hide();
         if (mControlDialog == null) return;
         mControlDialog.disappearColor();
         mControlDialog.disappear(false);

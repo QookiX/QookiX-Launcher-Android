@@ -189,12 +189,17 @@ public class ControlDrawer extends ControlButton {
     @Override
     public void removeButton() {
         ControlLayout layout = getControlLayoutParent();
-        for(ControlSubButton subButton : buttons){
+        if (layout == null) return;
+        for(ControlSubButton subButton : new ArrayList<>(buttons)){
             layout.removeView(subButton);
         }
+        buttons.clear();
 
-        layout.getLayout().mDrawerDataList.remove(getDrawerData());
+        if (layout.getLayout() != null) {
+            layout.getLayout().mDrawerDataList.remove(getDrawerData());
+        }
         layout.removeView(this);
+        layout.setModified(true);
     }
 
 }
