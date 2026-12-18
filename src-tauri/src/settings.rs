@@ -40,7 +40,6 @@ pub fn data_dir_sync() -> Option<String> {
         dirs::data_dir().map(|d| d.join("Qookix").to_string_lossy().to_string())
     }
 }
-
 /// 实例目录的**新**名字（2026-10-17 从 `instances` 改为 `game`）。
 ///
 /// 为什么改：`instances` 对用户不直观。别的启动器（PojavLauncher / HMCL）用
@@ -48,7 +47,6 @@ pub fn data_dir_sync() -> Option<String> {
 /// `Context.getFilesDir()` 的标准路径，且沙箱已经隔离，`.` 前缀无意义），
 /// 但至少可以叫 `game` —— 比 `instances` 短、直白。
 pub const GAME_DIR_NAME: &str = "game";
-
 /// 实例目录的**旧**名字。保留只为**兼容读取**（老用户数据还在 `instances/`）。
 ///
 /// 迁移策略（用户确认的方案 B）：
@@ -424,6 +422,7 @@ pub async fn get_settings() -> Result<Settings> {
             dismissed_update_version: raw_str(&settings, &["dismissed_update_version", "dismissedUpdateVersion"]),
             auto_update: raw_bool(&settings, &["auto_update", "autoUpdate"], true),
             update_source: raw_str(&settings, &["update_source", "updateSource"]).unwrap_or_else(|| "auto".into()),
+            github_mirrors: crate::mirror::custom_github_mirrors_from_map(&settings),
             // 默认横屏：与 ComposeMainActivity.applyStoredOrientation 的兜底值保持一致。
             // 两边不一致会出现「启动时先横屏、settings 回来后又被转成竖屏」的闪动，
             // 全新安装（settings.json 不存在）时尤其明显。
@@ -477,6 +476,7 @@ pub async fn get_settings() -> Result<Settings> {
             dismissed_update_version: None,
             auto_update: true,
             update_source: "auto".to_string(),
+            github_mirrors: Vec::new(),
             sidebar_width: 168,
             orientation: "landscape".to_string(),
             update_channel: "stable".to_string(),

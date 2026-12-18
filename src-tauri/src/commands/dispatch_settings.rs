@@ -24,6 +24,7 @@ pub(crate) const HANDLED: &[&str] = &[
     "test_proxy",
     "test_mirror",
     "list_mirrors",
+    "list_github_mirrors",
     "auto_detect_memory",
     "device_available_memory_mb",
     "battery_unrestricted",
@@ -93,6 +94,7 @@ async fn run(cmd: &str, p: &Value) -> String {
             }
         }
         "list_mirrors" => ok(list_mirrors()),
+        "list_github_mirrors" => ok(crate::mirror::github_mirrors_info()),
         "log_debug" => {
             log_debug(sarg(p, &["msg", "message"]).unwrap_or_default());
             ok(())

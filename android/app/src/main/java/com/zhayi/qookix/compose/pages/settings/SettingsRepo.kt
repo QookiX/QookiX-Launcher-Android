@@ -132,6 +132,17 @@ class SettingsRepo(private val api: QookixApi) {
     private fun int(json: JSONObject, camel: String, snake: String, def: Int): Int =
         (pick(json, camel, snake)?.toIntOrNull()) ?: def
 
+    private fun strList(json: JSONObject, camel: String, snake: String): List<String> {
+        val arr = when {
+            json.has(camel) -> json.optJSONArray(camel)
+            json.has(snake) -> json.optJSONArray(snake)
+            else -> null
+        } ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            arr.optString(i).trim().takeIf { it.isNotEmpty() }
+        }
+    }
+
     /** 解析设置。只取本阶段用到的字段，其余保持默认。 */
     fun parse(json: JSONObject): SettingsUiState {
         return SettingsUiState(
@@ -177,6 +188,7 @@ class SettingsRepo(private val api: QookixApi) {
             autoUpdate = bool(json, "autoUpdate", "auto_update", true),
             // 默认 auto：镜像 → 官方，镜像挂了自动回落官方（见 Rust mirror::GithubSource）
             updateSource = str(json, "updateSource", "update_source", "auto"),
+            githubMirrors = strList(json, "githubMirrors", "github_mirrors"),
 
             // 游戏
             memoryMode = str(json, "memoryMode", "memory_mode", "auto"),

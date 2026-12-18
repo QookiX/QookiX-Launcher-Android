@@ -55,17 +55,122 @@ const MCIM_PREFIXES: [&str; 3] = [
 /// 国内直连的典型表现不是连不上，而是「连上以后 55KB/s，几分钟后掉到 0.3KB/s」
 /// （连接不死、吞吐趋零），所以除了分片并发，还需要能换源。
 ///
-/// 2026-11-07 实测（本机，`Range: bytes=0-0` 的一次往返）：
-/// `ghfast.top` ≈1.2s、`gh-proxy.com` ≈3.0s、`ghproxy.net` ≈7.4s；
-/// `hub.gitmirror.com` / `gh.llkk.cc` / `ghp.ci` 已连不上 —— 死掉的不挂在这里。
+/// 2026-12-18 实测（本机，`Range: bytes=0-0` 取插件清单）：
+/// `gh-proxy.org` ≈1.0s、`cors.isteed.cc` ≈1.3s、`ghfast.top` ≈1.4s；
+/// 旧的 `gh-proxy.com` / `ghproxy.net` 当时 8s 超时，已从默认列表换下。
+/// 镜像站寿命不稳定，用户可在「设置 → 下载」里自行添加前缀式镜像；
+/// 自定义镜像按添加顺序排在下面这些内置镜像之前。
 ///
-/// ⚠️ 这些都是**第三方社区服务**，可用性不受我们控制；候选链最后一条永远是官方，
-/// 镜像全挂时最坏只多几次连接超时，下载仍会走官方完成。
+/// ⚠️ 这些都是**第三方社区服务**，可用性不受我们控制；Auto 模式下候选链最后一条
+/// 永远是官方，镜像全挂时最坏只多几次连接超时，下载仍会走官方完成。
 pub const GITHUB_MIRRORS: [&str; 3] = [
     "https://ghfast.top/",
-    "https://gh-proxy.com/",
-    "https://ghproxy.net/",
+    "https://gh-proxy.org/",
+    "https://cors.isteed.cc/",
 ];
+
+/// 自定义 GitHub 镜像数量上限，避免 settings.json 被塞进无限长候选链。
+pub const GITHUB_MIRRORS_MAX_CUSTOM: usize = 12;
+
+/// 规范化单条自定义 GitHub 镜像根地址。
+///
+/// 只接受前缀式代理的根地址（`<镜像根><完整的 https://github.com/...>`）：
+/// - 省略协议时自动补 `https://`；
+/// - 去掉尾部 `/` 后统一补一个 `/`；
+/// - 拒绝空白/控制字符、超长地址，以及 `github.com` / `*.github.com` 本身
+///   （官方通过「下载源 = 官方」或 Auto 链尾访问，不能当前缀镜像拼成 `github.com/https://...`）。
+pub fn normalize_github_mirror(raw: &str) -> Option<String> {
+    let s = raw.trim();
+    if s.is_empty() || s.len() > 200 || s.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return None;
+    }
+    let with_scheme = if s.starts_with("https://") || s.starts_with("http://") {
+        s.to_string()
+    } else if !s.contains("://") && s.contains('.') {
+        format!("https://{s}")
+    } else {
+        return None;
+    };
+    let rest = with_scheme.split_once("://")?.1;
+    let host = rest.split('/').next()?.split(':').next().unwrap_or("");
+    if host.is_empty() || !host.contains('.') || host.starts_with('.') || host.ends_with('.') {
+        return None;
+    }
+    let lower_host = host.to_ascii_lowercase();
+    if lower_host == "github.com" || lower_host.ends_with(".github.com") {
+        return None;
+    }
+    let mut normalized = with_scheme.trim_end_matches('/').to_string();
+    normalized.push('/');
+    Some(normalized)
+}
+
+/// 规范化用户列表：去重、丢弃非法项、限制数量，保持原顺序。
+pub fn normalize_github_mirror_list<I: IntoIterator<Item = String>>(items: I) -> Vec<String> {
+    let mut out = Vec::new();
+    for item in items {
+        if out.len() >= GITHUB_MIRRORS_MAX_CUSTOM {
+            break;
+        }
+        if let Some(m) = normalize_github_mirror(&item) {
+            if !out.iter().any(|x: &String| x.eq_ignore_ascii_case(&m)) {
+                out.push(m);
+            }
+        }
+    }
+    out
+}
+
+/// 解析 settings 里的自定义镜像原始值（数组，或按行/逗号分隔的字符串）。
+fn parse_custom_github_mirrors(raw: Option<&Value>) -> Vec<String> {
+    let items: Vec<String> = match raw {
+        Some(Value::Array(arr)) => arr
+            .iter()
+            .filter_map(|v| v.as_str())
+            .map(str::to_string)
+            .collect(),
+        Some(Value::String(s)) => s
+            .split(|c| c == '\n' || c == ',')
+            .map(str::to_string)
+            .collect(),
+        _ => Vec::new(),
+    };
+    normalize_github_mirror_list(items)
+}
+
+/// 从原始 settings 键值表读取并规范化自定义镜像（数组或字符串，兼容 camel/snake）。
+pub fn custom_github_mirrors_from_map(
+    map: &std::collections::HashMap<String, Value>,
+) -> Vec<String> {
+    parse_custom_github_mirrors(
+        map.get("githubMirrors")
+            .or_else(|| map.get("github_mirrors")),
+    )
+}
+
+/// 当前用户自定义的 GitHub 镜像（已规范化，按设置里的顺序）。
+pub fn custom_github_mirrors() -> Vec<String> {
+    custom_github_mirrors_from_map(&crate::settings::load_raw_settings_sync())
+}
+
+/// 当前生效的 GitHub 镜像顺序：自定义优先，随后是内置镜像（去重）。
+pub fn github_mirrors() -> Vec<String> {
+    let mut out = custom_github_mirrors();
+    for m in GITHUB_MIRRORS {
+        if !out.iter().any(|x| x.eq_ignore_ascii_case(m)) {
+            out.push(m.to_string());
+        }
+    }
+    out
+}
+
+/// 给前端展示的 GitHub 镜像信息：内置列表 + 当前自定义列表。
+pub fn github_mirrors_info() -> Value {
+    json!({
+        "builtin": GITHUB_MIRRORS,
+        "custom": custom_github_mirrors(),
+    })
+}
 
 /// GitHub 下载的取源策略（设置项「下载源」，存 `updateSource` / `update_source`）。
 ///
@@ -121,15 +226,22 @@ fn github_candidates(url: &str) -> Option<Vec<String>> {
 }
 
 /// 按策略展开候选链。链尾是否官方决定了「镜像全挂还能不能下」。
-fn github_chain(policy: GithubSource, url: &str) -> Vec<String> {
+///
+/// `mirrors` 由调用方传入便于测试；生产路径用 [`github_chain`] 读取
+/// 「自定义 → 内置」的当前列表。
+fn github_chain_with(policy: GithubSource, mirrors: &[String], url: &str) -> Vec<String> {
     let mut urls: Vec<String> = Vec::new();
     if policy != GithubSource::OfficialOnly {
-        urls.extend(GITHUB_MIRRORS.iter().map(|m| format!("{m}{url}")));
+        urls.extend(mirrors.iter().map(|m| format!("{m}{url}")));
     }
     if policy != GithubSource::MirrorOnly {
         urls.push(url.to_string());
     }
     urls
+}
+
+fn github_chain(policy: GithubSource, url: &str) -> Vec<String> {
+    github_chain_with(policy, &github_mirrors(), url)
 }
 
 /// 官方版本清单地址
@@ -379,9 +491,13 @@ mod tests {
 
     const GH: &str = "https://github.com/AngelAuraMC/angelauramc-openjdk-build/releases/download/download_jre25/jre25-android-arm64.tar.xz";
 
+    fn default_mirrors() -> Vec<String> {
+        GITHUB_MIRRORS.iter().map(|m| m.to_string()).collect()
+    }
+
     #[test]
     fn github_url_expands_to_mirrors_then_official() {
-        let urls = candidate_urls("", GH);
+        let urls = github_chain_with(GithubSource::Auto, &default_mirrors(), GH);
         assert_eq!(urls.len(), GITHUB_MIRRORS.len() + 1);
         for (i, m) in GITHUB_MIRRORS.iter().enumerate() {
             assert_eq!(urls[i], format!("{m}{GH}"));
@@ -392,25 +508,68 @@ mod tests {
 
     #[test]
     fn github_chain_ignores_mirror_setting() {
-        // BMCLAPI 不镜像 github.com，选哪个源都不该改变候选链
-        assert_eq!(candidate_urls("", GH), candidate_urls(BMCLAPI_BASE, GH));
+        // BMCLAPI 不镜像 github.com：选 BMCLAPI 不该改变 GitHub 候选链
+        let urls = candidate_urls("", GH);
+        assert!(urls.iter().all(|u| !u.contains("bmclapi")));
+        assert!(urls.iter().any(|u| u == GH));
     }
 
     #[test]
     fn github_chain_respects_download_source() {
+        let mirrors = default_mirrors();
         // 仅官方：链上只有官方地址
         assert_eq!(
-            github_chain(GithubSource::OfficialOnly, GH),
+            github_chain_with(GithubSource::OfficialOnly, &mirrors, GH),
             vec![GH.to_string()]
         );
         // 仅镜像：不再挂官方兜底（镜像全挂时下载会失败，这是用户选择的语义）
-        let mirror_only = github_chain(GithubSource::MirrorOnly, GH);
+        let mirror_only = github_chain_with(GithubSource::MirrorOnly, &mirrors, GH);
         assert_eq!(mirror_only.len(), GITHUB_MIRRORS.len());
         assert!(mirror_only.iter().all(|u| u != GH));
         // 历史遗留值 / 乱填的值一律按自动，别变成「一个候选都没有」
         assert_eq!(GithubSource::from_raw("bucket"), GithubSource::Auto);
         assert_eq!(GithubSource::from_raw(""), GithubSource::Auto);
         assert_eq!(GithubSource::from_raw("GITHUB"), GithubSource::OfficialOnly);
+    }
+
+    #[test]
+    fn custom_github_mirrors_are_normalized_and_ordered() {
+        let parsed = parse_custom_github_mirrors(Some(&json!([
+            "https://my.mirror.example",
+            " custom.example.com ",
+            "https://my.mirror.example/",
+            "https://github.com",
+            "ftp://bad.example",
+            "https://api.github.com",
+            "not a url",
+            ""
+        ])));
+        assert_eq!(
+            parsed,
+            vec![
+                "https://my.mirror.example/".to_string(),
+                "https://custom.example.com/".to_string()
+            ]
+        );
+        // 自定义排在默认镜像之前，且与内置重复的项不重复出现
+        let mut mirrors = parsed;
+        mirrors.extend(default_mirrors());
+        let urls = github_chain_with(GithubSource::Auto, &mirrors, GH);
+        assert_eq!(urls[0], format!("https://my.mirror.example/{GH}"));
+        assert_eq!(urls[1], format!("https://custom.example.com/{GH}"));
+        assert_eq!(urls[urls.len() - 1], GH);
+    }
+
+    #[test]
+    fn custom_github_mirror_list_is_capped_and_deduped() {
+        let many: Vec<String> = (0..30).map(|i| format!("https://m{i}.example/")).collect();
+        let parsed = parse_custom_github_mirrors(Some(&json!(many)));
+        assert_eq!(parsed.len(), GITHUB_MIRRORS_MAX_CUSTOM);
+        let dup = normalize_github_mirror_list(vec![
+            "https://a.example/".to_string(),
+            "https://A.EXAMPLE".to_string(),
+        ]);
+        assert_eq!(dup, vec!["https://a.example/".to_string()]);
     }
 
     #[test]

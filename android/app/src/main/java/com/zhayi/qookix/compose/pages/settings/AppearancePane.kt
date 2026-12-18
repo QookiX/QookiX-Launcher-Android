@@ -72,7 +72,6 @@ import com.zhayi.qookix.R
 /** 界面缩放的合法范围（见滑杆处的注释：上限从 200 收到 150）。 */
 private const val UI_SCALE_MIN = 60f
 private const val UI_SCALE_MAX = 150f
-
 @Composable
 fun AppearancePane(
     state: SettingsUiState,
@@ -83,7 +82,6 @@ fun AppearancePane(
 ) {
     // 自定义取色面板的开关（HSL 三滑杆）
     var showColorPicker by remember { mutableStateOf(false) }
-
     if (showColorPicker) {
         HslColorPickerDialog(
             initial = state.themeColor,
@@ -94,7 +92,6 @@ fun AppearancePane(
             onDismiss = { showColorPicker = false },
         )
     }
-
     SettingsPane(title = stringResource(R.string.settings_appearance_title)) {
         // ── 主题 ──────────────────────────────────────────────────────
         SettingsGroup(stringResource(R.string.settings_appearance_theme_group)) {
@@ -469,6 +466,7 @@ data class SettingsUiState(
     val downloadChunkThreads: Int = 4,
     val autoUpdate: Boolean = true,
     val updateSource: String = "auto",
+    val githubMirrors: List<String> = emptyList(),
 
     // ── 游戏 ──────────────────────────────────────────────────────────────
     val memoryMode: String = "auto",
@@ -533,6 +531,7 @@ sealed class SettingsPatch {
     data class DownloadChunkThreads(val value: Int) : SettingsPatch()
     data class AutoUpdate(val value: Boolean) : SettingsPatch()
     data class UpdateSource(val value: String) : SettingsPatch()
+    data class GithubMirrors(val value: List<String>) : SettingsPatch()
 
     // 游戏
     data class MemoryMode(val value: String) : SettingsPatch()
@@ -593,6 +592,7 @@ sealed class SettingsPatch {
         is DownloadChunkThreads -> "downloadChunkThreads" to value
         is AutoUpdate -> "autoUpdate" to value
         is UpdateSource -> "updateSource" to value
+        is GithubMirrors -> "githubMirrors" to org.json.JSONArray(value)
 
         is MemoryMode -> "memoryMode" to value
         is MaxMemory -> "maxMemoryMb" to value

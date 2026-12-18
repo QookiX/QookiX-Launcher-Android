@@ -45,7 +45,6 @@ import com.zhayi.qookix.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
-
 /**
  * 「下载」设置子页。
  *
@@ -63,6 +62,7 @@ fun DownloadPane(
     // 镜像测速（可选，没传就不显示入口）
     onTestMirrors: (() -> Unit)? = null,
     mirrorTesting: Boolean = false,
+    builtinGithubMirrors: List<String> = emptyList(),
     // null = 用本地化文案兜底（默认参数里不能调 stringResource）
     mirrorHint: String? = null,
     /** 结果弹层的标题（更新检查与镜像测速共用同一个弹层）。 */
@@ -105,7 +105,6 @@ fun DownloadPane(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-
             SettingsRow(
                 title = stringResource(R.string.settings_download_chunk_threads),
                 subtitle = stringResource(R.string.settings_download_chunk_threads_desc),
@@ -125,7 +124,6 @@ fun DownloadPane(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-
             SettingsRow(
                 title = stringResource(R.string.settings_download_network_hint),
                 subtitle = stringResource(R.string.settings_download_network_hint_desc),
@@ -178,6 +176,8 @@ fun DownloadPane(
                 )
             }
         }
+
+        GithubMirrorSection(state.githubMirrors, builtinGithubMirrors) { onChange(SettingsPatch.GithubMirrors(it)) }
 
         // ── 下载源测速 ────────────────────────────────────────────────
         //

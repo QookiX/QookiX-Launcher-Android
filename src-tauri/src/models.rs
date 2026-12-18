@@ -60,7 +60,6 @@ pub struct MinecraftProfile {
     #[serde(default, alias = "checkFilesOnLaunch")]
     pub check_files_on_launch: Option<bool>,
 }
-
 /// 渲染器健康检查的结论（见 `renderer_health::check`）。
 ///
 /// 前端在用户从游戏回到启动器后弹窗：「当前渲染器在日志里有异常证据，且不是本版本的
@@ -310,6 +309,7 @@ pub struct Settings {
     pub dismissed_update_version: Option<String>,
     pub auto_update: bool,
     pub update_source: String,
+    #[serde(default, alias = "githubMirrors")] pub github_mirrors: Vec<String>,
     /// 启动器界面方向："system"（跟随系统）| "portrait"（锁定竖屏）| "landscape"（锁定横屏）。
     /// 启动器默认锁定横屏：竖屏下桌面式侧边栏会把内容挤到只剩一条缝。
     #[serde(default = "default_orientation")]

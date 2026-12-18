@@ -96,6 +96,9 @@ fun QookixApi.installPluginFromFile(path: String, onResult: (Result<JSONArray>) 
 fun QookixApi.listMirrors(onResult: (Result<JSONArray>) -> Unit) =
     callArr("list_mirrors", null, onResult)
 
+/** GitHub 下载镜像信息：内置列表 + 用户自定义列表。 */
+fun QookixApi.listGithubMirrors(onResult: (Result<JSONObject>) -> Unit) =
+    callObj("list_github_mirrors", null, onResult)
 /** 弹「选择游戏目录」（结果用 takePickedGameDir 取）。 */
 fun QookixApi.pickGameDir(onResult: (Result<String>) -> Unit = {}) =
     call("pick_game_dir", null, onResult)

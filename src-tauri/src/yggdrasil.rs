@@ -429,14 +429,22 @@ async fn ensure_injector(data_dir: &Path) -> Result<PathBuf> {
     }
     // 构建号和摘要来自上游的 artifact/56.json；镜像也必须通过同一摘要校验。
     let client = crate::util::http_client().await;
-    for base in [
-        "https://authlib-injector.yushi.moe/artifact/56",
-        "https://bmclapi2.bangbang93.com/mirrors/authlib-injector/artifact/56",
-        "https://github.com/yushijinhun/authlib-injector/releases/download/v1.2.8",
-    ] {
+    let mut candidates = vec![
+        format!("https://authlib-injector.yushi.moe/artifact/56/{INJECTOR_FILE}"),
+        format!("https://bmclapi2.bangbang93.com/mirrors/authlib-injector/artifact/56/{INJECTOR_FILE}"),
+    ];
+    // GitHub 兜底也走统一的候选链：应用用户选的 GitHub 下载源与自定义镜像。
+    let github_url = format!(
+        "https://github.com/yushijinhun/authlib-injector/releases/download/v1.2.8/{INJECTOR_FILE}"
+    );
+    candidates.extend(crate::mirror::candidate_urls(
+        &crate::mirror::current_base(),
+        &github_url,
+    ));
+    for url in candidates {
         let result = tokio::time::timeout(Duration::from_secs(12), async {
             let response = client
-                .get(format!("{base}/{INJECTOR_FILE}"))
+                .get(&url)
                 .send()
                 .await?
                 .error_for_status()?;

@@ -170,6 +170,7 @@ import com.zhayi.qookix.compose.pages.settings.MemoryInfoUi
 import com.zhayi.qookix.compose.pages.settings.PluginUi
 import com.zhayi.qookix.compose.pages.settings.PluginsPane
 import com.zhayi.qookix.compose.pages.settings.PluginsUiState
+import com.zhayi.qookix.compose.pages.settings.rememberBuiltinGithubMirrors
 import com.zhayi.qookix.compose.pages.settings.SettingsPage
 import com.zhayi.qookix.compose.pages.settings.SettingsPatch
 import com.zhayi.qookix.compose.pages.settings.SettingsPlaceholder
@@ -178,14 +179,12 @@ import com.zhayi.qookix.compose.pages.settings.SettingsTab
 import com.zhayi.qookix.compose.pages.settings.SettingsUiState
 import com.zhayi.qookix.compose.pages.settings.StoragePane
 import com.zhayi.qookix.compose.shell.NavDestination
-
 /**
  * 内容浏览页 / 设置页。
  *
  * 从 PageHost.kt 拆出（同包，符号不用 import）。两页体量最大，但输入明确
  *（bridge + 回调）、状态各自 remember。纯搬运，private 改 internal。
  */
-
 /** 设置页（8 个子分组）。 */
 @Composable
 internal fun SettingsRoute(
@@ -208,7 +207,6 @@ internal fun SettingsRoute(
     onBackgroundImageChanged: (String) -> Unit = {},
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-
     // 「自动检查更新」的开关存在 SharedPreferences（Rust 的 Settings 没有这个字段）。
     // 进设置页时读一次喂给界面 —— 否则重启后开关显示默认值 true，
     // 而实际行为（AutoUpdateCheck 读的是 pref）可能已经是关的，用户会被绕晕。
@@ -221,7 +219,6 @@ internal fun SettingsRoute(
     }
     val api = remember(bridge) { QookixApi(bridge) }
     val repo = remember(api) { SettingsRepo(api) }
-
     var tab by remember { mutableStateOf(SettingsTab.General) }
     // 自动检查更新的弹窗点「去「关于」页」：根节点切到设置页，这里切到关于 tab
     val navTarget by UpdateNavRequest.target.collectAsState()
@@ -312,6 +309,7 @@ internal fun SettingsRoute(
 
     // 镜像测速进行中
     var mirrorTesting by remember { mutableStateOf(false) }
+    val builtinGithubMirrors = rememberBuiltinGithubMirrors(api, bridgeReady)
     // 结果弹层的内容是测速结果还是更新检查（决定标题）
     var resultIsMirror by remember { mutableStateOf(false) }
 
@@ -388,6 +386,7 @@ internal fun SettingsRoute(
             is SettingsPatch.DownloadChunkThreads -> state.copy(downloadChunkThreads = patch.value)
             is SettingsPatch.AutoUpdate -> state.copy(autoUpdate = patch.value)
             is SettingsPatch.UpdateSource -> state.copy(updateSource = patch.value)
+            is SettingsPatch.GithubMirrors -> state.copy(githubMirrors = patch.value)
 
             // 游戏
             is SettingsPatch.MemoryMode -> state.copy(memoryMode = patch.value)
@@ -543,6 +542,7 @@ internal fun SettingsRoute(
                     },
                     updateResult = updateResult,
                     onDismissUpdateResult = { updateResult = null },
+                    builtinGithubMirrors = builtinGithubMirrors,
                     onTestMirrors = {
                         // 对每个镜像发一次请求比耗时；⚠️ 是否连通要用返回里的 `ok` 判断 ——
                         // 只看耗时会把「连接失败」误判成「很快」。
