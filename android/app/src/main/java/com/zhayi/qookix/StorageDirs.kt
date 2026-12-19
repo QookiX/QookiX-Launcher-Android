@@ -1,6 +1,8 @@
 package com.zhayi.qookix
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
@@ -57,9 +59,18 @@ object StorageDirs {
     fun isRemovable(dir: File): Boolean =
         runCatching { Environment.isExternalStorageRemovable(dir) }.getOrDefault(false)
 
-    /** 「所有文件访问」（MANAGE_EXTERNAL_STORAGE）是否已授权。Android 11 以下恒为 true。 */
-    fun allFilesAccessGranted(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
+    /**
+     * 外部共享存储直写权限是否已授权：
+     * - Android 11+ (R)：看「所有文件访问」（MANAGE_EXTERNAL_STORAGE）。
+     * - Android 10 及以下：看 WRITE_EXTERNAL_STORAGE（配合 requestLegacyExternalStorage）。
+     */
+    fun allFilesAccessGranted(ctx: Context): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Environment.isExternalStorageManager()
+        } else {
+            ctx.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+                PackageManager.PERMISSION_GRANTED
+        }
 
     /**
      * 可选项清单（JSON 数组字符串，Rust 解析后下发前端）。

@@ -21,6 +21,8 @@
 
     <!-- 控制布局可以通过 content:// 从外部导入（Pojav 的 ImportControlActivity 同款） -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- Android 10 (API 29) 及以下直接读写外部共享存储（自定义游戏目录）必需 -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
 
     <!--
       「所有文件访问」（MANAGE_EXTERNAL_STORAGE）。
@@ -36,7 +38,8 @@
       所以必须能直接读写那些目录，而不只是 SAF 授权的那一个。
 
       注：targetSdk 36 不影响系统授予（只有 Google Play 的政策审核会管这个权限，
-      侧载安装不受限制）。requestLegacyExternalStorage 对 targetSdk≥30 已被系统忽略。
+      侧载安装不受限制）。requestLegacyExternalStorage 在 Android 11+ 系统上对 targetSdk≥30
+      会被忽略，但在 Android 10（API 29）设备上仍然生效，因此 <application> 里需要保留。
     -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 
@@ -97,6 +100,7 @@
         android:theme="@style/Theme.qookix_launcher"
         android:allowNativeHeapPointerTagging="false"
         android:pageSizeCompat="enabled"
+        android:requestLegacyExternalStorage="true"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
 
         <!--

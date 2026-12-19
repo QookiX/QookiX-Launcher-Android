@@ -280,13 +280,13 @@ class HostCapabilities(private val activity: Activity) {
      * 「所有文件访问」（MANAGE_EXTERNAL_STORAGE）是否已授权。返回 "1"/"0"。
      *
      * 复用既有的 [StorageDirs.allFilesAccessGranted] —— 那里已经处理了
-     * Android 11 前后的差异（R 以下看读权限，R+ 看 isExternalStorageManager）。
+     * Android 11 前后的差异（R 以下看写存储权限，R+ 看 isExternalStorageManager）。
      * 我自己在 HostCapabilities 里重写了一遍属于重复逻辑，已改回复用。
      */
     fun hasAllFilesAccess(): String =
-        if (StorageDirs.allFilesAccessGranted()) "1" else "0"
+        if (StorageDirs.allFilesAccessGranted(activity)) "1" else "0"
 
-    /** 弹「所有文件访问」授权页。 */
+    /** 弹「所有文件访问」授权页（Android 10 及以下申请读写存储权限）。 */
     fun requestAllFilesAccess() {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -296,16 +296,21 @@ class HostCapabilities(private val activity: Activity) {
                 activity.startActivity(intent)
             } else {
                 activity.requestPermissions(
-                    arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE),
+                    arrayOf(
+                        Manifest.permission.READ_EXTERNAL_STORAGE,
+                        Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                    ),
                     REQ_PICK_GAME_DIR,
                 )
             }
         } catch (e: Throwable) {
             Log.w(TAG, "弹所有文件访问授权失败，退回总列表", e)
-            try {
-                activity.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-            } catch (e2: Throwable) {
-                Log.w(TAG, "连列表页都打不开", e2)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                try {
+                    activity.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                } catch (e2: Throwable) {
+                    Log.w(TAG, "连列表页都打不开", e2)
+                }
             }
         }
     }
