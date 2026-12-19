@@ -290,27 +290,22 @@ class HostCapabilities(private val activity: Activity) {
     fun requestAllFilesAccess() {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
-                    data = Uri.parse("package:${activity.packageName}")
-                }
-                activity.startActivity(intent)
+                activity.startActivity(
+                    Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${activity.packageName}"))
+                )
             } else {
                 activity.requestPermissions(
-                    arrayOf(
-                        Manifest.permission.READ_EXTERNAL_STORAGE,
-                        Manifest.permission.WRITE_EXTERNAL_STORAGE,
-                    ),
+                    arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE),
                     REQ_PICK_GAME_DIR,
                 )
             }
         } catch (e: Throwable) {
             Log.w(TAG, "弹所有文件访问授权失败，退回总列表", e)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                try {
-                    activity.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-                } catch (e2: Throwable) {
-                    Log.w(TAG, "连列表页都打不开", e2)
-                }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+            try {
+                activity.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            } catch (e2: Throwable) {
+                Log.w(TAG, "连列表页都打不开", e2)
             }
         }
     }
