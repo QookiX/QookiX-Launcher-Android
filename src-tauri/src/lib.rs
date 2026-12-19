@@ -82,6 +82,7 @@ mod render_bridge;
 // 生产链路一处没接（init/set_ready/pump 全零调用），真实输入走 C 层
 // input_bridge_v3.c。留着只会让人以为改了它就能生效。
 mod browse;
+mod curseforge;
 mod translate;
 mod pins;
 mod groups;

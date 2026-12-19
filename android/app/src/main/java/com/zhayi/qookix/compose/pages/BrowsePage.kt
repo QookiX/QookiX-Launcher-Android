@@ -172,7 +172,7 @@ fun BrowsePage(
         ) { mode ->
             when (mode) {
                 BrowsePaneState.Loading -> {
-                    SkeletonList(rows = 3, rowHeight = 160.dp)
+                    BrowseLoadingView(provider = state.provider)
                 }
 
                 BrowsePaneState.Empty -> {

@@ -181,7 +181,7 @@ class ComposeMainActivity : ComponentActivity() {
      * 事件进 `RustBridge` 的静态订阅表，再由它切主线程分发。
      */
     fun onCoreEvent(event: String, payload: String) {
-        com.zhayi.qookix.compose.bridge.RustBridge.deliverEvent(event, payload)
+        com.zhayi.qookix.compose.pages.BrowseLoadingStatus.onEvent(event, payload); com.zhayi.qookix.compose.bridge.RustBridge.deliverEvent(event, payload)
     }
 
     override fun onNewIntent(intent: Intent) {

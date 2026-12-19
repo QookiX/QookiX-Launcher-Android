@@ -81,6 +81,12 @@ fun AboutCreditsSection(onOpenUrl: (String) -> Unit) {
             desc = "",
             url = "https://www.minecraft.net/",
             onOpenUrl = onOpenUrl,
+        )
+        CreditsRow(
+            name = "MCIM",
+            desc = "",
+            url = "https://www.mcimirror.top/",
+            onOpenUrl = onOpenUrl,
             showDivider = false,
         )
     }

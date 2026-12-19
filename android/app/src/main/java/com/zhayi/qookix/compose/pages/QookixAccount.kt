@@ -667,6 +667,7 @@ internal class QookixAccount(context: Context) {
                     else Session(access, stored.optString("refresh_token"), stored.optLong("expires_at"), user)
                 }
                 currentUser.value = session?.user?.let(::profile)
+                QookixCfKeySync.sync(session?.accessToken, forceFetch = false)
                 loaded = true
             }
             block()
@@ -720,9 +721,8 @@ internal class QookixAccount(context: Context) {
     }
 
     private fun update(next: Session?) {
-        storage.write(next?.toJson())
-        session = next
-        currentUser.value = next?.user?.let(::profile)
+        storage.write(next?.toJson()); session = next; currentUser.value = next?.user?.let(::profile)
+        QookixCfKeySync.sync(next?.accessToken, forceFetch = next != null)
     }
 
     private fun requireSession(): Session = session ?: throw QookixServiceError("not_logged_in")

@@ -291,7 +291,6 @@ async fn browse_curseforge(
     page: i32,
     page_size: i32,
 ) -> Result<BrowseResult> {
-    let game_id: i32 = 432; // Minecraft
     let class_id: i32 = match project_type {
         "mod" => 6,
         "modpack" => 4471,
@@ -299,45 +298,21 @@ async fn browse_curseforge(
         "shader" => 6552,
         _ => 0,
     };
-
-    let mut body = json!({
-        "gameId": game_id,
-        "searchFilter": query,
-        "pageSize": page_size,
-        "index": page * page_size,
-        "sortField": 2, // Popularity
-        "sortOrder": 0, // Descending
-    });
-
-    if class_id > 0 {
-        body["classId"] = json!(class_id);
-    }
+    let mut pq = format!(
+        "/mods/search?gameId=432&searchFilter={}&pageSize={page_size}&index={}&sortField=2&sortOrder=desc",
+        urlencoding::encode(query),
+        page * page_size,
+    );
+    if class_id > 0 { pq.push_str(&format!("&classId={class_id}")); }
     if !category.is_empty() {
-        if let Ok(cat_id) = category.parse::<i32>() {
-            body["categoryId"] = json!(cat_id);
-        }
+        if let Ok(cat_id) = category.parse::<i32>() { pq.push_str(&format!("&categoryId={cat_id}")); }
     }
-
-    let response = client.post("https://api.curseforge.com/v1/mods/search")
-        .header("x-api-key", curseforge_key().await?)
-        .json(&body)
-        .send()
-        .await;
-
-    match response {
-        Ok(resp) => {
-            if !resp.status().is_success() {
-                return Ok(BrowseResult {
-                    hits: vec![],
-                    total: 0,
-                    cf_error: Some(format!("CurseForge API returned status {}", resp.status())),
-                    cf_count: None,
-                });
-            }
-            let result: Value = resp.json().await
-                .context("Failed to parse CurseForge response")?;
-            let data = result["data"].as_array();
-            let total = result["pagination"]["totalCount"].as_i64().unwrap_or(0);
+    let result = match crate::curseforge::cf_get_json(client, &pq).await {
+        Ok(v) => v,
+        Err(e) => return Err(e),
+    };
+    let data = result["data"].as_array();
+    let total = result["pagination"]["totalCount"].as_i64().unwrap_or(0);
 
             let mut hits = Vec::new();
             if let Some(items) = data {
@@ -375,24 +350,13 @@ async fn browse_curseforge(
                 cf_error: None,
                 cf_count: Some(total),
             })
-        }
-        Err(e) => Ok(BrowseResult {
-            hits: vec![],
-            total: 0,
-            cf_error: Some(format!("CurseForge request failed: {}", e)),
-            cf_count: None,
-        }),
-    }
 }
 
 // ==================== CurseForge Categories ====================
 
 pub async fn curseforge_categories() -> Result<Vec<Value>> {
     let client = crate::util::http_client().await;
-    let response = client.get("https://api.curseforge.com/v1/categories?gameId=432")
-        .header("x-api-key", curseforge_key().await?)
-        .send().await.context("Failed to fetch CurseForge categories")?;
-    let result: Value = response.json().await.context("Failed to parse categories")?;
+    let result = crate::curseforge::cf_get_json(&client, "/categories?gameId=432").await?;
     Ok(result["data"].as_array().unwrap_or(&vec![]).clone())
 }
 
@@ -443,10 +407,7 @@ pub async fn project_info(provider: &str, project_id: &str) -> Result<ProjectInf
 }
 
 async fn project_info_curseforge(client: &reqwest::Client, project_id: &str) -> Result<ProjectInfoResult> {
-    let response = client.get(format!("https://api.curseforge.com/v1/mods/{}", project_id))
-        .header("x-api-key", curseforge_key().await?)
-        .send().await.context("Failed to get CurseForge project")?;
-    let result: Value = response.json().await.context("Failed to parse CurseForge project")?;
+    let result = crate::curseforge::cf_get_json(client, &format!("/mods/{}", project_id)).await?;
     let data = &result["data"];
 
     let authors = data["authors"].as_array().unwrap_or(&vec![])
@@ -562,15 +523,11 @@ async fn project_versions_curseforge(
     project_id: &str,
     mc_version: &str,
 ) -> Result<Vec<ProjectVersionResult>> {
-    let mut url = format!("https://api.curseforge.com/v1/mods/{}/files?pageSize=50", project_id);
+    let mut pq = format!("/mods/{}/files?pageSize=50", project_id);
     if !mc_version.is_empty() {
-        url = format!("{}&gameVersion={}", url, urlencoding::encode(mc_version));
+        pq = format!("{}&gameVersion={}", pq, urlencoding::encode(mc_version));
     }
-
-    let response = client.get(&url)
-        .header("x-api-key", curseforge_key().await?)
-        .send().await.context("Failed to get CurseForge files")?;
-    let result: Value = response.json().await.context("Failed to parse CurseForge files")?;
+    let result = crate::curseforge::cf_get_json(client, &pq).await?;
     let files = result["data"].as_array();
 
     let mut versions = Vec::new();
@@ -2092,16 +2049,7 @@ pub async fn resolve_content_file(provider: &str, version_id: &str) -> Result<(S
         return Ok((String::new(), String::new()));
     }
     if provider == "curseforge" {
-        let response = client
-            .get(format!("https://api.curseforge.com/v1/mods/files/{}", version_id))
-            .header("x-api-key", curseforge_key().await?)
-            .send()
-            .await
-            .context("Failed to get CurseForge file")?;
-        let result: Value = response
-            .json()
-            .await
-            .context("Failed to parse CurseForge file")?;
+        let result = crate::curseforge::cf_get_file_json(&client, version_id).await?;
         let data = &result["data"];
         return Ok((
             data["downloadUrl"].as_str().unwrap_or("").to_string(),

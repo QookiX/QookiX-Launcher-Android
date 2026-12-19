@@ -83,7 +83,7 @@ fun QkAmbientBackground(
                 AsyncImage(
                     model = model,
                     contentDescription = null,
-                    modifier = Modifier.matchParentSize(),
+                    modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                     alpha = 0.85f,
                 )

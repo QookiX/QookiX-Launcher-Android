@@ -16,7 +16,7 @@ pub(crate) const HANDLED: &[&str] = &[
     "project_info",
     "project_versions",
     "project_dependencies",
-    "curseforge_categories",
+    "curseforge_categories", "sync_qookix_cf_token",
     "browse",
     "translate_mod_descriptions",
     "translate_project_body",
@@ -141,15 +141,13 @@ async fn run(cmd: &str, p: &Value) -> String {
             let Some(vid) = sarg(p, &["versionId", "version_id", "id"]) else {
                 return err("缺少 versionId");
             };
-            match get_version_info(vid).await {
-                Ok(v) => ok(v),
-                Err(e) => err(e),
-            }
+            match get_version_info(vid).await { Ok(v) => ok(v), Err(e) => err(e) }
         }
-        "curseforge_categories" => match curseforge_categories().await {
-            Ok(v) => ok(v),
-            Err(e) => err(e),
-        },
+        "curseforge_categories" => match curseforge_categories().await { Ok(v) => ok(v), Err(e) => err(e) },
+        "sync_qookix_cf_token" => match crate::curseforge::sync_qookix_token(
+            sarg(p, &["token", "accessToken", "access_token"]),
+            p.get("force").and_then(Value::as_bool).unwrap_or(false),
+        ).await { Ok(v) => ok(v), Err(e) => err(e) },
         "project_info" => {
             let (Some(provider), Some(pid)) =
                 (sarg(p, &["provider"]), sarg(p, &["projectId", "project_id"]))

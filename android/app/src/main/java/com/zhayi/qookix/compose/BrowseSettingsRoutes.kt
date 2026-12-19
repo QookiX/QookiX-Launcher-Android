@@ -938,8 +938,8 @@ internal fun BrowseRoute(
     // 否则 doSearch 清空 items 后，LazyGrid 会保留旧的 firstVisibleItemIndex；
     // 新数据回来时若旧位置接近底部，触底检测（last >= total - 3）会误判成
     // 「用户滑到底」，自动触发下一页 —— 表现为什么都没动，列表自己滚到底并刷新。
-    LaunchedEffect(searchSeq) {
-        if (searchSeq > 0) runCatching { gridState.scrollToItem(0) }
+    LaunchedEffect(searchSeq, state.items.firstOrNull()?.let { "${it.provider}:${it.id}" }) {
+        if (searchSeq > 0 && state.items.isNotEmpty()) runCatching { gridState.scrollToItem(0, 0) }
     }
 
     fun doSearch() {
