@@ -332,7 +332,7 @@ pub async fn repair_instance_files(instance_id: String) -> Result<Value, String>
 
     let game = crate::browse::install_game(&instance_id)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| format!("{e:#}"))?;
     let java = ensure_instance_java(&instance_id).await?;
     Ok(serde_json::json!({ "game": game, "java": java }))
 }

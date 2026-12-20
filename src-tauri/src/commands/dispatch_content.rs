@@ -16,7 +16,7 @@ pub(crate) const HANDLED: &[&str] = &[
     "project_info",
     "project_versions",
     "project_dependencies",
-    "curseforge_categories", "sync_qookix_cf_token",
+    "curseforge_categories", "sync_qookix_cf_token", "get_mg_config", "save_mg_config", "reset_mg_config", "set_external_renderer", "clear_external_renderer",
     "browse",
     "translate_mod_descriptions",
     "translate_project_body",
@@ -48,6 +48,11 @@ pub(crate) async fn dispatch(cmd: &str, p: &Value) -> Option<String> {
 
 async fn run(cmd: &str, p: &Value) -> String {
     match cmd {
+        "get_mg_config" => match settings::get_data_dir().await { Ok(d) => ok(crate::mg_config::read_config(&d)), Err(e) => err(e.to_string()) },
+        "save_mg_config" => match settings::get_data_dir().await { Ok(d) => match crate::mg_config::save_config(&d, p.get("config").unwrap_or(p)) { Ok(v) => ok(v), Err(e) => err(e) }, Err(e) => err(e.to_string()) },
+        "reset_mg_config" => match settings::get_data_dir().await { Ok(d) => match crate::mg_config::reset_config(&d) { Ok(v) => ok(v), Err(e) => err(e) }, Err(e) => err(e.to_string()) },
+        "set_external_renderer" => match settings::get_data_dir().await { Ok(d) => match crate::external_renderer::save_active(&d, p.get("plugin").unwrap_or(p)) { Ok(v) => ok(v), Err(e) => err(e) }, Err(e) => err(e.to_string()) },
+        "clear_external_renderer" => match settings::get_data_dir().await { Ok(d) => match crate::external_renderer::clear_active(&d) { Ok(()) => ok(()), Err(e) => err(e) }, Err(e) => err(e.to_string()) },
         "list_content" => {
             let v: serde_json::Value = match serde_json::from_str(&p.to_string()) {
                 Ok(v) => v,

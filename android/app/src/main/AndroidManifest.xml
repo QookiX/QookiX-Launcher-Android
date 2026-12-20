@@ -42,6 +42,8 @@
       会被忽略，但在 Android 10（API 29）设备上仍然生效，因此 <application> 里需要保留。
     -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <!-- 扫描已安装的 FCL / ZL2 外置渲染器插件（仅靠 meta-data 声明，无法用 queries/intent 匹配） -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
     <!--
       组播锁（`WifiManager.MulticastLock`）需要这条权限，否则 acquire 抛

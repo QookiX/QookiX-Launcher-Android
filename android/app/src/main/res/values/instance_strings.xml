@@ -128,6 +128,7 @@
     <string name="instance_detail_tab_saves">存档</string>
     <string name="instance_detail_tab_keys">按键</string>
     <string name="instance_detail_tab_settings">设置</string>
+    <string name="instance_detail_tab_version">修改版本</string>
     <string name="instance_detail_tab_files">文件</string>
     <string name="instance_detail_tab_logs">日志</string>
     <string name="instance_detail_tab_crash">崩溃</string>

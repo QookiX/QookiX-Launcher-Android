@@ -256,8 +256,7 @@ fun GamePane(
     memoryInfo: MemoryInfoUi? = null,
     onDismissMemoryInfo: (() -> Unit)? = null,
     /** 当前渲染器键（opengles2 / mobileglues / vulkan_zink）。 */
-    renderer: String = "opengles2",
-    onRendererChange: ((String) -> Unit)? = null,
+    renderer: String = "opengles2", onRendererChange: ((String) -> Unit)? = null, api: com.zhayi.qookix.compose.bridge.QookixApi? = null,
 ) {
     var editTarget by remember { mutableStateOf<EditTarget?>(null) }
 
@@ -311,6 +310,8 @@ fun GamePane(
                     }
                 }
             }
+            MobileGluesConfigCard(api = api)
+            ExternalPluginsCard(api = api, currentRenderer = renderer, onRendererSelected = onRendererChange)
         }
         SettingsGroup(stringResource(R.string.settings_game_memory_group)) {
             // ── 设备内存探测 ──────────────────────────────────────────────

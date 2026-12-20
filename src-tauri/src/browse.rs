@@ -925,10 +925,13 @@ pub async fn get_loader_versions(loader: String, mc_version: String) -> Result<V
             let prefix = if mc_version.is_empty() {
                 String::new()
             } else {
-                format!(
-                    "{}.",
-                    mc_version.strip_prefix("1.").unwrap_or(mc_version.as_str())
-                )
+                if let Some(stripped) = mc_version.strip_prefix("1.") {
+                    if stripped.contains('.') { format!("{stripped}.") } else { format!("{stripped}.0.") }
+                } else if mc_version.split('.').count() == 2 {
+                    format!("{mc_version}.0.")
+                } else {
+                    format!("{mc_version}.")
+                }
             };
             fetch_list_mirrored(&client, &mirror_base, url, |text| {
                 xml_versions(text)
@@ -1462,7 +1465,11 @@ async fn run_official_installer(
                     return if code == 0 {
                         Ok(())
                     } else {
-                        Err(anyhow::anyhow!("installer 退出码 {code}"))
+                        let tail = std::fs::read_to_string(data_dir.join("logs").join("jvm-install-stderr.log"))
+                            .ok()
+                            .and_then(|t| t.lines().rev().find(|l| !l.trim().is_empty()).map(str::to_string))
+                            .unwrap_or_default();
+                        Err(anyhow::anyhow!("installer 退出码 {code}{}", if tail.is_empty() { String::new() } else { format!("（{tail}）") }))
                     };
                 }
             }

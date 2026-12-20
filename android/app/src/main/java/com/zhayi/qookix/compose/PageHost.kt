@@ -1903,7 +1903,7 @@ private fun InstanceDetailRoute(
         onBack = onBack,
         onLaunch = launchAction,
         onOpenFiles = onOpenFiles,
-        qookixAccount = qookixAccount,
+        qookixAccount = qookixAccount, versionApi = api,
         fileOps = remember(instanceId) { InstanceFileOps(api, instanceId) },
         // 「文件」tab 顶部的共享占用卡（见上方 sharedUsage 状态的注释）
         sharedUsage = sharedUsage,

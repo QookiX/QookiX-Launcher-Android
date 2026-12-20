@@ -137,7 +137,7 @@ internal fun InstanceDetailPage(
     onBack: () -> Unit,
     onLaunch: () -> Unit,
     onOpenFiles: () -> Unit,
-    qookixAccount: QookixAccount? = null,
+    qookixAccount: QookixAccount? = null, versionApi: com.zhayi.qookix.compose.bridge.QookixApi? = null,
     /** 游戏文件检查报告：非 null 表示缺文件，显示提示条 + 「补全缺失文件」按钮。 */
     fileReport: FileReportUi? = null,
     /** 触发补全缺失文件（走 repair_instance_files）。 */
@@ -579,9 +579,9 @@ internal fun InstanceDetailPage(
                     exportPlan = exportPlan,
                     exportPlanLoading = exportPlanLoading,
                     exporting = exporting,
-                    exportHint = exportHint,
-                    onExport = onExport,
+                    exportHint = exportHint, onExport = onExport,
                 )
+                InstanceTab.Version -> InstanceModifyVersionTab(instanceId = state.id, api = versionApi)
                 // 「文件」tab：内嵌文件浏览器（顶部有共享占用卡）。
                 InstanceTab.Files -> FilesTab(
                     ops = fileOps,
@@ -1928,7 +1928,7 @@ enum class InstanceTab(@StringRes val labelRes: Int) {
     Content(R.string.instance_detail_tab_content),
     Saves(R.string.instance_detail_tab_saves),
     Keys(R.string.instance_detail_tab_keys),
-    Settings(R.string.instance_detail_tab_settings),
+    Settings(R.string.instance_detail_tab_settings), Version(R.string.instance_detail_tab_version),
     Files(R.string.instance_detail_tab_files),
     Logs(R.string.instance_detail_tab_logs),
     Crash(R.string.instance_detail_tab_crash),

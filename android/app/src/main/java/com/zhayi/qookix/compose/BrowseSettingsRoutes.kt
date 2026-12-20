@@ -659,11 +659,9 @@ internal fun SettingsRoute(
                     },
                     mirrorHint = if (mirrorTesting) context.getString(R.string.speedtest_running) else context.getString(R.string.speedtest_desc),
                 )
-                SettingsTab.Game -> GamePane(
-                    state = state,
-            renderer = renderer,
+                SettingsTab.Game -> GamePane(state = state, renderer = renderer, api = api,
             onRendererChange = { r ->
-                renderer = r
+                renderer = r; if (!r.startsWith("ext:")) api.callObj("clear_external_renderer", org.json.JSONObject()) { _ -> }
                 // 渲染器存 Pojav 偏好（不是 settings.json）——旧 UI 也走 setPojavPrefs
                 api.setPojavPrefs(org.json.JSONObject().put("renderer", r)) { res ->
                     res.onFailure { updateResult = context.getString(R.string.renderer_save_failed, friendlyError(context, it)) }

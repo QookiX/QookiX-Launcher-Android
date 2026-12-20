@@ -103,6 +103,9 @@ mod error_code;
 /// 插件系统（v1 组件插件；渲染器/驱动沿用同一套机制）。
 mod plugin;
 mod plugin_guard;
+mod mg_config;
+mod version_modify;
+mod external_renderer;
 /// 启动器自更新（查 GitHub Release → 下 APK → 交给系统安装器）。
 mod updater;
 mod updater_version;

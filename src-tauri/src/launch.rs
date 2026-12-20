@@ -614,14 +614,8 @@ pub async fn launch_game(instance_id: &str, account: Option<&Account>) -> Result
         } else {
             None
         };
-        crate::launch_compat::apply_renderer_env(
-            &renderer,
-            &data_dir,
-            &native_dir_str,
-            renderer_plugin_libs.as_ref(),
-            mg_dir,
-            &mut env_map,
-        );
+        crate::launch_compat::apply_renderer_env(&renderer, &data_dir, &native_dir_str, renderer_plugin_libs.as_ref(), mg_dir, &mut env_map);
+        crate::external_renderer::apply_if_active(&data_dir, &renderer, &mut env_map);
 
         crate::launch_compat::clear_stale_launch_env();
         for (key, value) in &env_map {

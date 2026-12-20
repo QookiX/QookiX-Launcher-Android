@@ -30,12 +30,12 @@ use crate::{pins, groups, mirror, storage, crash, skins, servers, world_backup, 
 use serde_json::{json, Value};
 // ==================== Version Commands ====================
 pub async fn get_version_list() -> Result<crate::version::VersionList, String> {
-    version::fetch_manifest().await.map_err(|e| e.to_string())
+    version::fetch_manifest().await.map_err(|e| format!("{e:#}"))
 }
 
 /// 版本清单（前端 CreateInstanceView 使用），返回与前端 `getVersionManifest` 期望一致的字段名。
 pub async fn get_version_manifest() -> Result<Value, String> {
-    let list = version::fetch_manifest().await.map_err(|e| e.to_string())?;
+    let list = version::fetch_manifest().await.map_err(|e| format!("{e:#}"))?;
     Ok(json!({
         "versions": list.versions.iter().map(|v| json!({
             "id": v.id,
@@ -49,7 +49,7 @@ pub async fn get_version_manifest() -> Result<Value, String> {
     }))
 }
 pub async fn get_version_info(version_id: String) -> Result<crate::version::MinecraftVersion, String> {
-    version::get_version_info(&version_id).await.map_err(|e| e.to_string())
+    version::get_version_info(&version_id).await.map_err(|e| format!("{e:#}"))
 }
 pub async fn install_version(version_id: String) -> Result<(), String> {
     // 带上 TaskCtx。以前这里是 `version::install_version(...)`（内部传 ctx = None），
@@ -75,7 +75,7 @@ pub async fn install_version(version_id: String) -> Result<(), String> {
     }
     // 收尾：把取消标志摘掉，避免长会话里累积
     ctx.release();
-    result.map_err(|e| e.to_string())
+    result.map_err(|e| format!("{e:#}"))
 }
 
 // ==================== Instance Commands ====================
@@ -124,10 +124,10 @@ pub async fn create_instance(
         // 前端（CreateRepo.autoRendererFor）按 MC 版本算好再传，避开上面那个误判
         "renderer": renderer,
     });
-    instances::create_instance(config).await.map_err(|e| e.to_string())
+    instances::create_instance(config).await.map_err(|e| format!("{e:#}"))
 }
 pub async fn delete_instance(id: String) -> Result<(), String> {
-    instances::delete_instance(&id, false).await.map_err(|e| e.to_string())
+    instances::delete_instance(&id, false).await.map_err(|e| format!("{e:#}"))
 }
 
 // ── JNI 直连入口（阶段 1：绕开 WebView）──────────────────────────────
@@ -181,7 +181,7 @@ pub(crate) fn ok<T: serde::Serialize>(v: T) -> String {
 
 /// 失败信封：`{ ok: false, error, code, retryable }`（分类逻辑见 `error_code`）。
 pub(crate) fn err(e: impl std::fmt::Display) -> String {
-    crate::error_code::error_envelope(&e.to_string())
+    crate::error_code::error_envelope(&format!("{e:#}"))
 }
 
 pub fn native_invoke(cmd: &str, payload: &str) -> String {
@@ -269,27 +269,27 @@ pub fn native_invoke(cmd: &str, payload: &str) -> String {
     })
 }
 pub async fn list_instances() -> Result<Vec<MinecraftProfile>, String> {
-    instances::list_instances().await.map_err(|e| e.to_string())
+    instances::list_instances().await.map_err(|e| format!("{e:#}"))
 }
 pub async fn get_instance(id: String) -> Result<MinecraftProfile, String> {
-    instances::get_instance(&id).await.map_err(|e| e.to_string())
+    instances::get_instance(&id).await.map_err(|e| format!("{e:#}"))
 }
 pub async fn update_instance(patch: Value) -> Result<MinecraftProfile, String> {
-    instances::update_instance(patch).await.map_err(|e| e.to_string())
+    instances::update_instance(patch).await.map_err(|e| format!("{e:#}"))
 }
 
 // ==================== Account Commands ====================
 pub async fn list_accounts() -> Result<Vec<Account>, String> {
-    accounts::list_accounts().await.map_err(|e| e.to_string())
+    accounts::list_accounts().await.map_err(|e| format!("{e:#}"))
 }
 pub async fn add_account(username: String, account_type: Option<String>, refresh_token: Option<String>) -> Result<Account, String> {
-    accounts::add_account(&username, account_type.as_deref().unwrap_or("offline"), refresh_token).await.map_err(|e| e.to_string())
+    accounts::add_account(&username, account_type.as_deref().unwrap_or("offline"), refresh_token).await.map_err(|e| format!("{e:#}"))
 }
 pub async fn remove_account(uuid: String) -> Result<(), String> {
-    accounts::remove_account(&uuid).await.map_err(|e| e.to_string())
+    accounts::remove_account(&uuid).await.map_err(|e| format!("{e:#}"))
 }
 pub async fn select_account(uuid: String) -> Result<(), String> {
-    accounts::select_account(&uuid).await.map_err(|e| e.to_string())
+    accounts::select_account(&uuid).await.map_err(|e| format!("{e:#}"))
 }
 
 // ==================== Launch Commands ====================
@@ -348,11 +348,11 @@ pub async fn launch_game(instance_id: String, world: Option<String>, server: Opt
         let account = resolve_launch_account(&instance_id).await;
         launch::launch_game(&instance_id, account.as_ref())
             .await
-            .map_err(|e| e.to_string())
+            .map_err(|e| format!("{e:#}"))
     }
 }
 pub async fn kill_game() -> Result<(), String> {
-    launch::kill_game().await.map_err(|e| e.to_string())
+    launch::kill_game().await.map_err(|e| format!("{e:#}"))
 }
 pub async fn get_game_status() -> Result<GameStatus, String> {
     Ok(launch::get_game_status())
@@ -360,10 +360,10 @@ pub async fn get_game_status() -> Result<GameStatus, String> {
 
 // ==================== Download Commands ====================
 pub async fn download_file(url: String, dest: String, sha1: Option<String>) -> Result<DownloadProgress, String> {
-    download::download_file(&url, &dest, sha1).await.map_err(|e| e.to_string())
+    download::download_file(&url, &dest, sha1).await.map_err(|e| format!("{e:#}"))
 }
 pub async fn cancel_download(task_id: String) -> Result<(), String> {
-    download::cancel_download(&task_id).await.map_err(|e| e.to_string())
+    download::cancel_download(&task_id).await.map_err(|e| format!("{e:#}"))
 }
 
 /// 读取系统剪贴板（代码编辑器的「粘贴」用）。
@@ -395,16 +395,16 @@ pub async fn cancel_install(task_id: u64) -> Result<(), String> {
     }
 }
 pub async fn get_download_progress(task_id: String) -> Result<DownloadProgress, String> {
-    download::get_progress(&task_id).await.map_err(|e| e.to_string())
+    download::get_progress(&task_id).await.map_err(|e| format!("{e:#}"))
 }
 
 // ==================== Settings Commands ====================
 pub async fn get_settings() -> Result<Settings, String> {
-    settings::get_settings().await.map_err(|e| e.to_string())
+    settings::get_settings().await.map_err(|e| format!("{e:#}"))
 }
 pub async fn update_settings(patch: Value) -> Result<Settings, String> {
-    settings::update_settings_patch(patch).await.map_err(|e| e.to_string())?;
-    settings::get_settings().await.map_err(|e| e.to_string())
+    settings::update_settings_patch(patch).await.map_err(|e| format!("{e:#}"))?;
+    settings::get_settings().await.map_err(|e| format!("{e:#}"))
 }
 
 // ==================== Plugin Commands ====================
@@ -413,7 +413,7 @@ pub async fn update_settings(patch: Value) -> Result<Settings, String> {
 // 少一次「装完再查一遍」的往返，也不会出现「安装成功但列表还是旧的」这种状态错位。
 
 async fn plugin_data_dir() -> Result<String, String> {
-    settings::get_data_dir().await.map_err(|e| e.to_string())
+    settings::get_data_dir().await.map_err(|e| format!("{e:#}"))
 }
 pub async fn get_plugins() -> Result<Vec<crate::plugin::PluginInfo>, String> {
     Ok(crate::plugin::list(&plugin_data_dir().await?))
@@ -476,12 +476,12 @@ pub async fn set_plugin_manifest_url(url: String) -> Result<String, String> {
 
 // ==================== Modpack Commands ====================
 pub async fn import_modpack(file_path: String) -> Result<modpack::ModpackImportResult, String> {
-    modpack::import_modpack(&file_path).await.map_err(|e| e.to_string())
+    modpack::import_modpack(&file_path).await.map_err(|e| format!("{e:#}"))
 }
 
 /// 导出前的体检（纯本地统计，不联网）
 pub async fn plan_modpack_export(instance_id: String) -> Result<modpack::ExportPlan, String> {
-    modpack::plan_modpack_export(&instance_id).await.map_err(|e| e.to_string())
+    modpack::plan_modpack_export(&instance_id).await.map_err(|e| format!("{e:#}"))
 }
 
 /// 把实例导出成 `.mrpack` 并调起系统分享
@@ -489,7 +489,7 @@ pub async fn export_modpack(
     instance_id: String,
     options: modpack::ExportOptions,
 ) -> Result<modpack::ExportResult, String> {
-    modpack::export_modpack(&instance_id, options).await.map_err(|e| e.to_string())
+    modpack::export_modpack(&instance_id, options).await.map_err(|e| format!("{e:#}"))
 }
 
 // ==================== Hangar（PaperMC 插件平台）Commands ====================
@@ -500,7 +500,7 @@ pub async fn hangar_search_plugins(
 ) -> Result<Vec<hangar::HangarPlugin>, String> {
     hangar::search(&query, page.unwrap_or(0), page_size.unwrap_or(20))
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| format!("{e:#}"))
 }
 
 /// 把插件下到 `<服务器>/plugins/`。版本自动挑「声明支持该服务器 MC 版本」的最新版。
@@ -511,13 +511,13 @@ pub async fn install_server_plugin(
 ) -> Result<Value, String> {
     hangar::install_plugin(&server_id, &slug, &project_name)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| format!("{e:#}"))
 }
 pub fn list_server_plugins(server_id: String) -> Result<Vec<Value>, String> {
-    hangar::list_plugins(&server_id).map_err(|e| e.to_string())
+    hangar::list_plugins(&server_id).map_err(|e| format!("{e:#}"))
 }
 pub fn delete_server_plugin(server_id: String, file_name: String) -> Result<(), String> {
-    hangar::delete_plugin(&server_id, &file_name).map_err(|e| e.to_string())
+    hangar::delete_plugin(&server_id, &file_name).map_err(|e| format!("{e:#}"))
 }
 
 // ==================== FRP 隧道（面板登录 / 隧道进程）====================
@@ -527,55 +527,55 @@ pub async fn frp_status() -> Value {
     frp::status().await
 }
 pub async fn frp_set_api_base(api_base: String) -> Result<Value, String> {
-    frp::set_api_base(api_base).await.map_err(|e| e.to_string())
+    frp::set_api_base(api_base).await.map_err(|e| format!("{e:#}"))
 }
 pub async fn frp_login_start() -> Result<Value, String> {
-    frp::login_start().await.map_err(|e| e.to_string())
+    frp::login_start().await.map_err(|e| format!("{e:#}"))
 }
 pub async fn frp_login_poll(session: String) -> Result<Value, String> {
-    frp::login_poll(session).await.map_err(|e| e.to_string())
+    frp::login_poll(session).await.map_err(|e| format!("{e:#}"))
 }
 pub async fn frp_logout() -> Result<(), String> {
-    frp::logout().await.map_err(|e| e.to_string())
+    frp::logout().await.map_err(|e| format!("{e:#}"))
 }
 pub async fn frp_user_info() -> Result<Value, String> {
-    frp::user_info().await.map_err(|e| e.to_string())
+    frp::user_info().await.map_err(|e| format!("{e:#}"))
 }
 pub async fn frp_tunnels() -> Result<Vec<frp::TunnelInfo>, String> {
-    frp::tunnels().await.map_err(|e| e.to_string())
+    frp::tunnels().await.map_err(|e| format!("{e:#}"))
 }
 
 /// 启动一条隧道（已经把配置写好、frpc 起来了才算成功）
 pub async fn frp_start_tunnel(tunnel_id: i64) -> Result<Value, String> {
-    frp::start_tunnel(tunnel_id).await.map_err(|e| e.to_string())
+    frp::start_tunnel(tunnel_id).await.map_err(|e| format!("{e:#}"))
 }
 pub fn frp_stop_tunnel(tunnel_id: i64) -> Result<(), String> {
-    frp::stop_tunnel(tunnel_id).map_err(|e| e.to_string())
+    frp::stop_tunnel(tunnel_id).map_err(|e| format!("{e:#}"))
 }
 pub fn frp_running() -> Vec<Value> {
     frp::running_list()
 }
 pub fn frp_tunnel_log(tunnel_id: i64) -> Result<String, String> {
-    frp::tunnel_log(tunnel_id).map_err(|e| e.to_string())
+    frp::tunnel_log(tunnel_id).map_err(|e| format!("{e:#}"))
 }
 
 /// 自检：执行随包 frpc 的 `--version`。同时验证「这台设备允许不允许执行 APK 里的
 /// 原生库目录」—— 安卓 10+ 有 W^X 限制，这是整个功能的前提。
 pub async fn frp_probe() -> Result<String, String> {
-    frp::probe().await.map_err(|e| e.to_string())
+    frp::probe().await.map_err(|e| format!("{e:#}"))
 }
 
 // ── XTCP 联机房间（房主-访问者模式，双方都要跑 frpc）────────────────────
 
 /// 建房可选的节点
 pub async fn frp_room_nodes() -> Result<Vec<frp::RoomNode>, String> {
-    frp::room_nodes().await.map_err(|e| e.to_string())
+    frp::room_nodes().await.map_err(|e| format!("{e:#}"))
 }
 pub async fn frp_room_list(page: i64) -> Result<Value, String> {
-    frp::room_list(page).await.map_err(|e| e.to_string())
+    frp::room_list(page).await.map_err(|e| format!("{e:#}"))
 }
 pub async fn frp_room_detail(room_id: i64) -> Result<Value, String> {
-    frp::room_detail(room_id).await.map_err(|e| e.to_string())
+    frp::room_detail(room_id).await.map_err(|e| format!("{e:#}"))
 }
 
 /// 建房（面板会返回房主端 frpc 配置与审核状态）
@@ -587,42 +587,42 @@ pub async fn frp_room_create(
 ) -> Result<Value, String> {
     frp::room_create(name, node_id, local_port, password)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| format!("{e:#}"))
 }
 pub async fn frp_room_join(room_id: i64, password: Option<String>) -> Result<Value, String> {
     frp::room_join(room_id, password)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| format!("{e:#}"))
 }
 pub async fn frp_room_leave(room_id: i64) -> Result<Value, String> {
-    frp::room_leave(room_id).await.map_err(|e| e.to_string())
+    frp::room_leave(room_id).await.map_err(|e| format!("{e:#}"))
 }
 pub async fn frp_room_close(room_id: i64) -> Result<Value, String> {
-    frp::room_close(room_id).await.map_err(|e| e.to_string())
+    frp::room_close(room_id).await.map_err(|e| format!("{e:#}"))
 }
 
 /// 房主端：起 frpc 把本地端口经 XTCP 暴露出去
 pub async fn frp_room_host_start(room_id: i64) -> Result<Value, String> {
-    frp::room_host_start(room_id).await.map_err(|e| e.to_string())
+    frp::room_host_start(room_id).await.map_err(|e| format!("{e:#}"))
 }
 
 /// 访问端：起 frpc 把房主的代理绑到本地端口（返回值里有 `connect`）
 pub async fn frp_room_visitor_start(room_id: i64) -> Result<Value, String> {
     frp::room_visitor_start(room_id)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| format!("{e:#}"))
 }
 pub async fn frp_room_stop(room_id: i64) -> Result<Value, String> {
-    frp::room_stop(room_id).await.map_err(|e| e.to_string())
+    frp::room_stop(room_id).await.map_err(|e| format!("{e:#}"))
 }
 pub async fn install_mod(instance_id: String, mod_id: String, mod_url: String) -> Result<InstalledContent, String> {
-    modpack::install_mod(&instance_id, &mod_id, &mod_url, None).await.map_err(|e| e.to_string())
+    modpack::install_mod(&instance_id, &mod_id, &mod_url, None).await.map_err(|e| format!("{e:#}"))
 }
 pub async fn uninstall_mod(instance_id: String, mod_id: String) -> Result<(), String> {
-    modpack::uninstall_mod(&instance_id, &mod_id).await.map_err(|e| e.to_string())
+    modpack::uninstall_mod(&instance_id, &mod_id).await.map_err(|e| format!("{e:#}"))
 }
 pub async fn get_installed_mods(instance_id: String) -> Result<Vec<InstalledContent>, String> {
-    modpack::get_installed_mods(&instance_id).await.map_err(|e| e.to_string())
+    modpack::get_installed_mods(&instance_id).await.map_err(|e| format!("{e:#}"))
 }
 
 // ==================== Browse Commands ====================
@@ -637,16 +637,16 @@ pub async fn browse(
     sort: String,
     page_size: i32,
 ) -> Result<browse::BrowseResult, String> {
-    browse::browse(&provider, &query, &project_type, &category, page, &game_version, &loader, &sort, page_size).await.map_err(|e| e.to_string())
+    browse::browse(&provider, &query, &project_type, &category, page, &game_version, &loader, &sort, page_size).await.map_err(|e| format!("{e:#}"))
 }
 pub async fn curseforge_categories() -> Result<Value, String> {
-    let categories = browse::curseforge_categories().await.map_err(|e| e.to_string())?;
+    let categories = browse::curseforge_categories().await.map_err(|e| format!("{e:#}"))?;
     Ok(serde_json::json!({
         "categories": categories,
     }))
 }
 pub async fn project_info(provider: String, project_id: String) -> Result<browse::ProjectInfoResult, String> {
-    browse::project_info(&provider, &project_id).await.map_err(|e| e.to_string())
+    browse::project_info(&provider, &project_id).await.map_err(|e| format!("{e:#}"))
 }
 
 // ==================== Translate Commands ====================
@@ -682,7 +682,7 @@ pub async fn test_translate_api(base: String, key: String, model: String) -> Res
     crate::translate::test_api(base, key, model).await
 }
 pub async fn project_versions(provider: String, project_id: String, mc_version: String, loader: String) -> Result<Value, String> {
-    let versions = browse::project_versions(&provider, &project_id, &mc_version, &loader).await.map_err(|e| e.to_string())?;
+    let versions = browse::project_versions(&provider, &project_id, &mc_version, &loader).await.map_err(|e| format!("{e:#}"))?;
     Ok(serde_json::json!({
         "provider": provider,
         "versions": versions,
@@ -691,13 +691,13 @@ pub async fn project_versions(provider: String, project_id: String, mc_version: 
 pub async fn project_dependencies(provider: String, project_id: String, version_id: Option<String>) -> Result<Vec<browse::ProjectDependency>, String> {
     browse::project_dependencies(&provider, &project_id, version_id.as_deref())
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| format!("{e:#}"))
 }
 pub async fn get_loader_versions(loader: String, mc_version: String) -> Result<Vec<String>, String> {
-    browse::get_loader_versions(loader, mc_version).await.map_err(|e| e.to_string())
+    browse::get_loader_versions(loader, mc_version).await.map_err(|e| format!("{e:#}"))
 }
 pub async fn install_game(instance_id: String) -> Result<Value, String> {
-    browse::install_game(&instance_id).await.map_err(|e| e.to_string())
+    browse::install_game(&instance_id).await.map_err(|e| format!("{e:#}"))
 }
 pub async fn install_content(
     instance_id: String,
@@ -708,7 +708,7 @@ pub async fn install_content(
 ) -> Result<Value, String> {
     browse::install_content(&instance_id, &provider, &project_id, &version_id, &kind)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| format!("{e:#}"))
 }
 
 /// 把内容装到托管服务器（模组 -> mods/，插件 -> plugins/）。
@@ -723,22 +723,22 @@ pub async fn install_server_content(
 ) -> Result<Value, String> {
     browse::install_content_to_server(&server_id, &provider, &project_id, &version_id, &kind)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| format!("{e:#}"))
 }
 pub async fn list_content(instance_id: String, kind: String) -> Result<Value, String> {
-    browse::list_content(&instance_id, &kind).await.map_err(|e| e.to_string())
+    browse::list_content(&instance_id, &kind).await.map_err(|e| format!("{e:#}"))
 }
 pub async fn mc_wiki_url(name: String, slug: Option<String>, provider: Option<String>) -> Result<String, String> {
-    browse::mc_wiki_url(&name, slug.as_deref(), provider.as_deref()).await.map_err(|e| e.to_string())
+    browse::mc_wiki_url(&name, slug.as_deref(), provider.as_deref()).await.map_err(|e| format!("{e:#}"))
 }
 pub async fn fetch_news() -> Result<Vec<Value>, String> {
-    browse::fetch_news().await.map_err(|e| e.to_string())
+    browse::fetch_news().await.map_err(|e| format!("{e:#}"))
 }
 pub async fn estimate_download(mc_version: String) -> Result<Value, String> {
-    browse::estimate_download(&mc_version).await.map_err(|e| e.to_string())
+    browse::estimate_download(&mc_version).await.map_err(|e| format!("{e:#}"))
 }
 pub async fn estimate_import(source: String, raw_ids: Vec<String>) -> Result<Value, String> {
-    browse::estimate_import(&source, &raw_ids).await.map_err(|e| e.to_string())
+    browse::estimate_import(&source, &raw_ids).await.map_err(|e| format!("{e:#}"))
 }
 
 // ==================== Pins (固定项) ====================
@@ -1025,10 +1025,10 @@ pub async fn playtime_stats() -> Result<PlaytimeStats, String> {
 
 // ==================== Microsoft 账号登录 (设备码) ====================
 pub async fn login_ms_start() -> Result<Value, String> {
-    accounts::ms_start().await.map_err(|e| e.to_string())
+    accounts::ms_start().await.map_err(|e| format!("{e:#}"))
 }
 pub async fn login_ms_poll() -> Result<Account, String> {
-    accounts::ms_poll().await.map_err(|e| e.to_string())
+    accounts::ms_poll().await.map_err(|e| format!("{e:#}"))
 }
 
 // ==================== Content Management (内容管理) ====================
@@ -1094,7 +1094,7 @@ async fn instance_root(instance_id: &str) -> Result<std::path::PathBuf, String> 
     fsutil::validate_id(instance_id, "实例")?;
     settings::instance_dir(instance_id)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| format!("{e:#}"))
 }
 
 /// 把相对路径约束在实例目录内，拒绝 `..` / 绝对路径 / 越界符号链接。
@@ -1120,9 +1120,9 @@ pub async fn list_instance_files(instance_id: String, sub: String) -> Result<Val
     }
     let files = tokio::task::spawn_blocking(move || {
         let mut files: Vec<Value> = Vec::new();
-        for entry in std::fs::read_dir(&dir).map_err(|e| e.to_string())? {
-            let e = entry.map_err(|e| e.to_string())?;
-            let meta = e.metadata().map_err(|e| e.to_string())?;
+        for entry in std::fs::read_dir(&dir).map_err(|e| format!("{e:#}"))? {
+            let e = entry.map_err(|e| format!("{e:#}"))?;
+            let meta = e.metadata().map_err(|e| format!("{e:#}"))?;
             let path = e.path();
             let mut icon: Option<String> = None;
             if sub == "saves" && meta.is_dir() {
@@ -1154,7 +1154,7 @@ pub async fn list_instance_files(instance_id: String, sub: String) -> Result<Val
         Ok::<Vec<Value>, String>(files)
     })
     .await
-    .map_err(|e| e.to_string())??;
+    .map_err(|e| format!("{e:#}"))??;
     Ok(json!({ "files": files }))
 }
 pub async fn list_instance_dir(instance_id: String, rel: String) -> Result<Value, String> {
@@ -1166,7 +1166,7 @@ pub async fn list_instance_dir(instance_id: String, rel: String) -> Result<Value
     let entries =
         tokio::task::spawn_blocking(move || fsutil::list_dir(&dir, &base))
             .await
-            .map_err(|e| e.to_string())??;
+            .map_err(|e| format!("{e:#}"))??;
     Ok(json!({ "rel": rel, "entries": entries }))
 }
 pub async fn read_instance_file(instance_id: String, rel: String) -> Result<Value, String> {
@@ -1219,14 +1219,14 @@ async fn import_image_into(
     if !image_exts.contains(&ext.as_str()) {
         return Err("不支持的图片格式".into());
     }
-    let data_dir = settings::get_data_dir().await.map_err(|e| e.to_string())?;
+    let data_dir = settings::get_data_dir().await.map_err(|e| format!("{e:#}"))?;
     let dir = std::path::PathBuf::from(&data_dir).join(dir_name);
     let src = source.to_path_buf();
     let prefix = err_prefix.to_string();
     let prefix_outer = err_prefix.to_string();
     // 背景图可能有几 MB，同步 copy 会占住 tokio worker（同 worker 的 invoke 全排队）
     tokio::task::spawn_blocking(move || -> Result<String, String> {
-        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(&dir).map_err(|e| format!("{e:#}"))?;
         let dest = dir.join(format!("{}.{}", uuid::Uuid::new_v4().simple(), ext));
         std::fs::copy(&src, &dest).map_err(|e| format!("{prefix}失败: {e}"))?;
         Ok(dest.to_string_lossy().to_string())
@@ -1319,7 +1319,7 @@ pub fn set_pojav_prefs(patch: serde_json::Value) -> Result<(), String> {
 pub async fn read_instance_log(instance_id: String) -> Result<String, String> {
     crate::launch::read_instance_log(&instance_id)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| format!("{e:#}"))
 }
 
 /// 导出（分享）实例日志：打 zip 后走系统分享。
@@ -1329,7 +1329,7 @@ pub async fn read_instance_log(instance_id: String) -> Result<String, String> {
 pub async fn export_instance_logs(instance_id: String) -> Result<(), String> {
     crate::launch::export_instance_logs(&instance_id)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| format!("{e:#}"))
 }
 
 /// 渲染器健康检查：本次启动日志里有渲染器失败证据、且当前渲染器不是该版本推荐的那个时，
