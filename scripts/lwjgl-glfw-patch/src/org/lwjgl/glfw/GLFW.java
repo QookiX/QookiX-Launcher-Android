@@ -748,7 +748,19 @@ public class GLFW
     }
 
     public static SharedLibrary getLibrary() {
+        ensureLibraryLoaded();
         return GLFW;
+    }
+
+    private static void ensureLibraryLoaded() {
+        if (sLibraryPending || GLFW == null) {
+            try {
+                GLFW = Library.loadNative(GLFW.class, "org.lwjgl.glfw", "libpojavexec.so", true);
+                sLibraryPending = false;
+            } catch (Throwable ignored) {
+                // 还没就绪就下次再试
+            }
+        }
     }
 
     @SuppressWarnings("unused") // Used by pojavexec
@@ -990,12 +1002,7 @@ public class GLFW
         // 到这里（liblwjgl 已就绪）补做。老版本这些标志恒为 false，不做事。
         // 顺序有讲究：先补 GLFW 库（下面 Functions.* 要用），再补桥与视频模式。
         if (sLibraryPending) {
-            try {
-                GLFW = Library.loadNative(GLFW.class, "org.lwjgl.glfw", "libpojavexec.so", true);
-                sLibraryPending = false;
-            } catch (Throwable ignored) {
-                // 还没就绪就下次再试
-            }
+            ensureLibraryLoaded();
         }
         // 库还没拿到就绝不能往下走：下面 `Functions.*` 会触发 GLFW$Functions 的静态初始化，
         // 它是拿 GLFW 这个（此刻仍为 null 的）字段去解析函数地址的，解析不出来会抛错，

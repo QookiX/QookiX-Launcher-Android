@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   把打了补丁的 GLFW.class 编译并注入 LWJGL 3.4.1 组件 jar。
 
@@ -86,6 +86,18 @@ if (Test-Path $patchedSdl) {
     Pop-Location
     if ($code -ne 0) { throw "jar 注入 SDLMouse 失败（退出码 $code）" }
     Write-Host "  SDLMouse.class 已注入"
+}
+
+$patchedOpenAl = Join-Path $outDir "org\lwjgl\openal\SOFTSystemEvents.class"
+if (Test-Path $patchedOpenAl) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $work "org\lwjgl\openal") | Out-Null
+    Copy-Item $patchedOpenAl (Join-Path $work "org\lwjgl\openal\SOFTSystemEvents.class") -Force
+    Push-Location $work
+    & $jar uf $targetJar "org/lwjgl/openal/SOFTSystemEvents.class"
+    $code = $LASTEXITCODE
+    Pop-Location
+    if ($code -ne 0) { throw "jar 注入 SOFTSystemEvents 失败（退出码 $code）" }
+    Write-Host "  SOFTSystemEvents.class 已注入"
 }
 
 Write-Host "== 校验 =="

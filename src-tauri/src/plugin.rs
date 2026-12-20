@@ -1002,6 +1002,7 @@ pub fn resolved_component_paths(data_dir: &str) -> ResolvedPluginPaths {
     let mut other_dirs: Vec<PathBuf> = Vec::new();
 
     for p in enabled_plugins(data_dir) {
+        let pver = p.dir.file_name().and_then(|n| n.to_str()).unwrap_or(""); if crate::plugin_guard::is_stale_lwjgl_plugin(&p.id, pver) { crate::util::log_line(&format!("[plugin] {} 版本过旧（{pver} < {}），跳过并回退随包组件", p.id, crate::plugin_guard::MIN_LWJGL341_PLUGIN_VERSION)); continue; }
         if let Some(jars_dir) = subdir(&p.dir, &p.layout.classpath, "jars") {
             out.classpath.extend(sorted_jars(&jars_dir));
         }
@@ -1013,7 +1014,6 @@ pub fn resolved_component_paths(data_dir: &str) -> ResolvedPluginPaths {
                 for key in &p.renderers {
                     out.renderer_libs.push((key.clone(), libs.clone()));
                 }
-                let _ = &p.id;
                 renderer_dirs.push(libs);
             } else {
                 other_dirs.push(libs);

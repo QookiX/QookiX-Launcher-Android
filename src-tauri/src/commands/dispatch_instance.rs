@@ -30,19 +30,16 @@ pub(crate) const HANDLED: &[&str] = &[
     "reorder_instance_groups",
     "import_modpack",
     "plan_modpack_export",
-    "export_modpack",
+    "export_modpack", "scan_mc_versions", "import_mc_version",
 ];
 
 /// 主分发入口：不是本域的命令返回 `None`。
-pub(crate) async fn dispatch(cmd: &str, p: &Value) -> Option<String> {
-    if !HANDLED.contains(&cmd) {
-        return None;
-    }
-    Some(run(cmd, p).await)
-}
+pub(crate) async fn dispatch(cmd: &str, p: &Value) -> Option<String> { if !HANDLED.contains(&cmd) { return None }; Some(run(cmd, p).await) }
 
 async fn run(cmd: &str, p: &Value) -> String {
     match cmd {
+        "scan_mc_versions" => match crate::mc_import::scan_versions(&sarg(p, &["root"]).unwrap_or_default()) { Ok(v) => ok(v), Err(e) => err(e) },
+        "import_mc_version" => match sarg(p, &["versionDir", "version_dir"]) { Some(d) => match crate::mc_import::import_version(&d).await { Ok(v) => ok(v), Err(e) => err(e) }, None => err("缺少 versionDir") },
         "list_instances" => match list_instances().await {
             Ok(v) => ok(v),
             Err(e) => err(e),

@@ -227,7 +227,7 @@ internal fun ProfileTasksSection(tasks: List<TaskUi>, onCancelTask: (Long) -> Un
         modifier = Modifier.padding(horizontal = QkSpacing.lg),
     )
     tasks.forEach { t ->
-        TaskCard(t, onCancel = { onCancelTask(t.id) })
+        TaskCard(t, modifier = Modifier.padding(horizontal = QkSpacing.lg), onCancel = { onCancelTask(t.id) })
     }
 }
 

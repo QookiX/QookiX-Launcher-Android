@@ -814,6 +814,7 @@ fun StoragePane(
             )
         }
 
+        if (gameDirRoot.isNotBlank()) { MinecraftImportSection(api, customRoot.ifBlank { gameDirRoot }) }
         // 实际生效的数据根 + 「所有文件访问」授权状态
         if (gameDirRoot.isNotBlank()) {
             SettingsGroup(stringResource(R.string.settings_storage_effective_group)) {

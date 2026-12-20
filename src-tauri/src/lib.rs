@@ -83,6 +83,7 @@ mod render_bridge;
 // input_bridge_v3.c。留着只会让人以为改了它就能生效。
 mod browse;
 mod curseforge;
+mod mc_import;
 mod translate;
 mod pins;
 mod groups;
@@ -101,6 +102,7 @@ mod app_state;
 mod error_code;
 /// 插件系统（v1 组件插件；渲染器/驱动沿用同一套机制）。
 mod plugin;
+mod plugin_guard;
 /// 启动器自更新（查 GitHub Release → 下 APK → 交给系统安装器）。
 mod updater;
 mod updater_version;

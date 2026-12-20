@@ -39,7 +39,7 @@ class TasksRepo(private val bridge: RustBridge, private val context: android.con
         /** 进度多久没变算停滞（与 UI 提示文案保持一致）。 */
         private const val STALL_MS = 30_000L
         /** 停滞检测心跳间隔。 */
-        private const val HEARTBEAT_MS = 5_000L
+        private const val HEARTBEAT_MS = 1_000L
     }
 
     /** 内部任务状态（比 TaskUi 多，用于算速度）。 */
@@ -435,14 +435,16 @@ class TasksRepo(private val bridge: RustBridge, private val context: android.con
     private fun emit() {
         val s = snapshot()
         // 单一真相源先更新（collect 的页面立刻能看到），再兼容旧回调
-        _state.value = s
+        _state.value = s; com.zhayi.qookix.compose.ui.QkDownloadFloating.update(s.active, s.finished)
         val cb = onChange ?: return
         android.os.Handler(android.os.Looper.getMainLooper()).post { cb(s) }
     }
 
     private fun Entry.toUi(): TaskUi {
         // 进度：安装阶段按步骤数，下载阶段按字节数（有字节时优先字节）
+        val bytesOverflow = bytesTotal > 0 && bytesDone > bytesTotal
         val fraction = when {
+            bytesOverflow -> -1f
             bytesTotal > 0 -> (bytesDone.toDouble() / bytesTotal).coerceIn(0.0, 1.0).toFloat()
             stepTotal > 0 -> (stepDone.toDouble() / stepTotal).coerceIn(0.0, 1.0).toFloat()
             fileTotal > 0 -> (fileDone.toDouble() / fileTotal).coerceIn(0.0, 1.0).toFloat()
@@ -455,6 +457,7 @@ class TasksRepo(private val bridge: RustBridge, private val context: android.con
                 context.getString(R.string.task_loader_dependencies, it.completed, it.total)
             }.orEmpty()
             finished -> if (ok) context.getString(R.string.task_done) else context.getString(R.string.task_failed)
+            bytesOverflow -> fmtBytes(bytesDone)
             bytesTotal > 0 -> "${fmtBytes(bytesDone)} / ${fmtBytes(bytesTotal)}"
             stepTotal > 0 -> "$stepDone / $stepTotal"
             fileTotal > 0 -> context.getString(R.string.task_files_progress, fileDone, fileTotal)

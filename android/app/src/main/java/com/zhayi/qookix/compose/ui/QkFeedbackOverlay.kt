@@ -48,11 +48,10 @@ internal data class QkOverlayMessage(
 @Composable
 internal fun QkGlobalFeedbackHost(modifier: Modifier = Modifier) {
     val notice by QkFeedback.message.collectAsState()
-    QkFeedbackOverlay(
-        message = notice?.let { QkOverlayMessage(it.text, it.error, sequence = it.seq) },
-        onDismiss = { QkFeedback.clear(it.sequence) },
-        modifier = modifier,
-    )
+    androidx.compose.foundation.layout.Column(modifier = modifier, horizontalAlignment = Alignment.End) {
+        QkFeedbackOverlay(message = notice?.let { QkOverlayMessage(it.text, it.error, sequence = it.seq) }, onDismiss = { QkFeedback.clear(it.sequence) })
+        QkDownloadFloatingCard()
+    }
 }
 
 /** Place at the top end of a Box, above content without taking its space. */

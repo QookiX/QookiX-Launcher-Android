@@ -1573,7 +1573,7 @@ private fun LauncherRoot(bridge: RustBridge, activity: ComposeMainActivity) {
             titleOverride = null
             innerBack = null
         }
-            var bridgeReady by remember { mutableStateOf(false) }
+            var bridgeReady by remember { mutableStateOf(false) }; LaunchedEffect(current) { com.zhayi.qookix.compose.ui.QkDownloadFloating.setOnDownloadsPage(current == NavDestination.Downloads); com.zhayi.qookix.compose.ui.QkDownloadFloating.onOpenDownloads = { if (current != NavDestination.Downloads) { current = NavDestination.Downloads } } }
             val backStack = remember { androidx.compose.runtime.mutableStateListOf<NavDestination>() }
             var transitionKind by remember { mutableStateOf(NavTransitionKind.TopLevel) }
 
