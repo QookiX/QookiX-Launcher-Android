@@ -106,6 +106,7 @@ mod plugin_guard;
 mod mg_config;
 mod version_modify;
 mod external_renderer;
+mod options_defaults;
 /// 启动器自更新（查 GitHub Release → 下 APK → 交给系统安装器）。
 mod updater;
 mod updater_version;

@@ -1008,6 +1008,7 @@ fn normalize_options_txt(game_dir: &Path) {
         "enableVsync",
         "fullscreenMode",
     ];
+    crate::options_defaults::ensure_options_defaults(game_dir);
     let path = game_dir.join("options.txt");
     let Ok(text) = std::fs::read_to_string(&path) else {
         return; // 还没有这个文件，正常
