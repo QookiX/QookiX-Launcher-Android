@@ -1203,7 +1203,7 @@ fn needs_lwjgl341(version_info: &MinecraftVersion) -> bool {
     };
     libs.iter()
         .filter_map(|lib| lib.name.strip_prefix("org.lwjgl:lwjgl:"))
-        .filter(|rest| !rest.contains(':'))
+        .filter_map(|rest| rest.split(':').next())
         .any(|ver| crate::launch_compat::semver_ge(ver, (3, 4, 1)))
 }
 
