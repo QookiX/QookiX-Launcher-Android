@@ -723,9 +723,8 @@ fun StoragePane(
             val pickedResult = suspendCancellableCoroutine<Result<String?>> { cont ->
                 api.takePickedGameDir { r -> if (cont.isActive) cont.resume(r.map { v -> v?.takeIf { it.isNotBlank() && it != "null" } }) }
             }
-            pickedResult.exceptionOrNull()?.let { e ->
-                handled = true; dirMessage = context.getString(R.string.settings_game_dir_change_failed, friendlyError(context, e)); continue
-            }
+            val pickErr = pickedResult.exceptionOrNull()
+            if (pickErr != null) { handled = true; dirMessage = context.getString(R.string.settings_game_dir_change_failed, friendlyError(context, pickErr)); continue }
             val picked = pickedResult.getOrNull()
             if (picked != null) {
                 handled = true
