@@ -1177,7 +1177,7 @@ dependencies = [
 
 [[package]]
 name = "qookix-launcher"
-version = "0.2.4-alpha16"
+version = "0.2.4-alpha17"
 dependencies = [
  "anyhow",
  "base64",
