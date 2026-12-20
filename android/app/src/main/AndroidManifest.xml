@@ -330,6 +330,15 @@
             android:exported="false"
             android:process=":guard" />
 
+        <!-- 透明中转页（:guard 进程）：游戏退出重启主进程时接住前台焦点，避免 Android 12+ BAL 拦截 -->
+        <activity
+            android:name=".services.RestartRelayActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:process=":guard"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- Minecraft 服务端：**独立进程**（:server）。
              服务端是另一个 JVM（内存几百 MB ~ 数 GB），必须与主进程隔离：
              ① 放主进程时服务端触发系统 OOM，用户在 UI 里操作也会被一起杀掉，服务器陪葬；

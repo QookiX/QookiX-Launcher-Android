@@ -828,6 +828,7 @@ public class GLFW
     }
 
     public static GLFWErrorCallback glfwSetErrorCallback(@Nullable @NativeType("GLFWerrorfun") GLFWErrorCallbackI cbfun) {
+        sErrorCallbackPending = false;
         GLFWErrorCallback lastCallback = mGLFWErrorCallback;
         if (cbfun == null) mGLFWErrorCallback = null;
         else mGLFWErrorCallback = GLFWErrorCallback.create(cbfun);
@@ -1012,11 +1013,15 @@ public class GLFW
             }
         }
         if (sErrorCallbackPending) {
-            try {
-                mGLFWErrorCallback = GLFWErrorCallback.createPrint();
+            if (mGLFWErrorCallback != null) {
                 sErrorCallbackPending = false;
-            } catch (Throwable ignored) {
-                // 同上
+            } else {
+                try {
+                    mGLFWErrorCallback = GLFWErrorCallback.createPrint();
+                    sErrorCallbackPending = false;
+                } catch (Throwable ignored) {
+                    // 同上
+                }
             }
         }
         if (sVideoModePending) {

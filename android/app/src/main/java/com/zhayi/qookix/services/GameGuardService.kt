@@ -244,22 +244,25 @@ class GameGuardService : Service() {
          * 负责这件事，让它做**唯一一次**拉起，界面只出现一次。
          */
         fun restartLauncherProcess(activity: Activity) {
-            Log.i(TAG, "游戏已退出 → 重启应用进程（JVM / 原生库只能在一个进程里用一次）")
-            val guardArmed = runCatching { markerFile(activity).exists() }.getOrDefault(false)
-            if (!guardArmed) {
-                // 没有守护兜底（游戏没走到 GameService 那一步）：只能自己拉起，这一次会闪
+            Log.i(TAG, "游戏已退出 → 通过 :guard 透明中转重启应用进程")
+            val relayed = runCatching {
+                markerFile(activity).delete()
+                val relay = Intent(activity, RestartRelayActivity::class.java).apply {
+                    putExtra(EXTRA_MAIN_PID, android.os.Process.myPid())
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                }
+                activity.startActivity(relay)
+            }.onFailure { Log.w(TAG, "拉起中转页失败，退回直接拉起", it) }.isSuccess
+            if (!relayed) {
                 runCatching {
                     activity.packageManager.getLaunchIntentForPackage(activity.packageName)?.let { i ->
-                        i.addFlags(
-                            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP,
-                        )
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                         activity.startActivity(i)
                     }
                 }.onFailure { Log.w(TAG, "拉起自身失败", it) }
             }
-            // 有守护 → 主进程消失后它会在 400ms 内拉起启动器，这里没必要多等
             android.os.Handler(activity.mainLooper)
-                .postDelayed({ Runtime.getRuntime().exit(0) }, if (guardArmed) 100L else 800L)
+                .postDelayed({ Runtime.getRuntime().exit(0) }, if (relayed) 100L else 800L)
         }
 
         /** 游戏启动时调用：写标记 + 起守护（独立进程） */

@@ -1,7 +1,7 @@
 export const ANDROID_VERSION_NAME = /^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.?(\d+))?$/;
-export const CHANNEL_MAX = { alpha: 19, beta: 50, rc: 29 };
+export const CHANNEL_MAX = { alpha: 69, beta: 20, rc: 9 };
 
-const CHANNEL_BASE = { alpha: 1, beta: 20, rc: 70 };
+const CHANNEL_BASE = { alpha: 1, beta: 70, rc: 90 };
 const RELEASE_PRE = 99;
 
 // AA BB CC DD: major, minor, patch, and release channel/sequence.
