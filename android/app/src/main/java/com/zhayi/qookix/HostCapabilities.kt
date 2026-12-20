@@ -460,23 +460,23 @@ class HostCapabilities(private val activity: Activity) {
      * 为什么需要：游戏 JVM 与 Rust 的 `std::fs` 都只认**真实路径**，
      * SAF 的 URI 两边都用不了（旧实现的注释也记了这点）。
      */
-    private fun resolveTreeUri(uri: Uri): String? {
-        return try {
-            val docId = android.provider.DocumentsContract.getTreeDocumentId(uri)
-            val split = docId?.split(":") ?: return null
-            if (split.size < 2) return null
-            val type = split[0]
-            val rel = split[1]
-            when {
-                type.equals("primary", ignoreCase = true) ->
-                    File(Environment.getExternalStorageDirectory(), rel).absolutePath
-                else -> "/storage/$type/$rel"
+    @Suppress("DEPRECATION")
+    private fun resolveTreeUri(uri: Uri): String? = try {
+        val docId = android.provider.DocumentsContract.getTreeDocumentId(uri) ?: return null; val auth = uri.authority.orEmpty()
+        when {
+            docId.startsWith("raw:", true) -> docId.substring(4)
+            auth == "com.android.providers.downloads.documents" && docId == "downloads" ->
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath
+            !docId.contains(':') -> null
+            else -> docId.split(':', limit = 2).let { (type, rel) ->
+                when {
+                    type.equals("primary", true) -> File(Environment.getExternalStorageDirectory(), rel).absolutePath
+                    type.equals("home", true) -> File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), rel).absolutePath
+                    else -> "/storage/$type/$rel"
+                }
             }
-        } catch (e: Throwable) {
-            Log.w(TAG, "解析 tree URI 失败", e)
-            null
         }
-    }
+    } catch (e: Throwable) { Log.w(TAG, "解析 tree URI 失败", e); null }
 
     // ── 7. readPojavPrefs / readClipboardText ─────────────────────────────
 

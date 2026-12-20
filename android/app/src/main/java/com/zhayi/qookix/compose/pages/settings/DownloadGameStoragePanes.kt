@@ -720,15 +720,13 @@ fun StoragePane(
         var handled = false
         while (!handled && System.currentTimeMillis() < deadline) {
             delay(1000)
-            val picked = suspendCancellableCoroutine<String?> { cont ->
-                api.takePickedGameDir { r ->
-                    val v = r.getOrNull()
-                    // Rust 返回 Option<String>：没选过/已取消 都是 "null"
-                    if (cont.isActive) {
-                        cont.resume(v?.takeIf { it.isNotBlank() && it != "null" })
-                    }
-                }
+            val pickedResult = suspendCancellableCoroutine<Result<String?>> { cont ->
+                api.takePickedGameDir { r -> if (cont.isActive) cont.resume(r.map { v -> v?.takeIf { it.isNotBlank() && it != "null" } }) }
             }
+            pickedResult.exceptionOrNull()?.let { e ->
+                handled = true; dirMessage = context.getString(R.string.settings_game_dir_change_failed, friendlyError(context, e)); continue
+            }
+            val picked = pickedResult.getOrNull()
             if (picked != null) {
                 handled = true
                 api.setGameDir(picked, true) { sr ->
