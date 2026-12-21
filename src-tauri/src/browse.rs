@@ -628,6 +628,7 @@ pub fn loader_jar_path(
         "quilt" => libraries_dir.join(format!("quilt-loader-{loader_version}.jar")),
         "forge" => libraries_dir.join(format!("forge-{mc_version}-{loader_version}-installer.jar")),
         "neoforge" => libraries_dir.join(format!("neoforge-{loader_version}-installer.jar")),
+        "optifine" => libraries_dir.join(format!("OptiFine_{mc_version}_{loader_version}.jar")),
         _ => libraries_dir.join(format!("{loader}-{loader_version}.jar")),
     }
 }
@@ -954,6 +955,7 @@ pub async fn get_loader_versions(loader: String, mc_version: String) -> Result<V
                 .await
                 .context("获取 Quilt 版本列表失败")
         }
+        "optifine" => crate::optifine::list_versions(&client, &mc_version).await,
         _ => Ok(vec![]),
     }
 }
@@ -1160,6 +1162,10 @@ async fn install_loader(
             }
             // 之前这里查的是 Modrinth 上的 Fabric API，装 NeoForge 会下一个完全无关的 jar
             "neoforge" => format!("https://maven.neoforged.net/releases/net/neoforged/neoforge/{loader_version}/neoforge-{loader_version}-installer.jar"),
+            "optifine" => {
+                let (t, p) = crate::optifine::split_type_patch(loader_version)?;
+                crate::optifine::download_url(mc_version, &t, &p)
+            }
             other => return Err(anyhow::anyhow!("不支持的加载器：{other}")),
         };
         download::download_file_with_cancel(&url, &dest.to_string_lossy(), None, Some(ctx.cancel_flag())).await?;
@@ -1172,8 +1178,19 @@ async fn install_loader(
     // profile）。Fabric / Quilt 的 jar 本身不是 installer，运行它只会启动
     // 一个 GUI 安装器 —— 安卓 headless 下没有意义，改为下面拼 profile。
     if !profile_exists {
-        if matches!(loader, "forge" | "neoforge") {
-            install_forge_like(loader, mc_version, loader_version, &dest, &versions_dir).await?;
+        if matches!(loader, "forge" | "neoforge" | "optifine") {
+            if loader == "optifine" {
+                run_official_installer(
+                    std::path::Path::new(&data_dir),
+                    &dest,
+                    mc_version,
+                    loader,
+                    loader_version,
+                )
+                .await?;
+            } else {
+                install_forge_like(loader, mc_version, loader_version, &dest, &versions_dir).await?;
+            }
         } else {
             // Fabric / Quilt：官方做法也是跑 installer，但它们的 jar 就是 loader 本体，
             // 需要的是「生成 profile + 下载依赖」。这里先生成 profile，
@@ -2025,6 +2042,7 @@ pub fn loader_str(loader: &crate::models::Loader) -> &'static str {
         crate::models::Loader::Quilt => "quilt",
         crate::models::Loader::Forge => "forge",
         crate::models::Loader::NeoForge => "neoforge",
+        crate::models::Loader::OptiFine => "optifine",
     }
 }
 

@@ -488,6 +488,7 @@ public class EditControlSideDialog extends SideDialogView {
             mKeycodeSpinners[i].setOnItemSelectedListener((SimpleItemSelectedListener) (parent, view, position, id) -> {
                 // Side note: spinner listeners are fired later than all the other ones.
                 // Meaning the internalChanges bool is useless here.
+                if (mCurrentlyEditedButton == null) return;
                 int[] codes = mCurrentlyEditedButton.getProperties().keycodes;
                 if (codes == null || finalI >= codes.length) return;
                 int previousKey = codes[finalI];
@@ -496,7 +497,7 @@ public class EditControlSideDialog extends SideDialogView {
                 } else {
                     codes[finalI] = EfficientAndroidLWJGLKeycode.getValueByIndex(mKeycodeSpinners[finalI].getSelectedItemPosition() - mSpecialArray.size());
                 }
-                if (previousKey != codes[finalI])
+                if (previousKey != codes[finalI] && mCurrentlyEditedButton.getControlLayoutParent() != null)
                     mCurrentlyEditedButton.getControlLayoutParent().setModified(true);
                 mKeycodeTextviews[finalI].setText((String) mKeycodeSpinners[finalI].getSelectedItem());
             });
@@ -509,88 +510,78 @@ public class EditControlSideDialog extends SideDialogView {
             if (mCurrentlyEditedButton instanceof ControlDrawer) {
                 Object previousOrientation = ((ControlDrawer) mCurrentlyEditedButton).drawerData.orientation;
                 ((ControlDrawer) mCurrentlyEditedButton).drawerData.orientation = ControlDrawerData.intToOrientation(mOrientationSpinner.getSelectedItemPosition());
-                if (previousOrientation != ((ControlDrawer) mCurrentlyEditedButton).drawerData.orientation)
+                if (previousOrientation != ((ControlDrawer) mCurrentlyEditedButton).drawerData.orientation && mCurrentlyEditedButton.getControlLayoutParent() != null)
                     mCurrentlyEditedButton.getControlLayoutParent().setModified(true);
                 ((ControlDrawer) mCurrentlyEditedButton).syncButtons();
             }
         });
 
         mDisplayInGameCheckbox.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (internalChanges) return;
-            if (mCurrentlyEditedButton != null && mCurrentlyEditedButton.getControlLayoutParent() != null)
-                mCurrentlyEditedButton.getControlLayoutParent().setModified(true);
+            if (internalChanges || mCurrentlyEditedButton == null) return;
             mCurrentlyEditedButton.getProperties().displayInGame = isChecked;
-            mCurrentlyEditedButton.getControlLayoutParent().refreshControlVisibility();
+            if (markModified()) mCurrentlyEditedButton.getControlLayoutParent().refreshControlVisibility();
         });
-
         mDisplayInMenuCheckbox.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (internalChanges) return;
-            if (mCurrentlyEditedButton != null && mCurrentlyEditedButton.getControlLayoutParent() != null)
-                mCurrentlyEditedButton.getControlLayoutParent().setModified(true);
+            if (internalChanges || mCurrentlyEditedButton == null) return;
             mCurrentlyEditedButton.getProperties().displayInMenu = isChecked;
-            mCurrentlyEditedButton.getControlLayoutParent().refreshControlVisibility();
+            if (markModified()) mCurrentlyEditedButton.getControlLayoutParent().refreshControlVisibility();
         });
-
         mSelectStrokeColor.setOnClickListener(v -> {
+            if (mCurrentlyEditedButton == null) return;
             mColorSelector.setAlphaEnabled(false);
             mColorSelector.setColorSelectionListener(color -> {
-                if (mCurrentlyEditedButton.getProperties().strokeColor != color)
-                    mCurrentlyEditedButton.getControlLayoutParent().setModified(true);
+                if (mCurrentlyEditedButton == null) return;
+                if (mCurrentlyEditedButton.getProperties().strokeColor != color) markModified();
                 mCurrentlyEditedButton.getProperties().strokeColor = color;
                 mCurrentlyEditedButton.getProperties().legacyToAppearance();
-            ControlStyleManager.syncButton(mCurrentlyEditedButton);
+                ControlStyleManager.syncButton(mCurrentlyEditedButton);
             });
             appearColor(isAtRight(), mCurrentlyEditedButton.getProperties().strokeColor);
         });
-
         mSelectBackgroundColor.setOnClickListener(v -> {
+            if (mCurrentlyEditedButton == null) return;
             mColorSelector.setAlphaEnabled(true);
             mColorSelector.setColorSelectionListener(color -> {
-                if (mCurrentlyEditedButton.getProperties().bgColor != color)
-                    mCurrentlyEditedButton.getControlLayoutParent().setModified(true);
+                if (mCurrentlyEditedButton == null) return;
+                if (mCurrentlyEditedButton.getProperties().bgColor != color) markModified();
                 mCurrentlyEditedButton.getProperties().bgColor = color;
                 mCurrentlyEditedButton.getProperties().legacyToAppearance();
-            ControlStyleManager.syncButton(mCurrentlyEditedButton);
+                ControlStyleManager.syncButton(mCurrentlyEditedButton);
             });
             appearColor(isAtRight(), mCurrentlyEditedButton.getProperties().bgColor);
         });
-
         mSelectPressedColor.setOnClickListener(v -> {
+            if (mCurrentlyEditedButton == null) return;
             ControlData props = mCurrentlyEditedButton.getProperties();
-            ControlData.Appearance appearance = props.appearance;
-            if (appearance == null) appearance = props.appearance = new ControlData.Appearance();
+            ControlData.Appearance appearance = props.appearance != null ? props.appearance : (props.appearance = new ControlData.Appearance());
             if (appearance.pressed == null) {
                 ControlData.PaintStyle created = new ControlData.PaintStyle();
                 created.fill = appearance.normal != null ? appearance.normal.fill : props.bgColor;
                 appearance.pressed = created;
             }
             ControlData.PaintStyle pressed = appearance.pressed; mColorSelector.setAlphaEnabled(true);
-            mColorSelector.setColorSelectionListener(color -> {
-                pressed.fill = color;
-                mCurrentlyEditedButton.getControlLayoutParent().setModified(true);
-                ControlStyleManager.syncButton(mCurrentlyEditedButton);
-            });
+            mColorSelector.setColorSelectionListener(color -> { pressed.fill = color; markModified(); ControlStyleManager.syncButton(mCurrentlyEditedButton); });
             appearColor(isAtRight(), pressed.fill);
         });
-
         mGestureModeText.setOnClickListener(v -> {
             if (mCurrentlyEditedButton == null) return;
-            ControlActionExtras.show(mDialogContent.getContext(), mCurrentlyEditedButton, () -> {
-                mCurrentlyEditedButton.getControlLayoutParent().setModified(true);
-                ControlActionExtras.update(mGestureModeText, mCurrentlyEditedButton);
-            });
+            ControlActionExtras.show(mDialogContent.getContext(), mCurrentlyEditedButton, () -> { markModified(); ControlActionExtras.update(mGestureModeText, mCurrentlyEditedButton); });
         });
-
-        // 点圆角标题进逐角编辑（ZL2 的四角不一致）
         mCornerRadiusTextView.setOnClickListener(v -> {
             if (mCurrentlyEditedButton == null) return;
             CornerRadiusDialog.show(mDialogContent.getContext(), mCurrentlyEditedButton, () -> {
-                mCurrentlyEditedButton.getControlLayoutParent().setModified(true);
+                if (!markModified()) return;
                 float r = mCurrentlyEditedButton.getProperties().cornerRadius;
                 mCornerRadiusSeekbar.setProgress((int) r); setPercentageText(mCornerRadiusPercentTextView, (int) r);
                 ControlStyleManager.syncButton(mCurrentlyEditedButton);
             });
         });
+    }
+
+    private boolean markModified() {
+        if (mCurrentlyEditedButton == null || mCurrentlyEditedButton.getControlLayoutParent() == null) return false;
+        mCurrentlyEditedButton.getControlLayoutParent().setModified(true);
+        return true;
     }
 
     private float safeParseFloat(String string) {

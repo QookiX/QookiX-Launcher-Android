@@ -1893,6 +1893,7 @@ fn loader_name(loader: &crate::models::Loader) -> String {
         crate::models::Loader::Quilt => "quilt".to_string(),
         crate::models::Loader::Forge => "forge".to_string(),
         crate::models::Loader::NeoForge => "neoforge".to_string(),
+        crate::models::Loader::OptiFine => "optifine".to_string(),
     }
 }
 

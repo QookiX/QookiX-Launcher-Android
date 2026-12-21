@@ -252,56 +252,29 @@ public interface ControlInterface extends View.OnLongClickListener {
         getControlView().setX(x);
         getControlView().setY(y);
 
-        for (ControlInterface button : ((ControlLayout) getControlView().getParent()).getButtonChildren()) {
-            //Step 1: Filter unwanted buttons
+        for (ControlInterface button : parent.getButtonChildren()) {
             if (!canSnap(button)) continue;
 
-            //Step 2: Get Coordinates
             float button_top = button.getControlView().getY();
             float button_bottom = button_top + button.getControlView().getHeight();
             float button_left = button.getControlView().getX();
             float button_right = button_left + button.getControlView().getWidth();
 
             float top = getControlView().getY();
-            float bottom = getControlView().getY() + getControlView().getHeight();
+            float bottom = top + getControlView().getHeight();
             float left = getControlView().getX();
-            float right = getControlView().getX() + getControlView().getWidth();
+            float right = left + getControlView().getWidth();
 
-            //Step 3: For each axis, we try to snap to the nearest
-            if (Math.abs(top - button_bottom) < MIN_DISTANCE) { // Bottom snap
-                dynamicY = applySize(button.getProperties().dynamicY, button) + applySize(" + ${height}", button) + " + ${margin}";
-                guideY = button_bottom;
-            } else if (Math.abs(button_top - bottom) < MIN_DISTANCE) { //Top snap
-                dynamicY = applySize(button.getProperties().dynamicY, button) + " - ${height} - ${margin}";
-                guideY = button_top;
+            // 仅显示对齐参考线，不强制吸附改写坐标（方便自由微调）
+            if (guideY < 0) {
+                if (Math.abs(top - button_bottom) < MIN_DISTANCE || Math.abs(button_bottom - bottom) < MIN_DISTANCE) guideY = button_bottom;
+                else if (Math.abs(button_top - bottom) < MIN_DISTANCE || Math.abs(button_top - top) < MIN_DISTANCE) guideY = button_top;
             }
-            if (!dynamicY.equals(generateDynamicY(getControlView().getY()))) { //If we snapped
-                if (Math.abs(button_left - left) < MIN_DISTANCE) { //Left align snap
-                    dynamicX = applySize(button.getProperties().dynamicX, button);
-                    guideX = button_left;
-                } else if (Math.abs(button_right - right) < MIN_DISTANCE) { //Right align snap
-                    dynamicX = applySize(button.getProperties().dynamicX, button) + applySize(" + ${width}", button) + " - ${width}";
-                    guideX = button_right;
-                }
+            if (guideX < 0) {
+                if (Math.abs(button_left - right) < MIN_DISTANCE || Math.abs(button_left - left) < MIN_DISTANCE) guideX = button_left;
+                else if (Math.abs(left - button_right) < MIN_DISTANCE || Math.abs(button_right - right) < MIN_DISTANCE) guideX = button_right;
             }
-
-            if (Math.abs(button_left - right) < MIN_DISTANCE) { //Left snap
-                dynamicX = applySize(button.getProperties().dynamicX, button) + " - ${width} - ${margin}";
-                guideX = button_left;
-            } else if (Math.abs(left - button_right) < MIN_DISTANCE) { //Right snap
-                dynamicX = applySize(button.getProperties().dynamicX, button) + applySize(" + ${width}", button) + " + ${margin}";
-                guideX = button_right;
-            }
-            if (!dynamicX.equals(generateDynamicX(getControlView().getX()))) { //If we snapped
-                if (Math.abs(button_top - top) < MIN_DISTANCE) { //Top align snap
-                    dynamicY = applySize(button.getProperties().dynamicY, button);
-                    guideY = button_top;
-                } else if (Math.abs(button_bottom - bottom) < MIN_DISTANCE) { //Bottom align snap
-                    dynamicY = applySize(button.getProperties().dynamicY, button) + applySize(" + ${height}", button) + " - ${height}";
-                    guideY = button_bottom;
-                }
-            }
-
+            if (guideX >= 0 && guideY >= 0) break;
         }
 
         setDynamicX(dynamicX);

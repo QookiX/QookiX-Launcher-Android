@@ -95,8 +95,7 @@ pub enum Loader {
     Quilt,
     #[serde(alias = "Forge")]
     Forge,
-    #[serde(alias = "NeoForge")]
-    NeoForge,
+    #[serde(alias = "NeoForge")] NeoForge, #[serde(alias = "OptiFine")] OptiFine,
 }
 
 /// 已安装内容（mod / 资源包 / 光影）的记录，字段与前端 `InstalledContent` 对齐。

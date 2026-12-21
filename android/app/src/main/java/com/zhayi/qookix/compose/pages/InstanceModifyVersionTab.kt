@@ -44,6 +44,7 @@ private val SUPPORTED_LOADERS = listOf(
     LoaderSpec("quilt", "Quilt"),
     LoaderSpec("forge", "Forge"),
     LoaderSpec("neoforge", "NeoForge"),
+    LoaderSpec("optifine", "OptiFine"),
 )
 
 private data class PendingModify(

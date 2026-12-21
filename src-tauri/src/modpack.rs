@@ -1401,7 +1401,7 @@ pub async fn export_modpack(instance_id: &str, options: ExportOptions) -> Result
             Loader::Fabric => Some("fabric-loader"),
             Loader::Quilt => Some("quilt-loader"),
             Loader::Forge => Some("forge"),
-            Loader::NeoForge => Some("neoforge"),
+            Loader::NeoForge => Some("neoforge"), Loader::OptiFine => Some("optifine"),
             Loader::Vanilla => None,
         };
         if let Some(k) = key {

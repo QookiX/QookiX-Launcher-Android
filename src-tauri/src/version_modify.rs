@@ -10,7 +10,7 @@ fn normalize_loader(raw: &str) -> Result<String, String> {
     let l = raw.trim().to_ascii_lowercase();
     match l.as_str() {
         "" | "vanilla" => Ok("vanilla".into()),
-        "fabric" | "quilt" | "forge" | "neoforge" => Ok(l),
+        "fabric" | "quilt" | "forge" | "neoforge" | "optifine" => Ok(l),
         other => Err(format!("暂不支持的加载器：{other}")),
     }
 }
@@ -122,6 +122,7 @@ mod tests {
         assert_eq!(normalize_loader("Vanilla").unwrap(), "vanilla");
         assert_eq!(normalize_loader("FABRIC").unwrap(), "fabric");
         assert_eq!(normalize_loader("neoforge").unwrap(), "neoforge");
-        assert!(normalize_loader("optifine").is_err());
+        assert_eq!(normalize_loader("OptiFine").unwrap(), "optifine");
+        assert!(normalize_loader("unknown").is_err());
     }
 }

@@ -195,6 +195,7 @@ pub async fn import_version(version_dir: &str) -> Result<MinecraftProfile, Strin
             "quilt" => Loader::Quilt,
             "forge" => Loader::Forge,
             "neoforge" => Loader::NeoForge,
+            "optifine" => Loader::OptiFine,
             _ => Loader::Vanilla,
         },
         loader_version,

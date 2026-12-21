@@ -137,10 +137,8 @@ public class CallbackBridge {
     }
 
     public static void sendCursorPos(float x, float y) {
-        x = clampX(x);
-        y = clampY(y);
-        mouseX = x;
-        mouseY = y;
+        if (!isGrabbing) { x = clampX(x); y = clampY(y); }
+        mouseX = x; mouseY = y;
         nativeSendCursorPos(mouseX, mouseY);
         // SDL 路径：抓取鼠标时用的是**相对位移**（delta），没抓取时才是绝对坐标。
         // GLFW/SDL 的 MOVE 与 HOVER_MOVE 在 SDL 里等价。

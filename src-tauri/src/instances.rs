@@ -131,6 +131,7 @@ pub async fn create_instance(config: serde_json::Value) -> Result<MinecraftProfi
             "quilt" => Loader::Quilt,
             "forge" => Loader::Forge,
             "neoforge" => Loader::NeoForge,
+            "optifine" => Loader::OptiFine,
             _ => Loader::Vanilla,
         },
         loader_version: config["loaderVersion"].as_str().map(|s| s.to_string()),

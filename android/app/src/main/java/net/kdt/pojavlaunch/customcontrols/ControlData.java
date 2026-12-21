@@ -177,7 +177,7 @@ public class ControlData {
     public ControlData(ControlData controlData) {
         this(
                 controlData.name,
-                controlData.keycodes,
+                controlData.keycodes == null ? null : controlData.keycodes.clone(),
                 controlData.dynamicX,
                 controlData.dynamicY,
                 controlData.width,
@@ -198,8 +198,8 @@ public class ControlData {
         labelOnly = controlData.labelOnly;
         scrollWhileHeld = controlData.scrollWhileHeld;
         autoClick = controlData.autoClick;
-        appearance = controlData.appearance;
-        darkAppearance = controlData.darkAppearance;
+        appearance = ControlStyleManager.copy(controlData.appearance);
+        darkAppearance = ControlStyleManager.copy(controlData.darkAppearance);
         styleId = controlData.styleId;
         // 克隆按钮必须继承功能绑定名，否则解析玩家改键时回落到空 binding，指令/绑定按键失效
         binding = controlData.binding;
