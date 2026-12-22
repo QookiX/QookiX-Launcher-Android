@@ -1456,7 +1456,7 @@ async fn run_official_installer(
             format!("-Duser.home={}", data_dir.display()),
             format!("-Djava.io.tmpdir={}", data_dir.join("cache").display()),
         ],
-        "gameArgs": ["--installClient", data_dir.to_string_lossy()],
+        "gameArgs": if loader == "optifine" { serde_json::json!([]) } else { serde_json::json!(["--installClient", data_dir.to_string_lossy()]) },
         "workDir": data_dir.to_string_lossy(),
         "port": 0,
     });
@@ -1498,7 +1498,7 @@ async fn run_official_installer(
                         mc_version,
                         loader,
                         loader_version,
-                    ) {
+                    ) || (loader == "optifine" && crate::loader_install::find_loader_profile_exact(&data_dir.join("versions"), loader, mc_version, Some(loader_version)).is_some()) {
                         crate::util::log_line("[loader] :jvm 退出且目标版本补丁产物已就绪");
                         return Ok(());
                     }

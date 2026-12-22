@@ -42,7 +42,7 @@ class GameGuardService : Service() {
      * 与 Rust 侧 `EARLY_EXIT_SECS` 保持同一个量级：正常玩起来之后
      *（1~2 分钟进世界）再崩，那是游戏内问题，不该说成「没启动成功」。
      */
-    private val EARLY_EXIT_WINDOW_SECS = 300L
+    private val EARLY_EXIT_WINDOW_SECS = 60L
 
     /** 主进程 pid（Service 没有 Activity 那个 intent 属性，从 onStartCommand 的参数取） */
     private var mainPid: Int = -1

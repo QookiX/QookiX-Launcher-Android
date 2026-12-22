@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{json, Value};
 
 /// 自建翻译服务地址。
-const BASE: &str = "https://trans.zhayi.cc";
+const BASE: &str = "https://service.qookix.cn";
 const LANG: &str = "zh";
 /// 缓存有效期：7 天。
 const CACHE_TTL: u64 = 7 * 24 * 3600;

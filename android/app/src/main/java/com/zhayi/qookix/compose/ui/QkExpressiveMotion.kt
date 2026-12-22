@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.ListAlt
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
@@ -300,6 +301,19 @@ fun QkDeleteAccountIcon(modifier: Modifier = Modifier) {
             MorphIconFrame(Icons.Rounded.PersonRemove, Color(0xFFEF6C66)),
             MorphIconFrame(Icons.Rounded.Key, Color(0xFFF6C445)),
             MorphIconFrame(Icons.Rounded.Shield, Color(0xFF5EA8FF)),
+        ),
+    )
+}
+
+/** 预设：断开云同步 / 解除绑定授权（一刀劈开 + 滑落消失）。 */
+@Composable
+fun QkDisconnectIcon(modifier: Modifier = Modifier) {
+    QkShredIcon(
+        modifier = modifier,
+        frames = listOf(
+            MorphIconFrame(Icons.Rounded.LinkOff, Color(0xFF5EA8FF)),
+            MorphIconFrame(Icons.Rounded.Key, Color(0xFFF6C445)),
+            MorphIconFrame(Icons.Rounded.CloudOff, Color(0xFF9AA4B2)),
         ),
     )
 }

@@ -554,7 +554,7 @@ enum class Loader(val id: String, @StringRes val labelRes: Int) {
     // Rust 的 Loader 枚举一直有 Quilt，筛选面板里也有，只有创建页漏了这一项
     Quilt("quilt", R.string.create_instance_loader_quilt),
     Forge("forge", R.string.create_instance_loader_forge),
-    NeoForge("neoforge", R.string.create_instance_loader_neoforge),
+    NeoForge("neoforge", R.string.create_instance_loader_neoforge), OptiFine("optifine", R.string.create_instance_loader_optifine),
 }
 
 /**

@@ -260,9 +260,10 @@ fun BrowsePage(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (loadingMore) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(22.dp),
-                                        strokeWidth = 2.dp,
+                                    com.zhayi.qookix.compose.ui.QkShapeLoadingIndicator(
+                                        size = 26.dp,
+                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
                                     )
                                 } else if (!hasMore) {
                                     Text(

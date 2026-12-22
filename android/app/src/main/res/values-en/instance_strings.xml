@@ -260,6 +260,7 @@
     <string name="create_instance_loader_quilt">"Quilt"</string>
     <string name="create_instance_loader_forge">"Forge"</string>
     <string name="create_instance_loader_neoforge">"NeoForge"</string>
+    <string name="create_instance_loader_optifine">"OptiFine"</string>
 <string name="create_instance_type_release">"Release"</string>
 <string name="create_instance_type_snapshot">"Snapshot"</string>
     <string name="create_instance_type_old_beta">"Old Beta"</string>

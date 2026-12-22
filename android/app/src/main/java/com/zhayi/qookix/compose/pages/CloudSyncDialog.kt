@@ -326,6 +326,7 @@ fun CloudSyncDialog(
             message = "只清除本地授权令牌，云端私有仓库 $repoName 中的存档不会被删除。",
             confirmText = "断开",
             danger = true,
+            icon = { com.zhayi.qookix.compose.ui.QkDisconnectIcon() },
             onDismiss = { confirmDisconnect = false },
             onConfirm = {
                 confirmDisconnect = false

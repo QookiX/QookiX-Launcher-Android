@@ -128,7 +128,7 @@
     <string name="instance_detail_tab_saves">存档</string>
     <string name="instance_detail_tab_keys">按键</string>
     <string name="instance_detail_tab_settings">设置</string>
-    <string name="instance_detail_tab_version">修改版本</string>
+    <string name="instance_detail_tab_version">版本</string>
     <string name="instance_detail_tab_files">文件</string>
     <string name="instance_detail_tab_logs">日志</string>
     <string name="instance_detail_tab_crash">崩溃</string>
@@ -260,6 +260,7 @@
     <string name="create_instance_loader_quilt">Quilt</string>
     <string name="create_instance_loader_forge">Forge</string>
     <string name="create_instance_loader_neoforge">NeoForge</string>
+    <string name="create_instance_loader_optifine">OptiFine</string>
 <string name="create_instance_type_release">正式</string>
 <string name="create_instance_type_snapshot">快照</string>
     <string name="create_instance_type_old_beta">远古 Beta</string>

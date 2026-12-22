@@ -193,10 +193,10 @@ public class ControlButton extends TextView implements ControlInterface {
         } else {
             drawable.setCornerRadius(Tools.dpToPx(Math.max(0f, Math.min(400f, style.radiusDp))));
         }
-        // 底色渐变：ZL2 的按下/抬起是过渡，不是瞬间切换
-        if (mAnimateNextFill && mCurrentFill != 0 && mCurrentFill != style.fill) animateFill(mCurrentFill, style.fill);
-        else drawable.setColor(style.fill);
-        mCurrentFill = style.fill;
+        // 底色渐变：按下态若未填底色（fill==0），保留 normal 底色避免点一下变透明
+        int fill = (style == appearance.pressed && style.fill == 0 && appearance.normal.fill != 0) ? appearance.normal.fill : style.fill;
+        if (mAnimateNextFill && mCurrentFill != 0 && mCurrentFill != fill) animateFill(mCurrentFill, fill); else drawable.setColor(fill);
+        mCurrentFill = fill;
         setTextColor(style.text);
         setAllCaps(false);
         if (style.textSp > 0 && style.textSp <= 100) setTextSize(style.textSp);
