@@ -260,11 +260,7 @@ fun BrowsePage(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (loadingMore) {
-                                    com.zhayi.qookix.compose.ui.QkShapeLoadingIndicator(
-                                        size = 26.dp,
-                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    )
+                                    com.zhayi.qookix.compose.ui.QkShapeLoadingIndicator(size = 26.dp, containerColor = MaterialTheme.colorScheme.secondaryContainer, color = MaterialTheme.colorScheme.onSecondaryContainer)
                                 } else if (!hasMore) {
                                     Text(
                                         text = stringResource(R.string.browse_no_more),
