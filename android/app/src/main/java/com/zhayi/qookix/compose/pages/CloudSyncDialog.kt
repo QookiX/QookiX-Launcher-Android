@@ -380,8 +380,7 @@ fun CloudSyncDialog(
         ConfirmDialog(
             title = "删除云端快照",
             message = "确定删除该云端快照（${fmtBytes(snap.assetSize)}）？删除后无法恢复。",
-            confirmText = "删除",
-            danger = true,
+            confirmText = "删除", danger = true, icon = { com.zhayi.qookix.compose.ui.QkDeleteCloudIcon() },
             onDismiss = { pendingDelete = null },
             onConfirm = {
                 pendingDelete = null

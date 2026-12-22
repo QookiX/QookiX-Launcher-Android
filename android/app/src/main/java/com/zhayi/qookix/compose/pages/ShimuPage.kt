@@ -499,7 +499,7 @@ fun ShimuRoute(
                 )
             }
             when {
-                loading && posts.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                loading && posts.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { com.zhayi.qookix.compose.ui.QkShapeLoadingIndicator(size = 48.dp, containerColor = MaterialTheme.colorScheme.secondaryContainer, color = MaterialTheme.colorScheme.onSecondaryContainer) }
                 // 加载失败且没有旧数据：居中给错误原因和重试入口。
                 // 原来错误文案排在列表下方，列表空时被挤出屏幕，用户只看到「共 0 个帖子」。
                 posts.isEmpty() && listError != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

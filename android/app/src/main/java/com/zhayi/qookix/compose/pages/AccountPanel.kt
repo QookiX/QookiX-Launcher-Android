@@ -337,7 +337,7 @@ fun AccountPanel(
     // ── 删除确认 ──────────────────────────────────────────────────────
     removeTarget?.let { target ->
         QkDialog(
-            onDismissRequest = { removeTarget = null },
+            onDismissRequest = { removeTarget = null }, icon = { com.zhayi.qookix.compose.ui.QkDeleteAccountIcon() },
             title = { Text(stringResource(R.string.account_delete_title, target.name)) },
             text = {
                 Text(

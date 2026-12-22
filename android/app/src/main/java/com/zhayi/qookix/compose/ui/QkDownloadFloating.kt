@@ -197,18 +197,13 @@ internal fun QkDownloadFloatingCard(modifier: Modifier = Modifier) {
                         )
                     }
                     Spacer(Modifier.height(5.dp))
-                    if (item.progress in 0f..1f) {
-                        LinearProgressIndicator(
-                            progress = { animatedProgress },
-                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
-                            strokeCap = StrokeCap.Round,
-                        )
-                    } else {
-                        LinearProgressIndicator(
-                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
-                            strokeCap = StrokeCap.Round,
-                        )
-                    }
+                    QkWavyProgressIndicator(
+                        progress = if (item.progress in 0f..1f) animatedProgress else -1f,
+                        color = colors.inversePrimary,
+                        trackColor = colors.inverseOnSurface.copy(alpha = 0.24f),
+                        strokeWidth = 3.dp,
+                        amplitude = 2.dp,
+                    )
                     if (item.detail.isNotBlank()) {
                         Spacer(Modifier.height(3.dp))
                         Text(

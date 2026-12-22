@@ -74,10 +74,7 @@ internal fun BrowseLoadingView(provider: String) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Start,
         ) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(16.dp),
-                strokeWidth = 2.dp,
-            )
+            com.zhayi.qookix.compose.ui.QkBrowseLoadingIcon()
             Spacer(Modifier.width(8.dp))
             Text(
                 text = "$statusText$suffix",

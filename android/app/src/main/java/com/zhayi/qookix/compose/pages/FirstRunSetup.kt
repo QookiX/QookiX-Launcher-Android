@@ -209,10 +209,7 @@ fun FirstRunSetup(
                                                 color = MaterialTheme.colorScheme.error,
                                                 style = MaterialTheme.typography.titleMedium,
                                             )
-                                            ItemState.Running -> CircularProgressIndicator(
-                                                modifier = Modifier.size(14.dp),
-                                                strokeWidth = 2.dp,
-                                            )
+                                            ItemState.Running -> com.zhayi.qookix.compose.ui.QkSetupLoadingIcon()
                                             ItemState.Pending -> Box(
                                                 modifier = Modifier
                                                     .size(14.dp)

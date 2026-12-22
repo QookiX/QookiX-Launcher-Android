@@ -227,11 +227,13 @@ fun ConfirmDialog(
     // 默认「确定」会让用户看不清这一下到底会做什么，是危险操作里的坏实践。
     confirmText: String,
     danger: Boolean = false,
+    icon: (@Composable () -> Unit)? = if (danger) { { com.zhayi.qookix.compose.ui.QkDeleteInstanceIcon() } } else null,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
     QkDialog(
         onDismissRequest = onDismiss,
+        icon = icon,
         title = { Text(title) },
         text = { Text(message, style = MaterialTheme.typography.bodyMedium) },
         confirmButton = {

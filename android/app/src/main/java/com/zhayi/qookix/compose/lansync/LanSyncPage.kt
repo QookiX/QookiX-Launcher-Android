@@ -278,7 +278,7 @@ fun LanSyncRoute(
     ) {
         if (!bridgeReady) {
             Box(Modifier.fillMaxSize(), Alignment.Center) {
-                CircularProgressIndicator()
+                com.zhayi.qookix.compose.ui.QkLanLoadingIcon()
             }
             return@Column
         }
@@ -304,7 +304,7 @@ fun LanSyncRoute(
             connecting -> {
                 Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator()
+                        com.zhayi.qookix.compose.ui.QkLanLoadingIcon()
                         Spacer(Modifier.height(12.dp))
                         Text(stringResource(R.string.lan_sync_connecting))
                     }

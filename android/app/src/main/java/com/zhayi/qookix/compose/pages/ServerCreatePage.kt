@@ -403,7 +403,11 @@ private fun ServerVersionPanel(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
+                    com.zhayi.qookix.compose.ui.QkShapeLoadingIndicator(
+                        size = 44.dp,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
                 }
 
                 state.versionsError != null -> Column(

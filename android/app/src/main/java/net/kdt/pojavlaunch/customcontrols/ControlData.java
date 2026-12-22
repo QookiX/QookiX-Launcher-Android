@@ -72,6 +72,8 @@ public class ControlData {
     public String groupId;
     public boolean groupInitiallyHidden;
     public boolean labelOnly;
+    /** 同组内的图层上下顺序（数值越大越靠上）。 */
+    public int zOrder;
     public int scrollWhileHeld;
     public boolean autoClick;
     public Appearance appearance, darkAppearance;
@@ -196,6 +198,7 @@ public class ControlData {
         groupId = controlData.groupId;
         groupInitiallyHidden = controlData.groupInitiallyHidden;
         labelOnly = controlData.labelOnly;
+        zOrder = controlData.zOrder;
         scrollWhileHeld = controlData.scrollWhileHeld;
         autoClick = controlData.autoClick;
         appearance = ControlStyleManager.copy(controlData.appearance);

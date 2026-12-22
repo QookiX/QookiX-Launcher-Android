@@ -178,6 +178,7 @@ internal fun LaunchFailureNoticeHost() {
             clearLastLaunchFailure(context)
             failure = null
         },
+        icon = { com.zhayi.qookix.compose.ui.QkLaunchFailIcon() },
         title = { Text(stringResource(R.string.launch_failed_last_time_title)) },
         text = {
             Text(

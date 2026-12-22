@@ -462,13 +462,10 @@ public class ControlLayout extends FrameLayout implements GrabListener {
 			for (int i = mLayout.mLayerDataList.size() - 1; i >= 0; i--) {
 				ControlLayerData layer = mLayout.mLayerDataList.get(i);
 				if (layer == null || layer.id == null || layer.id.isEmpty()) continue;
-				for (ControlInterface button : getButtonChildren()) {
-					if (layer.id.equals(button.getProperties().groupId)) {
-						button.getControlView().bringToFront();
-					}
-				}
+				ControlZOrderHelper.bringGroupOrdered(getButtonChildren(), layer.id);
 			}
 		}
+		ControlZOrderHelper.bringGroupOrdered(getButtonChildren(), null);
 		bringOverlayToFront();
 	}
 

@@ -260,7 +260,7 @@ fun InstancesPage(
     // 所以文案里必须说清楚「存档会一起删」—— 用户可能以为只删配置。
     deleteTarget?.let { target ->
         QkDialog(
-            onDismissRequest = { deleteTarget = null },
+            onDismissRequest = { deleteTarget = null }, icon = { com.zhayi.qookix.compose.ui.QkDeleteInstanceIcon() },
             title = { Text(stringResource(R.string.instances_delete_title, target.name)) },
             text = {
                 Text(stringResource(R.string.instances_delete_message))

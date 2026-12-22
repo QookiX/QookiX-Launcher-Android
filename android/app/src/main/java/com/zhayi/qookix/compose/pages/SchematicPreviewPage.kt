@@ -325,9 +325,7 @@ private fun SchematicPreviewPage(
                         onAction = onRetry,
                     )
                 }
-                manifest == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
+                manifest == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { com.zhayi.qookix.compose.ui.QkSchematicLoadingIcon() }
                 wide -> Row(modifier = Modifier.fillMaxSize()) {
                     // 横屏键盘一弹，剩余高度只剩 ~380px：这时候再留一栏预览，
                     // 清单会被压得只剩一行。搜索期间把整宽让给清单。

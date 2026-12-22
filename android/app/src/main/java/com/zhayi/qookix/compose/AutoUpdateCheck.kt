@@ -155,6 +155,7 @@ fun AutoUpdateCheck(bridge: RustBridge, activity: ComposeMainActivity?) {
     prompt?.let { p ->
         QkDialog(
             onDismissRequest = { if (!p.downloading) prompt = null },
+            icon = { com.zhayi.qookix.compose.ui.QkUpdateIcon() },
             title = { Text(stringResource(R.string.auto_update_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(QkSpacing.sm)) {

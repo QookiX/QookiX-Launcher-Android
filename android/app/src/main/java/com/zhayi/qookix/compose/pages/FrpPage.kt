@@ -516,10 +516,7 @@ fun FrpLoginDialog(
                 Spacer(Modifier.height(QkSpacing.xs))
                 when (state.phase) {
                     FrpLoginPhase.Waiting -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(14.dp),
-                            strokeWidth = 2.dp,
-                        )
+                        com.zhayi.qookix.compose.ui.QkLanLoadingIcon(badgeSize = 20.dp, iconSize = 13.dp)
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.frp_login_waiting),

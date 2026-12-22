@@ -32,13 +32,22 @@ final class ControlActionExtras {
         CharSequence[] items = {
                 context.getString(R.string.customctrl_gesture_switch_off),
                 context.getString(R.string.customctrl_gesture_switch_on),
+                "图层：上移一层",
+                "图层：下移一层",
+                "图层：置于顶层",
+                "图层：置于底层",
         };
         new AlertDialog.Builder(context, R.style.QookixAlertDialog)
-                .setTitle(R.string.customctrl_gesture_switch)
+                .setTitle("手势与图层顺序")
                 .setSingleChoiceItems(items, on ? 1 : 0, (dialog, which) -> {
-                    ControlData.Action action = data.pressAction;
-                    if (action == null) action = data.pressAction = new ControlData.Action();
-                    action.switchTouchMode = which == 1;
+                    if (which <= 1) {
+                        ControlData.Action action = data.pressAction;
+                        if (action == null) action = data.pressAction = new ControlData.Action();
+                        action.switchTouchMode = which == 1;
+                    } else {
+                        net.kdt.pojavlaunch.customcontrols.ControlZOrderHelper.adjust(
+                                button.getControlLayoutParent(), button, which - 2);
+                    }
                     onChanged.run();
                     dialog.dismiss();
                 })
