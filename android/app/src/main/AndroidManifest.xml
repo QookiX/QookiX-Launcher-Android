@@ -204,6 +204,7 @@
             android:configChanges="keyboardHidden|orientation|screenSize|keyboard|navigation"
             android:exported="false"
             android:screenOrientation="sensorLandscape"
+            android:theme="@style/Theme.qookix_game"
             android:launchMode="singleTop">
             <!--
               ⚠️ launchMode="singleTop"（2026-10-18 加，修「连点铅笔卡死」）。

@@ -202,8 +202,8 @@ public class EditControlSideDialog extends SideDialogView {
         mForwardLockSwitch.setVisibility(GONE); mAbsoluteTrackingSwitch.setVisibility(GONE);
 
         mNameEditText.setText(data.name);
-        mWidthEditText.setText(String.valueOf(data.getWidth()));
-        mHeightEditText.setText(String.valueOf(data.getHeight()));
+        mWidthEditText.setText(String.valueOf(Math.round(data.getWidth())));
+        mHeightEditText.setText(String.valueOf(Math.round(data.getHeight())));
 
         mAlphaSeekbar.setProgress((int) (data.opacity * 100));
         mStrokeWidthSeekbar.setProgress((int) data.strokeWidth * 10);
@@ -499,7 +499,8 @@ public class EditControlSideDialog extends SideDialogView {
                 }
                 if (previousKey != codes[finalI] && mCurrentlyEditedButton.getControlLayoutParent() != null)
                     mCurrentlyEditedButton.getControlLayoutParent().setModified(true);
-                mKeycodeTextviews[finalI].setText((String) mKeycodeSpinners[finalI].getSelectedItem());
+                String label = (String) mKeycodeSpinners[finalI].getSelectedItem();
+                mKeycodeTextviews[finalI].setText("UNKNOWN".equals(label) ? "未绑定" : label);
             });
         }
 
@@ -553,15 +554,21 @@ public class EditControlSideDialog extends SideDialogView {
         mSelectPressedColor.setOnClickListener(v -> {
             if (mCurrentlyEditedButton == null) return;
             ControlData props = mCurrentlyEditedButton.getProperties();
-            ControlData.Appearance appearance = props.appearance != null ? props.appearance : (props.appearance = new ControlData.Appearance());
-            if (appearance.pressed == null) {
-                ControlData.PaintStyle created = new ControlData.PaintStyle();
-                created.fill = appearance.normal != null ? appearance.normal.fill : props.bgColor;
-                appearance.pressed = created;
-            }
-            ControlData.PaintStyle pressed = appearance.pressed; mColorSelector.setAlphaEnabled(true);
-            mColorSelector.setColorSelectionListener(color -> { pressed.fill = color; markModified(); ControlStyleManager.syncButton(mCurrentlyEditedButton); });
-            appearColor(isAtRight(), pressed.fill);
+            boolean dark = (mDialogContent.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+            ControlData.Appearance initA = dark && props.darkAppearance != null ? props.darkAppearance : props.appearance;
+            int initColor = initA != null && initA.pressed != null ? initA.pressed.fill : (initA != null && initA.normal != null ? initA.normal.fill : props.bgColor);
+            mColorSelector.setAlphaEnabled(true);
+            mColorSelector.setColorSelectionListener(color -> {
+                if (mCurrentlyEditedButton == null) return;
+                ControlData p = mCurrentlyEditedButton.getProperties();
+                ControlData.Appearance a = (dark && p.darkAppearance != null) ? p.darkAppearance : p.appearance;
+                if (a == null) p.appearance = a = new ControlData.Appearance();
+                if (a.normal == null) { a.normal = new ControlData.PaintStyle(); a.normal.fill = p.bgColor; a.normal.outline = p.strokeColor; a.normal.strokeDp = p.strokeWidth; a.normal.text = Color.WHITE; a.normal.cornerPercent = new float[]{p.cornerRadius, p.cornerRadius, p.cornerRadius, p.cornerRadius}; }
+                if (a.pressed == null) a.pressed = ControlStyleManager.copy(a.normal);
+                if (a.pressed.fill == color) return;
+                a.pressed.fill = color; markModified(); ControlStyleManager.syncButton(mCurrentlyEditedButton);
+            });
+            appearColor(isAtRight(), initColor);
         });
         mGestureModeText.setOnClickListener(v -> {
             if (mCurrentlyEditedButton == null) return;

@@ -69,7 +69,7 @@
 		android:dividerHeight="0dp"
 		android:scrollbars="none"
 		android:paddingTop="8dp"
-		android:paddingBottom="8dp"
+		android:paddingBottom="24dp"
 		android:clipToPadding="false"
 		android:elevation="12dp"
 		android:fitsSystemWindows="false" />

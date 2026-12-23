@@ -29,6 +29,7 @@ public class ControlHandleView extends View {
 
     private final Drawable mDrawable = ResourcesCompat.getDrawable(getResources(), R.drawable.ic_view_handle, getContext().getTheme());
     private ControlInterface mView;
+    private View mSelectionRing;
     private float mXOffset, mYOffset;
     private final ViewTreeObserver.OnPreDrawListener mPositionListener = new ViewTreeObserver.OnPreDrawListener() {
         @Override
@@ -40,6 +41,7 @@ public class ControlHandleView extends View {
 
             setX(mView.getControlView().getX() + mView.getControlView().getWidth());
             setY(mView.getControlView().getY() + mView.getControlView().getHeight());
+            updateSelectionRing();
             return true;
         }
     };
@@ -62,6 +64,36 @@ public class ControlHandleView extends View {
 
         setX(controlInterface.getControlView().getX() + controlInterface.getControlView().getWidth());
         setY(controlInterface.getControlView().getY() + controlInterface.getControlView().getHeight());
+        ensureSelectionRing();
+        updateSelectionRing();
+    }
+
+    private void ensureSelectionRing() {
+        if (mSelectionRing != null || !(getParent() instanceof ViewGroup)) return;
+        View ring = new View(getContext());
+        float d = getResources().getDisplayMetrics().density;
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0x00000000);
+        bg.setCornerRadius(8 * d);
+        bg.setStroke(Math.max(2, Math.round(2 * d)), 0xFFE89A4B);
+        ring.setBackground(bg);
+        ring.setClickable(false);
+        ring.setFocusable(false);
+        ring.setTranslationZ(10.2F);
+        ((ViewGroup) getParent()).addView(ring);
+        mSelectionRing = ring;
+    }
+
+    private void updateSelectionRing() {
+        if (mSelectionRing == null || mView == null) return;
+        View target = mView.getControlView();
+        int pad = Math.round(3 * getResources().getDisplayMetrics().density);
+        ViewGroup.LayoutParams lp = mSelectionRing.getLayoutParams();
+        int w = target.getWidth() + pad * 2, h = target.getHeight() + pad * 2;
+        if (lp.width != w || lp.height != h) { lp.width = w; lp.height = h; mSelectionRing.setLayoutParams(lp); }
+        mSelectionRing.setX(target.getX() - pad);
+        mSelectionRing.setY(target.getY() - pad);
+        mSelectionRing.setVisibility(VISIBLE);
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -99,6 +131,7 @@ public class ControlHandleView extends View {
         if(mView != null)
             mView.getControlView().getViewTreeObserver().removeOnPreDrawListener(mPositionListener);
         mView = null;
+        if (mSelectionRing != null) mSelectionRing.setVisibility(GONE);
         setVisibility(GONE);
     }
 }

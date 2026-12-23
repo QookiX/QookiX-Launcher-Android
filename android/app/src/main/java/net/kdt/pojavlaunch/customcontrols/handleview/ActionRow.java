@@ -51,12 +51,19 @@ public class ActionRow extends LinearLayout {
 
     /** Add action buttons and configure them */
     private void init(){
+        float d = getResources().getDisplayMetrics().density;
         setTranslationZ(11);
         setVisibility(GONE);
         setOrientation(HORIZONTAL);
+        setPadding(Math.round(4 * d), Math.round(3 * d), Math.round(4 * d), Math.round(3 * d));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0xE81C1E26);
+        bg.setCornerRadius(20 * d);
+        bg.setStroke(Math.max(1, Math.round(d)), 0x44E89A4B);
+        setBackground(bg);
         setLayoutParams(new LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                getResources().getDimensionPixelOffset(R.dimen._40sdp)
+                getResources().getDimensionPixelOffset(R.dimen._36sdp)
         ));
 
         actionButtons[0] = new DeleteButton(getContext());
@@ -74,8 +81,13 @@ public class ActionRow extends LinearLayout {
                 tv.setTextIsSelectable(false);
                 tv.setFocusable(false);
                 tv.setFocusableInTouchMode(false);
+                tv.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+                tv.setAllCaps(false);
+                tv.setTextSize(12f);
+                tv.setPadding(Math.round(12 * d), 0, Math.round(12 * d), 0);
+                tv.setTextColor(buttonInterface instanceof DeleteButton ? 0xFFF28B82 : 0xFFF2C079);
             }
-            addView(button, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1F));
+            addView(button, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
 
         setElevation(5F);
@@ -114,10 +126,11 @@ public class ActionRow extends LinearLayout {
     }
 
     private float getYPosition(int side){
+        float gap = 8f * getResources().getDisplayMetrics().density;
         if(side == SIDE_TOP){
-            return mFollowedView.getY() - getHeight();
+            return mFollowedView.getY() - getHeight() - gap;
         } else if(side == SIDE_BOTTOM){
-            return mFollowedView.getY() + mFollowedView.getHeight();
+            return mFollowedView.getY() + mFollowedView.getHeight() + gap;
         }else{
             return mFollowedView.getY() + mFollowedView.getHeight()/2f - getHeight()/2f;
         }
@@ -126,9 +139,9 @@ public class ActionRow extends LinearLayout {
     private void setNewPosition(){
         if(mFollowedView == null) return;
         int side = pickSide();
-
-        setX(MathUtils.clamp(getXPosition(side), 0, currentDisplayMetrics.widthPixels - getWidth()));
-        setY(getYPosition(side));
+        float pad = 4f * getResources().getDisplayMetrics().density;
+        setX(MathUtils.clamp(getXPosition(side), pad, currentDisplayMetrics.widthPixels - getWidth() - pad));
+        setY(Math.max(pad, getYPosition(side)));
     }
 
     private int pickSide(){
@@ -139,15 +152,9 @@ public class ActionRow extends LinearLayout {
         ViewGroup parent = ((ViewGroup) mFollowedView.getParent());
         if(parent == null) return mSide;//Value should not matter
 
-        int side = SIDE_TOP;
-        float futurePos = getYPosition(side);
-        if(futurePos + getHeight() > (parent.getHeight() + getHeight()/2f)){
-            side = SIDE_TOP;
-        }else if (futurePos < -getHeight()/2f){
-            side = SIDE_BOTTOM;
-        }
-
-        return side;
+        float gap = 8f * getResources().getDisplayMetrics().density;
+        float topY = mFollowedView.getY() - getHeight() - gap;
+        return topY < 4f * getResources().getDisplayMetrics().density ? SIDE_BOTTOM : SIDE_TOP;
     }
 
     public void hide(){

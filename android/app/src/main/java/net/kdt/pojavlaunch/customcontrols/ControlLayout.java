@@ -469,14 +469,10 @@ public class ControlLayout extends FrameLayout implements GrabListener {
 		bringOverlayToFront();
 	}
 
-	/** 将指定控件组置于最上层（同时保持悬浮设置球和辅助线在最顶层）。 */
+	/** 将指定控件组置于最上层（按组内 zOrder 排序，同时保持悬浮设置球和辅助线在最顶层）。 */
 	public void bringGroupToFront(String groupId) {
 		if (groupId == null || groupId.isEmpty()) return;
-		for (ControlInterface button : getButtonChildren()) {
-			if (groupId.equals(button.getProperties().groupId)) {
-				button.getControlView().bringToFront();
-			}
-		}
+		ControlZOrderHelper.bringGroupOrdered(getButtonChildren(), groupId);
 		bringOverlayToFront();
 	}
 
@@ -648,7 +644,8 @@ public class ControlLayout extends FrameLayout implements GrabListener {
 
 		// Update the state of all swipeable buttons
 		for (ControlInterface button : getButtonChildren()) {
-			if (!button.getProperties().isSwipeable || button.getControlView().getVisibility() != VISIBLE) continue;
+			if (!net.kdt.pojavlaunch.customcontrols.buttons.InteractionBehavior.of(button.getProperties()).canBeSwipedTo
+					|| button.getControlView().getVisibility() != VISIBLE) continue;
 
 			if (x >= button.getControlView().getX()
 					&& x < button.getControlView().getX() + button.getControlView().getWidth()

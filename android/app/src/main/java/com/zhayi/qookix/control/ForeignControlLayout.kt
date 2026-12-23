@@ -90,7 +90,7 @@ internal class ForeignControlLayout(private val metrics: DisplayMetrics) {
                     .put("width", sizeDp(size, "Width", isZalith)).put("height", sizeDp(size, "Height", isZalith))
                     .put("isToggle", output.toggle && output.keys.all { it > 0 || it in setOf(-3, -4, -6) })
                     .put("passThruEnabled", output.pointerFollow || (isZalith && item.optBoolean("isPenetrable")))
-                    .put("isSwipeable", isZalith && item.optBoolean("isSwipple"))
+                    .put("isSwipeable", if (isZalith) item.optBoolean("isSwipple") else item.optJSONObject("event")?.optBoolean("swipable") == true)
                     .put("displayInGame", visibility !in setOf("menu", "in_menu"))
                     .put("displayInMenu", visibility !in setOf("game", "in_game"))
                     .put("opacity", 1).put("bgColor", if (labelOnly) 0 else 0x80212121.toInt())
@@ -102,9 +102,11 @@ internal class ForeignControlLayout(private val metrics: DisplayMetrics) {
                     val relative = relativeSize(size, axis, isZalith) ?: continue
                     putRelativeSize(button, axis.lowercase(), relative)
                 }
-                val styleId = item.optString(if (isZalith) "buttonStyle" else "style")
+                val inlineStyle = if (!isZalith) item.optJSONObject("style") else null
+                val styleId = inlineStyle?.optString("name")?.takeIf { it.isNotBlank() }
+                    ?: if (inlineStyle == null) item.optString(if (isZalith) "buttonStyle" else "style") else ""
                 if (styleId.isNotBlank()) button.put("styleId", styleId)
-                styles[styleId]?.let { style ->
+                (inlineStyle ?: styles[styleId])?.let { style ->
                     if (isZalith) {
                         style.optJSONObject("lightStyle")?.let { button.put("appearance", zalithAppearance(it)) }
                         if (!style.optBoolean("commonStyle")) {
@@ -127,13 +129,17 @@ internal class ForeignControlLayout(private val metrics: DisplayMetrics) {
             if (isZalith) "ZL2" else "FCL", changed)
     }
 
-    private fun fclStyle(style: JSONObject, suffix: String): JSONObject = JSONObject()
-        .put("fill", style.optInt("fillColor$suffix", style.optInt("fillColor")))
-        .put("outline", style.optInt("strokeColor$suffix", style.optInt("strokeColor")))
-        .put("text", style.optInt("textColor$suffix", style.optInt("textColor", -1)))
-        .put("textSp", style.finiteDouble("textSize$suffix", style.finiteDouble("textSize", 14.0)))
-        .put("strokeDp", style.finiteDouble("strokeWidth$suffix", style.finiteDouble("strokeWidth")) / 10.0)
-        .put("radiusDp", style.finiteDouble("cornerRadius$suffix", style.finiteDouble("cornerRadius")) / 10.0)
+    private fun fclStyle(style: JSONObject, suffix: String): JSONObject {
+        val fillDef = if (suffix.isEmpty()) 0 else 0xFFCCCCCC.toInt() // FCL Color.TRANSPARENT / Color.LTGRAY
+        val strokeDef = 0xFF444444.toInt() // FCL Color.DKGRAY
+        return JSONObject()
+            .put("fill", style.optInt("fillColor$suffix", style.optInt("fillColor", fillDef)))
+            .put("outline", style.optInt("strokeColor$suffix", style.optInt("strokeColor", strokeDef)))
+            .put("text", style.optInt("textColor$suffix", style.optInt("textColor", -1)))
+            .put("textSp", style.finiteDouble("textSize$suffix", style.finiteDouble("textSize", 12.0)))
+            .put("strokeDp", style.finiteDouble("strokeWidth$suffix", style.finiteDouble("strokeWidth", 10.0)) / 10.0)
+            .put("radiusDp", style.finiteDouble("cornerRadius$suffix", style.finiteDouble("cornerRadius", 100.0)) / 10.0)
+    }
 
     private fun zalithAppearance(style: JSONObject): JSONObject {
         fun state(pressed: Boolean): JSONObject {
@@ -146,7 +152,7 @@ internal class ForeignControlLayout(private val metrics: DisplayMetrics) {
             val corners = style.optJSONObject(key("borderRadius")) ?: style.optJSONObject("borderRadius")
             return JSONObject().put("fill", color("backgroundColor", 0))
                 .put("outline", color("borderColor", 0)).put("text", color("contentColor", -1))
-                .put("strokeDp", style.finiteDouble(key("borderWidth")))
+                .put("strokeDp", style.finiteDouble(key("borderWidth"), style.finiteDouble("borderWidth")))
                 .put("cornerPercent", JSONArray(listOf("topStart", "topEnd", "bottomEnd", "bottomStart")
                     .map { corners?.finiteDouble(it) ?: 0.0 }))
         }

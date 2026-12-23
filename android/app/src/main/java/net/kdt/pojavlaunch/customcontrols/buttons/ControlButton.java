@@ -42,11 +42,11 @@ public class ControlButton extends TextView implements ControlInterface {
     /* Cache value from the ControlData radius for drawing purposes */
     private float mComputedRadius;
 
-    /* 导入样式的背景：复用同一个 drawable 才能做底色渐变 */
+    /* 导入样式的背景：复用同一个 drawable，由 ControlStyleAnimator 同步过渡多属性 */
     private GradientDrawable mBackgroundDrawable;
-    private android.animation.ValueAnimator mFillAnimator;
-    private int mCurrentFill = 0;
+    private final ControlStyleAnimator mStyleAnimator = new ControlStyleAnimator();
     private boolean mAnimateNextFill = false;
+    private boolean mSwipeEngaged = false;
 
     protected boolean mIsToggled = false;
     protected boolean mIsPointerOutOfBounds = false;
@@ -180,24 +180,23 @@ public class ControlButton extends TextView implements ControlInterface {
             setBackground(mBackgroundDrawable);
         }
         GradientDrawable drawable = mBackgroundDrawable;
-        drawable.setStroke(Math.round(Tools.dpToPx(Math.max(0f, Math.min(100f, style.strokeDp)))), style.outline);
+        boolean pressed = style == appearance.pressed;
+        float strokeDp = (pressed && style.strokeDp <= 0f && appearance.normal.strokeDp > 0f) ? appearance.normal.strokeDp : style.strokeDp;
+        int outline = (pressed && style.outline == 0 && appearance.normal.outline != 0) ? appearance.normal.outline : style.outline;
+        int fill = (pressed && style.fill == 0 && appearance.normal.fill != 0) ? appearance.normal.fill : style.fill;
+        int text = (pressed && style.text == 0 && appearance.normal.text != 0) ? appearance.normal.text : style.text;
+        float[] radii = new float[8];
         if (style.cornerPercent != null && style.cornerPercent.length == 4) {
             float minSide = Math.min(getWidth(), getHeight());
-            float[] radii = new float[8];
             for (int i = 0; i < 4; i++) {
                 int corner = getLayoutDirection() == LAYOUT_DIRECTION_RTL ? i ^ 1 : i;
-                float radius = minSide * Math.max(0f, Math.min(100f, style.cornerPercent[corner])) / 100f;
-                radii[2 * i] = radii[2 * i + 1] = radius;
+                radii[2 * i] = radii[2 * i + 1] = minSide * Math.max(0f, Math.min(100f, style.cornerPercent[corner])) / 100f;
             }
-            drawable.setCornerRadii(radii);
         } else {
-            drawable.setCornerRadius(Tools.dpToPx(Math.max(0f, Math.min(400f, style.radiusDp))));
+            float r = Tools.dpToPx(Math.max(0f, Math.min(400f, style.radiusDp)));
+            java.util.Arrays.fill(radii, r);
         }
-        // 底色渐变：按下态若未填底色（fill==0），保留 normal 底色避免点一下变透明
-        int fill = (style == appearance.pressed && style.fill == 0 && appearance.normal.fill != 0) ? appearance.normal.fill : style.fill;
-        if (mAnimateNextFill && mCurrentFill != 0 && mCurrentFill != fill) animateFill(mCurrentFill, fill); else drawable.setColor(fill);
-        mCurrentFill = fill;
-        setTextColor(style.text);
+        mStyleAnimator.apply(drawable, this, fill, outline, strokeDp, text, radii, mAnimateNextFill);
         setAllCaps(false);
         if (style.textSp > 0 && style.textSp <= 100) setTextSize(style.textSp);
         return true;
@@ -218,8 +217,9 @@ public class ControlButton extends TextView implements ControlInterface {
     /** Add another instance of the ControlButton to the parent layout */
     public void cloneButton(){
         ControlData cloneData = new ControlData(getProperties());
-        cloneData.dynamicX = "0.5 * ${screen_width}";
-        cloneData.dynamicY = "0.5 * ${screen_height}";
+        float dx = Math.max(0f, Math.min(CallbackBridge.physicalWidth - cloneData.getWidth(), getX() + Tools.dpToPx(16)));
+        float dy = Math.max(0f, Math.min(CallbackBridge.physicalHeight - cloneData.getHeight(), getY() + Tools.dpToPx(16)));
+        cloneData.dynamicX = generateDynamicX(dx); cloneData.dynamicY = generateDynamicY(dy);
         ((ControlLayout) getParent()).addControlButton(cloneData);
     }
 
@@ -250,6 +250,7 @@ public class ControlButton extends TextView implements ControlInterface {
     public boolean onTouchEvent(MotionEvent event) {
         if (mProperties.containsKeycode(ControlData.SPECIALBTN_WHEEL_GESTURE)) return onWheelTouch(event);
         dispatchActionGesture(event);
+        InteractionBehavior behavior = InteractionBehavior.of(mProperties);
         switch (event.getActionMasked()){
             case MotionEvent.ACTION_MOVE:
                 if (mProperties.passThruEnabled && CallbackBridge.isGrabbing()) {
@@ -265,11 +266,9 @@ public class ControlButton extends TextView implements ControlInterface {
                 // Android delivers coordinates relative to this button, not its parent.
                 if (event.getX() < 0 || event.getX() >= getWidth() ||
                         event.getY() < 0 || event.getY() >= getHeight()) {
-                    if(getProperties().isSwipeable && !mIsPointerOutOfBounds){
-                        //Remove keys
-                        if(!triggerToggle()) {
-                            sendKeyPresses(false);
-                        }
+                    if(behavior.releaseOnOutOfBounds && !mIsPointerOutOfBounds){
+                        mSwipeEngaged = true;
+                        sendKeyPresses(false);
                     }
                     mIsPointerOutOfBounds = true;
                     getControlLayoutParent().onTouch(this, event);
@@ -280,7 +279,7 @@ public class ControlButton extends TextView implements ControlInterface {
                 if(mIsPointerOutOfBounds) {
                     getControlLayoutParent().onTouch(this, event);
                     //RE-press the button
-                    if(getProperties().isSwipeable && !getProperties().isToggle){
+                    if(behavior.canBeSwipedTo){
                         sendKeyPresses(true);
                     }
                 }
@@ -294,9 +293,10 @@ public class ControlButton extends TextView implements ControlInterface {
                 break;
 
             case MotionEvent.ACTION_DOWN:
+                mSwipeEngaged = false;
                 if (mProperties.passThruEnabled && CallbackBridge.isGrabbing()) passthrough.startTracking(event);
                 animatePressFeedback(true);
-                if(!getProperties().isToggle){
+                if(behavior != InteractionBehavior.TOGGLE){
                     sendKeyPresses(true);
                 }
                 runActionExtras(mProperties.pressAction);
@@ -310,7 +310,7 @@ public class ControlButton extends TextView implements ControlInterface {
                 mIsPointerOutOfBounds = false;
                 releaseLongPressKeys();
 
-                if (event.getActionMasked() == MotionEvent.ACTION_CANCEL ? !mProperties.isToggle : !triggerToggle()) {
+                if (event.getActionMasked() == MotionEvent.ACTION_CANCEL ? behavior != InteractionBehavior.TOGGLE : !triggerToggle()) {
                     sendKeyPresses(false);
                 }
                 break;
@@ -329,16 +329,16 @@ public class ControlButton extends TextView implements ControlInterface {
             GestureDetector.SimpleOnGestureListener listener = new GestureDetector.SimpleOnGestureListener() {
                 @Override public boolean onDown(MotionEvent e) { return true; }
                 @Override public boolean onSingleTapUp(MotionEvent e) {
-                    if (mProperties.doubleClickAction == null) runAction(mProperties.clickAction);
+                    if (!mSwipeEngaged && mProperties.doubleClickAction == null) runAction(mProperties.clickAction);
                     return true;
                 }
                 @Override public boolean onSingleTapConfirmed(MotionEvent e) {
-                    runAction(mProperties.clickAction);
+                    if (!mSwipeEngaged) runAction(mProperties.clickAction);
                     return true;
                 }
                 @Override public void onLongPress(MotionEvent e) {
                     ControlData.Action action = mProperties.longPressAction;
-                    if (action == null || !isShown() || mControlLayout.getModifiable()) return;
+                    if (mSwipeEngaged || action == null || !isShown() || mControlLayout.getModifiable()) return;
                     if (action.autoClick) {
                         repeatingLongPressKeys = action.keys;
                         repeatLongPress.run();
@@ -359,7 +359,7 @@ public class ControlButton extends TextView implements ControlInterface {
                     runActionExtras(action);
                 }
                 @Override public boolean onDoubleTapEvent(MotionEvent e) {
-                    if (e.getActionMasked() == MotionEvent.ACTION_UP) runAction(mProperties.doubleClickAction);
+                    if (!mSwipeEngaged && e.getActionMasked() == MotionEvent.ACTION_UP) runAction(mProperties.doubleClickAction);
                     return true;
                 }
             };
@@ -481,17 +481,6 @@ public class ControlButton extends TextView implements ControlInterface {
         return false;
     }
 
-    /** 底色渐变：ZL2 的按下/抬起是渐变，瞬间切换会觉得「生硬」。 */
-    private void animateFill(int from, int to) {
-        if (mFillAnimator != null) mFillAnimator.cancel();
-        mFillAnimator = android.animation.ValueAnimator.ofArgb(from, to);
-        mFillAnimator.setDuration(110);
-        mFillAnimator.setInterpolator(new android.view.animation.DecelerateInterpolator());
-        mFillAnimator.addUpdateListener(
-                a -> { if (mBackgroundDrawable != null) mBackgroundDrawable.setColor((int) a.getAnimatedValue()); });
-        mFillAnimator.start();
-    }
-
     /** 按下缩小、抬起回弹：FCL / ZL2 都有这个手感，缺了会觉得按钮「没反应」。 */
     private void animatePressFeedback(boolean pressed) {
         animate().cancel();
@@ -607,8 +596,6 @@ public class ControlButton extends TextView implements ControlInterface {
         }
     }
 
-    @Override
-    public boolean hasOverlappingRendering() {
-        return false;
-    }
+    @Override protected void onDetachedFromWindow() { mStyleAnimator.cancel(); cancelControlInput(); super.onDetachedFromWindow(); }
+    @Override public boolean hasOverlappingRendering() { return false; }
 }

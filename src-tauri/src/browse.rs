@@ -1502,8 +1502,13 @@ async fn run_official_installer(
                         crate::util::log_line("[loader] :jvm 退出且目标版本补丁产物已就绪");
                         return Ok(());
                     }
+                    let tail = std::fs::read_to_string(data_dir.join("logs").join("jvm-install-stderr.log"))
+                        .ok()
+                        .and_then(|t| t.lines().rev().find(|l| !l.trim().is_empty()).map(str::to_string))
+                        .unwrap_or_default();
                     return Err(anyhow::anyhow!(
-                        "installer 进程已退出，但未找到 {mc_version} 的补丁产物"
+                        "installer 进程已退出，但未找到 {mc_version} 的补丁产物{}",
+                        if tail.is_empty() { String::new() } else { format!("（{tail}）") }
                     ));
                 }
             } else {

@@ -106,8 +106,15 @@ public class CustomControlsActivity extends androidx.appcompat.app.AppCompatActi
 		View mPullDrawerButton = findViewById(R.id.drawer_button);
 		android.widget.TextView mappingHint = findViewById(R.id.control_mapping_hint);
 		if (mappingHint != null) {
-			mControlLayout.setEditorPreviewListener(() -> mappingHint.setText(
-					mControlLayout.isEditorPreview() ? R.string.qk_control_preview_hint : R.string.qk_control_mapping_hint));
+			mControlLayout.setEditorPreviewListener(() -> {
+				mappingHint.setVisibility(View.VISIBLE);
+				mappingHint.setText(mControlLayout.isEditorPreview() ? R.string.qk_control_preview_hint : R.string.qk_control_mapping_hint);
+			});
+			mappingHint.postDelayed(() -> {
+				if (!mControlLayout.isEditorPreview() && mappingHint.getVisibility() == View.VISIBLE) {
+					mappingHint.animate().alpha(0f).setDuration(300).withEndAction(() -> mappingHint.setVisibility(View.GONE)).start();
+				}
+			}, 4500);
 		}
 
 		// **返回键必须走 `OnBackPressedDispatcher`**。
