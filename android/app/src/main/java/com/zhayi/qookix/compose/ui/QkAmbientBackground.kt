@@ -1,9 +1,13 @@
 package com.zhayi.qookix.compose.ui
 
+import android.app.ActivityManager
+import android.content.Context
+import android.os.Build
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,20 +16,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.zhayi.qookix.compose.UiPrefs
 import com.zhayi.qookix.compose.motion.QookiX
@@ -40,9 +49,9 @@ import kotlin.math.roundToInt
  *   1. 主题底色；
  *   2. 主色/第三色的低透明度径向柔光，无背景图时也避免整屏纯灰发闷；
  *   3. 用户设置背景图时全屏铺图 + 渐变 scrim，保证文字可读；
- *   4. 背景亮度滑杆（50%~150%）统一压暗/提亮以上结果。
- *
- * 所有颜色都从当前 ColorScheme 派生，深浅色和动态取色会自然跟随。
+ *   4. 背景亮度滑杆（50%~150%）统一压暗/提亮以上结果；
+ *   5. 全局**只模糊一次**写入 [QkBackdrop.blurredLayer]，所有磨砂卡片在 Draw 阶段
+ *      同步读取位置并裁剪同一张层，彻底消除滚动时「慢一拍」与重复模糊开销。
  */
 @Composable
 fun QkAmbientBackground(
@@ -60,7 +69,18 @@ fun QkAmbientBackground(
         label = "ambientGlow",
     )
     val brightness = UiPrefs.backgroundBrightness
-    var ambientOrigin by remember { mutableStateOf(IntOffset.Zero) }
+    val frostedOn = UiPrefs.cardFrosted
+    val frostedStrength = UiPrefs.cardFrostedStrength.coerceIn(0, 100) / 100f
+
+    val context = LocalContext.current
+    val blurSupported = remember(context) {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && am?.isLowRamDevice != true
+    }
+    val density = LocalDensity.current
+    val blurRadiusPx = with(density) { (frostedStrength * 18f).dp.toPx() }
+    val blurredLayer = rememberGraphicsLayer()
+    val originHolder = remember { QkOffsetHolder() }
 
     BoxWithConstraints(
         modifier = modifier
@@ -68,40 +88,69 @@ fun QkAmbientBackground(
             .background(scheme.background)
             .onGloballyPositioned { coordinates ->
                 val p = coordinates.positionInRoot()
-                ambientOrigin = IntOffset(p.x.roundToInt(), p.y.roundToInt())
+                originHolder.x = p.x
+                originHolder.y = p.y
             },
     ) {
         val rootSize = IntSize(constraints.maxWidth, constraints.maxHeight)
         val boxScope: BoxScope = this
-        Crossfade(
-            targetState = imageModel,
-            modifier = Modifier.matchParentSize(),
-            animationSpec = QookiX.effectsSpec(),
-            label = "ambientImage",
-        ) { model ->
-            if (model != null) {
-                AsyncImage(
-                    model = model,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                    alpha = 0.85f,
+
+        // 1) 真实背景层（清晰）
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .drawWithContent {
+                    if (blurSupported && hasImage && frostedOn && blurRadiusPx > 0.5f) {
+                        blurredLayer.renderEffect = BlurEffect(
+                            radiusX = blurRadiusPx,
+                            radiusY = blurRadiusPx,
+                            edgeTreatment = TileMode.Clamp,
+                        )
+                        // 只在背景本身重绘时录制一次模糊副本，滚动卡片时 0 次重复模糊
+                        blurredLayer.record(size = rootSize) {
+                            this@drawWithContent.drawContent()
+                        }
+                    }
+                    drawContent()
+                },
+        ) {
+            Box(Modifier.matchParentSize().background(scheme.background))
+            Crossfade(
+                targetState = imageModel,
+                modifier = Modifier.matchParentSize(),
+                animationSpec = QookiX.effectsSpec(),
+                label = "ambientImage",
+            ) { model ->
+                if (model != null) {
+                    AsyncImage(
+                        model = model,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                        alpha = 0.85f,
+                    )
+                }
+            }
+            Canvas(modifier = Modifier.matchParentSize()) {
+                drawQkAmbientBackdrop(
+                    scheme = scheme,
+                    isDark = isDark,
+                    hasImage = hasImage,
+                    glowAlpha = glowAlpha,
+                    brightness = brightness,
                 )
             }
         }
 
-        Canvas(modifier = Modifier.matchParentSize()) {
-            drawQkAmbientBackdrop(
-                scheme = scheme,
-                isDark = isDark,
-                hasImage = hasImage,
-                glowAlpha = glowAlpha,
-                brightness = brightness,
-            )
-        }
-
         CompositionLocalProvider(
-            LocalQkBackdrop provides QkBackdrop(backgroundImage, rootSize, ambientOrigin, glowAlpha),
+            LocalQkBackdrop provides QkBackdrop(
+                imagePath = backgroundImage,
+                rootSize = rootSize,
+                origin = IntOffset(originHolder.x.roundToInt(), originHolder.y.roundToInt()),
+                originHolder = originHolder,
+                glowAlpha = glowAlpha,
+                blurredLayer = if (blurSupported && hasImage) blurredLayer else null,
+            ),
         ) {
             boxScope.content()
         }

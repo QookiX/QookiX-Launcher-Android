@@ -321,7 +321,7 @@ pub async fn repair_instance_files(instance_id: String) -> Result<Value, String>
     crate::fsutil::validate_id(&instance_id, "实例")?;
 
     // 补全前先清一遍 mods 里的残废文件（真机事故，见 `sanitize_mods_dir` 注释）
-    if let Ok(inst_dir) = crate::settings::instance_dir(&instance_id).await {
+    if let Ok(inst_dir) = crate::settings::instance_game_dir(&instance_id).await {
         let (parts, corrupt) = sanitize_mods_dir(&inst_dir.join("mods"));
         if parts + corrupt > 0 {
             crate::util::log_line(&format!(

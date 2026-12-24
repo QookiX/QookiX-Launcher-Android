@@ -41,6 +41,10 @@ pub(crate) const HANDLED: &[&str] = &[
     "get_pojav_prefs",
     "set_pojav_prefs",
     "shared_game_usage",
+    "list_java_runtimes",
+    "install_java_runtime",
+    "import_java_runtime",
+    "delete_java_runtime",
 ];
 
 pub(crate) async fn dispatch(cmd: &str, p: &Value) -> Option<String> {
@@ -200,6 +204,44 @@ async fn run(cmd: &str, p: &Value) -> String {
             ok(())
         }
         "device_thermal_status" => ok(crate::servers::device_thermal_status()),
+        "list_java_runtimes" => match crate::java::MultiRTManager::get_runtimes().await {
+            Ok(list) => ok(serde_json::json!({
+                "supported": crate::java::supported_java_versions(),
+                "arch": crate::java::get_device_arch(),
+                "runtimes": list,
+            })),
+            Err(e) => err(e),
+        },
+        "install_java_runtime" => {
+            let Some(ver) = p.get("version").and_then(|v| v.as_i64()).map(|v| v as i32) else {
+                return err("缺少 version");
+            };
+            match crate::java::JREInstaller::install_jre(ver, crate::java::get_device_arch()).await {
+                Ok(rt) => ok(rt),
+                Err(e) => err(e),
+            }
+        }
+        "import_java_runtime" => {
+            let Some(ver) = p.get("version").and_then(|v| v.as_i64()).map(|v| v as i32) else {
+                return err("缺少 version");
+            };
+            let Some(path) = sarg(p, &["path", "filePath", "file_path"]) else {
+                return err("缺少 path");
+            };
+            match crate::java::JreManager::import_runtime_archive(ver, std::path::Path::new(&path)).await {
+                Ok(rt) => ok(rt),
+                Err(e) => err(e),
+            }
+        }
+        "delete_java_runtime" => {
+            let Some(name) = sarg(p, &["name"]) else {
+                return err("缺少 name");
+            };
+            match crate::java::JreManager::delete_runtime(&name).await {
+                Ok(()) => ok(()),
+                Err(e) => err(e),
+            }
+        }
         // 陶瓦联机（terracotta）
         _ => unreachable!("HANDLED 与 match 不一致：{cmd}"),
     }

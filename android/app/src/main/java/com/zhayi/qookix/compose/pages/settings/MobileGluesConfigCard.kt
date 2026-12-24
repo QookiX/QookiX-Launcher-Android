@@ -22,7 +22,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.zhayi.qookix.R
 import com.zhayi.qookix.compose.bridge.QookixApi
 import com.zhayi.qookix.compose.theme.QkSpacing
 import com.zhayi.qookix.compose.ui.QkButton
@@ -36,6 +39,7 @@ import org.json.JSONObject
  */
 @Composable
 internal fun MobileGluesConfigCard(api: QookixApi?) {
+    val ctx = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
     var cfg by remember { mutableStateOf<JSONObject?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -54,7 +58,9 @@ internal fun MobileGluesConfigCard(api: QookixApi?) {
             busy = false
             r.fold(
                 onSuccess = { cfg = it },
-                onFailure = { e -> QkFeedback.showError("保存 MG 配置失败：${e.message.orEmpty()}") },
+                onFailure = { e ->
+                    QkFeedback.showError(ctx.getString(R.string.settings_mg_save_failed, e.message.orEmpty()))
+                },
             )
         }
     }
@@ -63,14 +69,14 @@ internal fun MobileGluesConfigCard(api: QookixApi?) {
         if (expanded && cfg == null) load()
     }
 
-    SettingsGroup("MobileGlues 参数设置") {
+    SettingsGroup(stringResource(R.string.settings_mg_group)) {
         SettingsRow(
-            title = "高级渲染参数",
-            subtitle = "配置 config.json（下次启动游戏生效）",
+            title = stringResource(R.string.settings_mg_title),
+            subtitle = stringResource(R.string.settings_mg_subtitle),
             showDivider = expanded,
         ) {
             QkButton(
-                text = if (expanded) "收起" else "展开",
+                text = stringResource(if (expanded) R.string.settings_mg_collapse else R.string.settings_mg_expand),
                 onClick = { expanded = !expanded },
                 tone = QkButtonTone.Text,
                 compact = true,
@@ -80,12 +86,15 @@ internal fun MobileGluesConfigCard(api: QookixApi?) {
             val c = cfg
             if (c == null) {
                 Text(
-                    text = if (api == null) "当前不可用" else "正在读取配置…",
+                    text = stringResource(if (api == null) R.string.settings_mg_unavailable else R.string.settings_mg_loading),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = QkSpacing.md, vertical = QkSpacing.sm),
                 )
             } else {
+                val off = stringResource(R.string.settings_mg_off)
+                val disabled = stringResource(R.string.settings_mg_disabled)
+                val enabled = stringResource(R.string.settings_mg_enabled)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -93,68 +102,81 @@ internal fun MobileGluesConfigCard(api: QookixApi?) {
                     verticalArrangement = Arrangement.spacedBy(QkSpacing.xs),
                 ) {
                     MgChipRow(
-                        label = "忽略着色器错误 (enableNoError，26.3+ 推荐 2)",
-                        options = listOf(0 to "关", 1 to "Level 1", 2 to "Level 2", 3 to "Level 3"),
+                        label = stringResource(R.string.settings_mg_no_error),
+                        options = listOf(0 to off, 1 to "Level 1", 2 to "Level 2", 3 to "Level 3"),
                         selected = c.optInt("enableNoError", 2),
                         enabled = !busy,
                         onSelect = { update(JSONObject().put("enableNoError", it)) },
                     )
                     MgChipRow(
-                        label = "ANGLE 后端 (enableAngle)",
-                        options = listOf(0 to "禁用", 1 to "启用", 2 to "Vulkan", 3 to "GLES"),
+                        label = stringResource(R.string.settings_mg_angle),
+                        options = listOf(0 to disabled, 1 to enabled, 2 to "Vulkan", 3 to "GLES"),
                         selected = c.optInt("enableAngle", 0),
                         enabled = !busy,
                         onSelect = { update(JSONObject().put("enableAngle", it)) },
                     )
                     MgChipRow(
-                        label = "ANGLE 深度清除修复 (angleDepthClearFixMode)",
-                        options = listOf(0 to "禁用", 1 to "模式 1", 2 to "模式 2"),
+                        label = stringResource(R.string.settings_mg_angle_depth_fix),
+                        options = listOf(
+                            0 to disabled,
+                            1 to stringResource(R.string.settings_mg_mode_1),
+                            2 to stringResource(R.string.settings_mg_mode_2),
+                        ),
                         selected = c.optInt("angleDepthClearFixMode", 0),
                         enabled = !busy,
                         onSelect = { update(JSONObject().put("angleDepthClearFixMode", it)) },
                     )
                     MgStringChipRow(
-                        label = "伪装 OpenGL 版本 (customGLVersion)",
+                        label = stringResource(R.string.settings_mg_gl_version),
                         options = listOf("3.2.0", "3.3.0", "4.0.0", "4.1.0", "4.3.0", "4.6.0"),
                         selected = c.optString("customGLVersion", "4.0.0"),
                         enabled = !busy,
                         onSelect = { update(JSONObject().put("customGLVersion", it)) },
                     )
                     MgChipRow(
-                        label = "GLSL 缓存大小 (maxGlslCacheSize, MB)",
-                        options = listOf(0 to "关", 16 to "16", 32 to "32", 64 to "64", 128 to "128"),
+                        label = stringResource(R.string.settings_mg_glsl_cache),
+                        options = listOf(0 to off, 16 to "16", 32 to "32", 64 to "64", 128 to "128"),
                         selected = c.optInt("maxGlslCacheSize", 32),
                         enabled = !busy,
                         onSelect = { update(JSONObject().put("maxGlslCacheSize", it)) },
                     )
                     MgChipRow(
-                        label = "FSR 1 超分 (fsr1Setting)",
-                        options = listOf(0 to "关", 1 to "性能", 2 to "平衡", 3 to "质量"),
+                        label = stringResource(R.string.settings_mg_fsr1),
+                        options = listOf(
+                            0 to off,
+                            1 to stringResource(R.string.settings_mg_fsr_perf),
+                            2 to stringResource(R.string.settings_mg_fsr_balanced),
+                            3 to stringResource(R.string.settings_mg_fsr_quality),
+                        ),
                         selected = c.optInt("fsr1Setting", 0),
                         enabled = !busy,
                         onSelect = { update(JSONObject().put("fsr1Setting", it)) },
                     )
                     MgChipRow(
-                        label = "隐藏 MG 环境信息 (hideMGEnvLevel)",
-                        options = listOf(0 to "否", 1 to "部分", 2 to "完全"),
+                        label = stringResource(R.string.settings_mg_hide_env),
+                        options = listOf(
+                            0 to stringResource(R.string.settings_mg_hide_none),
+                            1 to stringResource(R.string.settings_mg_hide_partial),
+                            2 to stringResource(R.string.settings_mg_hide_full),
+                        ),
                         selected = c.optInt("hideMGEnvLevel", 0),
                         enabled = !busy,
                         onSelect = { update(JSONObject().put("hideMGEnvLevel", it)) },
                     )
                     MgSwitchRow(
-                        title = "Timer Query 扩展",
+                        title = stringResource(R.string.settings_mg_ext_timer),
                         checked = c.optBoolean("enableExtTimerQuery", true),
                         enabled = !busy,
                         onCheckedChange = { update(JSONObject().put("enableExtTimerQuery", it)) },
                     )
                     MgSwitchRow(
-                        title = "Direct State Access 扩展",
+                        title = stringResource(R.string.settings_mg_ext_dsa),
                         checked = c.optBoolean("enableExtDirectStateAccess", true),
                         enabled = !busy,
                         onCheckedChange = { update(JSONObject().put("enableExtDirectStateAccess", it)) },
                     )
                     MgSwitchRow(
-                        title = "Compute Shader 扩展",
+                        title = stringResource(R.string.settings_mg_ext_compute),
                         checked = c.optBoolean("enableExtComputeShader", false),
                         enabled = !busy,
                         onCheckedChange = { update(JSONObject().put("enableExtComputeShader", it)) },
@@ -164,7 +186,7 @@ internal fun MobileGluesConfigCard(api: QookixApi?) {
                         horizontalArrangement = Arrangement.End,
                     ) {
                         QkButton(
-                            text = "恢复默认",
+                            text = stringResource(R.string.settings_mg_reset),
                             enabled = !busy,
                             tone = QkButtonTone.Text,
                             compact = true,
@@ -176,9 +198,13 @@ internal fun MobileGluesConfigCard(api: QookixApi?) {
                                     r.fold(
                                         onSuccess = {
                                             cfg = it
-                                            QkFeedback.show("已恢复 MobileGlues 默认配置")
+                                            QkFeedback.show(ctx.getString(R.string.settings_mg_reset_done))
                                         },
-                                        onFailure = { e -> QkFeedback.showError("重置失败：${e.message.orEmpty()}") },
+                                        onFailure = { e ->
+                                            QkFeedback.showError(
+                                                ctx.getString(R.string.settings_mg_reset_failed, e.message.orEmpty()),
+                                            )
+                                        },
                                     )
                                 }
                             },

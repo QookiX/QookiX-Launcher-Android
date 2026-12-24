@@ -411,9 +411,9 @@
     <string name="about_update_channel_stable">"Stable"</string>
     <string name="about_update_channel_rc">"RC"</string>
     <string name="about_update_channel_beta">"Beta"</string>
-    <string name="about_update_channel_stable_desc">"Only stable releases, the safest option"</string>
-    <string name="about_update_channel_rc_desc">"Stable and release candidate (RC): features frozen, bug fixes only"</string>
-    <string name="about_update_channel_beta_desc">"All releases including Beta: newest features, possibly new issues"</string>
+    <string name="about_update_channel_stable_desc">"Only stable releases, most reliable"</string>
+    <string name="about_update_channel_rc_desc">"Beta builds may include the latest fixes and updates, but may also be unstable"</string>
+    <string name="about_update_channel_beta_desc">"Beta builds may include the latest fixes and updates, but may also be unstable"</string>
     <string name="about_update_channel_failed">"Failed to switch update channel: %1$s"</string>
     <string name="about_update_auto">"Auto-check for updates"</string>
     <string name="about_update_auto_desc">"Check silently on startup and prompt only when a new version is available"</string>

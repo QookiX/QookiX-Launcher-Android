@@ -401,7 +401,8 @@ pub async fn launch_game(instance_id: &str, account: Option<&Account>) -> Result
             ),
             _ => None,
         };
-        let game_dir = instance_dir.to_string_lossy().to_string();
+        let game_dir_path = crate::settings::resolve_instance_game_dir(&instance_dir, &instance);
+        let game_dir = game_dir_path.to_string_lossy().to_string();
         let quick_play = take_pending_quick_play(instance_id);
         let mut game_args = build_game_args(
             &instance,
@@ -414,7 +415,7 @@ pub async fn launch_game(instance_id: &str, account: Option<&Account>) -> Result
         )?;
 
         normalize_options_txt(Path::new(&game_dir));
-        crate::instance_files::sanitize_mods_dir_public(&instance_dir.join("mods"));
+        crate::instance_files::sanitize_mods_dir_public(&game_dir_path.join("mods"));
 
         for sub in [
             "logs",
@@ -616,6 +617,30 @@ pub async fn launch_game(instance_id: &str, account: Option<&Account>) -> Result
         };
         crate::launch_compat::apply_renderer_env(&renderer, &data_dir, &native_dir_str, renderer_plugin_libs.as_ref(), mg_dir, &mut env_map);
         crate::external_renderer::apply_if_active(&data_dir, &renderer, &mut env_map);
+        crate::external_plugins::apply_if_active(&data_dir, &mut env_map);
+
+        // TouchController 模组检测：标记环境与本地代理 socket 名，方便 Kotlin 侧联动
+        if let Ok(entries) = std::fs::read_dir(game_dir_path.join("mods")) {
+            let has_tc = entries.flatten().any(|e| {
+                let name = e.file_name().to_string_lossy().to_ascii_lowercase();
+                e.path().is_file()
+                    && name.ends_with(".jar")
+                    && !name.ends_with(".disabled")
+                    && name.contains("touchcontroller")
+            });
+            if has_tc {
+                let safe_id: String = instance_id
+                    .chars()
+                    .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
+                    .collect();
+                env_map.insert("QOOKIX_HAS_TOUCHCONTROLLER".to_string(), "1".to_string());
+                env_map.insert(
+                    "TOUCHCONTROLLER_PROXY_SOCKET".to_string(),
+                    format!("qookix_tc_{safe_id}"),
+                );
+                tracing::info!("[launcher] 检测到 TouchController 模组 (socket=qookix_tc_{safe_id})");
+            }
+        }
 
         crate::launch_compat::clear_stale_launch_env();
         for (key, value) in &env_map {

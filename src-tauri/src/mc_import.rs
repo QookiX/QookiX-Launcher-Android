@@ -36,6 +36,14 @@ fn find_versions_dir(root: &Path) -> Option<PathBuf> {
             return Some(c);
         }
     }
+    // 兼容直接传入某个具体版本目录（例如 .../versions/1.20.1）
+    if root.is_dir() {
+        if let Some(name) = root.file_name().and_then(|n| n.to_str()) {
+            if root.join(format!("{name}.json")).is_file() {
+                return root.parent().map(|p| p.to_path_buf());
+            }
+        }
+    }
     None
 }
 
@@ -56,6 +64,9 @@ fn detect_loader(json: &Value, id: &str) -> (String, Option<String>) {
             if let Some(ver) = name.strip_prefix("net.minecraftforge:forge:") {
                 return ("forge".into(), Some(ver.into()));
             }
+            if let Some(ver) = name.strip_prefix("optifine:OptiFine:") {
+                return ("optifine".into(), Some(ver.into()));
+            }
         }
     }
     for (needle, loader) in [
@@ -63,6 +74,7 @@ fn detect_loader(json: &Value, id: &str) -> (String, Option<String>) {
         ("fabric", "fabric"),
         ("quilt", "quilt"),
         ("forge", "forge"),
+        ("optifine", "optifine"),
     ] {
         if lower_id.contains(needle) {
             return (loader.into(), None);
@@ -115,8 +127,23 @@ pub fn scan_versions(root: &str) -> Result<Vec<DetectedMcVersion>, String> {
                 .join(&mc_version)
                 .join(format!("{mc_version}.jar"))
                 .is_file();
-        let has_mods = dir.join("mods").is_dir() || mc_root.join("mods").is_dir();
-        let has_saves = dir.join("saves").is_dir() || mc_root.join("saves").is_dir();
+        let has_dir_entries = |p: PathBuf| -> bool {
+            std::fs::read_dir(p)
+                .ok()
+                .and_then(|mut rd| rd.next())
+                .is_some()
+        };
+        let isolated = dir.join("saves").is_dir() || dir.join("mods").is_dir();
+        let has_mods = if isolated {
+            has_dir_entries(dir.join("mods"))
+        } else {
+            has_dir_entries(mc_root.join("mods"))
+        };
+        let has_saves = if isolated {
+            has_dir_entries(dir.join("saves"))
+        } else {
+            has_dir_entries(mc_root.join("saves"))
+        };
         out.push(DetectedMcVersion {
             name: name.clone(),
             version_dir: dir.to_string_lossy().to_string(),
@@ -158,19 +185,57 @@ pub async fn import_version(version_dir: &str) -> Result<MinecraftProfile, Strin
         .to_string();
     let (loader_str, loader_version) = detect_loader(&json, id);
 
-    // 把版本 JSON（和 jar 若存在）同步进启动器 versions/<mc_version>/
+    // 同步版本描述文件与 jar 到 <data_dir>/versions/：
+    //   · 绝不能把带加载器（Fabric/Forge/NeoForge/Quilt/OptiFine）的 JSON
+    //     覆写到原版 `versions/<mc_version>/<mc_version>.json` 上，否则会破坏
+    //     `inheritsFrom` 继承链或污染原版目录。
+    //   · 若存在 `inheritsFrom` 且原版目录里有基础版本 JSON/jar，先把原版同步过去；
+    //     再把当前版本 JSON/jar 同步到 `versions/<name>/`（保留其真实 id/name）。
     let data_dir = crate::settings::get_data_dir().await.map_err(|e| e.to_string())?;
-    let dst_ver_dir = Path::new(&data_dir).join("versions").join(&mc_version);
-    let _ = std::fs::create_dir_all(&dst_ver_dir);
-    let dst_json = dst_ver_dir.join(format!("{mc_version}.json"));
-    if !dst_json.is_file() {
-        let _ = std::fs::copy(&src_json, &dst_json);
+    let dst_versions_root = Path::new(&data_dir).join("versions");
+    let src_versions_root = dir.parent();
+    let inherits_from = json
+        .get("inheritsFrom")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+
+    let copy_if_missing = |src: &Path, dst: &Path, label: &str| -> Result<(), String> {
+        if src.is_file() && !dst.is_file() {
+            if let Some(parent) = dst.parent() {
+                std::fs::create_dir_all(parent)
+                    .map_err(|e| format!("创建 {label} 目录失败：{e}"))?;
+            }
+            std::fs::copy(src, dst)
+                .map_err(|e| format!("复制 {label} 失败（{} → {}）：{e}", src.display(), dst.display()))?;
+        }
+        Ok(())
+    };
+
+    if let Some(base_ver) = inherits_from {
+        if let Some(vroot) = src_versions_root {
+            let base_src_dir = vroot.join(base_ver);
+            let base_dst_dir = dst_versions_root.join(base_ver);
+            copy_if_missing(
+                &base_src_dir.join(format!("{base_ver}.json")),
+                &base_dst_dir.join(format!("{base_ver}.json")),
+                "原版 JSON",
+            )?;
+            copy_if_missing(
+                &base_src_dir.join(format!("{base_ver}.jar")),
+                &base_dst_dir.join(format!("{base_ver}.jar")),
+                "原版 jar",
+            )?;
+        }
     }
-    let src_jar = dir.join(format!("{name}.jar"));
-    let dst_jar = dst_ver_dir.join(format!("{mc_version}.jar"));
-    if src_jar.is_file() && !dst_jar.is_file() {
-        let _ = std::fs::copy(&src_jar, &dst_jar);
-    }
+
+    let dst_ver_dir = dst_versions_root.join(&name);
+    copy_if_missing(&src_json, &dst_ver_dir.join(format!("{name}.json")), "版本 JSON")?;
+    copy_if_missing(
+        &dir.join(format!("{name}.jar")),
+        &dst_ver_dir.join(format!("{name}.jar")),
+        "版本 jar",
+    )?;
 
     // 隔离目录（版本目录内有 saves/mods）直接指向它；否则指向外层 .minecraft 目录
     let mc_root = dir
@@ -241,5 +306,23 @@ mod tests {
             "libraries": [{ "name": "net.fabricmc:fabric-loader:0.16.9" }]
         });
         assert_eq!(detect_loader(&j, "1.20.1-Fabric"), ("fabric".into(), Some("0.16.9".into())));
+    }
+
+    #[test]
+    fn detects_optifine_from_libraries_and_id() {
+        let j = serde_json::json!({
+            "id": "1.20.1-OptiFine",
+            "inheritsFrom": "1.20.1",
+            "libraries": [{ "name": "optifine:OptiFine:1.20.1_HD_U_I5" }]
+        });
+        assert_eq!(
+            detect_loader(&j, "1.20.1-OptiFine"),
+            ("optifine".into(), Some("1.20.1_HD_U_I5".into()))
+        );
+        let j2 = serde_json::json!({ "id": "1.20.1-OptiFine_HD_U_I5" });
+        assert_eq!(
+            detect_loader(&j2, "1.20.1-OptiFine_HD_U_I5"),
+            ("optifine".into(), None)
+        );
     }
 }

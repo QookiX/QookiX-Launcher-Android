@@ -38,7 +38,7 @@ internal fun dumpGameDiagnostics(ctx: Context, instanceId: String): String? {
             copied++
         }
 
-        val crashDir = File(DataDirs.instanceDir(ctx.filesDir, instanceId), "crash-reports")
+        val crashDir = File(DataDirs.gameDir(ctx.filesDir, instanceId), "crash-reports")
         crashDir.listFiles()?.sortedByDescending { it.lastModified() }?.firstOrNull()?.let {
             it.copyTo(File(target, it.name), true)
             copied++

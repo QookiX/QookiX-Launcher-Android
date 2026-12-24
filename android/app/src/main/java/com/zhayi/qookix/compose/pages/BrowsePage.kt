@@ -26,7 +26,13 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -672,18 +678,36 @@ fun BrowseToolbar(
             }),
         )
 
-        // 下载平台（发现 tab）：复用 MD3 FilterChip，小尺寸与工具栏同一行
-        //（横屏 2400×1080 实测宽度充裕；窄屏时搜索框自动收窄，chip 始终可见）。
-        if (provider != null) {
-            BrowseRepo.PROVIDERS.forEach { p ->
-                FilterChip(
-                    selected = provider == p.id,
-                    onClick = { onProviderChange(p.id) },
-                    label = { Text(stringResource(p.labelRes)) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    ),
-                )
+        // 下载平台（发现 tab）：平滑展开/收起，让左侧搜索框在「发现 / 收藏」切换时跟着过渡
+        var lastProvider by remember { mutableStateOf(provider ?: BrowseRepo.PROVIDERS.first().id) }
+        if (provider != null) lastProvider = provider
+        AnimatedVisibility(
+            visible = provider != null,
+            enter = if (com.zhayi.qookix.compose.motion.QkMotionPolicy.animationsEnabled) {
+                fadeIn(QookiX.fastEffectsSpec()) + expandHorizontally(QookiX.fastSpatialSpec(), expandFrom = Alignment.End)
+            } else {
+                androidx.compose.animation.EnterTransition.None
+            },
+            exit = if (com.zhayi.qookix.compose.motion.QkMotionPolicy.animationsEnabled) {
+                fadeOut(QookiX.fastEffectsSpec()) + shrinkHorizontally(QookiX.fastSpatialSpec(), shrinkTowards = Alignment.End)
+            } else {
+                androidx.compose.animation.ExitTransition.None
+            },
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(QkSpacing.xxs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BrowseRepo.PROVIDERS.forEach { p ->
+                    FilterChip(
+                        selected = lastProvider == p.id,
+                        onClick = { onProviderChange(p.id) },
+                        label = { Text(stringResource(p.labelRes)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        ),
+                    )
+                }
             }
         }
 
@@ -698,20 +722,32 @@ fun BrowseToolbar(
 
         // 整页翻译（2026-10-29：用户要求从列表第一行挪到标题栏）
         if (onTranslatePage != null) {
-            if (translatingPage) {
-                Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
+            AnimatedContent(
+                targetState = translatingPage,
+                transitionSpec = {
+                    if (com.zhayi.qookix.compose.motion.QkMotionPolicy.animationsEnabled) {
+                        fadeIn(QookiX.fastEffectsSpec()) togetherWith fadeOut(QookiX.fastEffectsSpec())
+                    } else {
+                        androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                    }
+                },
+                label = "translateBtn",
+            ) { loading ->
+                if (loading) {
+                    Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    }
+                } else {
+                    QkIconButton(
+                        icon = Icons.Filled.Translate,
+                        contentDescription = stringResource(R.string.browse_translate_page),
+                        onClick = onTranslatePage,
+                        enabled = translationEnabled,
                     )
                 }
-            } else {
-                QkIconButton(
-                    icon = Icons.Filled.Translate,
-                    contentDescription = stringResource(R.string.browse_translate_page),
-                    onClick = onTranslatePage,
-                    enabled = translationEnabled,
-                )
             }
         }
 

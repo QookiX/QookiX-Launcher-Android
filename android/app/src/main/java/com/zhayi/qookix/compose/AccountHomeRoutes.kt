@@ -758,12 +758,27 @@ internal fun PluginsRoute(bridge: RustBridge, bridgeReady: Boolean) {
         onDispose { bridge.unlisten(sub) }
     }
 
+    var currentRenderer by remember { mutableStateOf("") }
+
     LaunchedEffect(bridgeReady) {
-        if (bridgeReady) reload()
+        if (bridgeReady) {
+            reload()
+            api.callObj("get_settings") { r ->
+                r.onSuccess { obj ->
+                    currentRenderer = obj.optString("renderer").ifBlank { obj.optString("renderer_id") }
+                }
+            }
+        }
     }
 
     PluginsPane(
         state = state,
+        api = if (bridgeReady) api else null,
+        currentRenderer = currentRenderer,
+        onRendererSelected = { id ->
+            currentRenderer = id
+            api.callObj("update_settings", JSONObject().put("renderer", id)) {}
+        },
         onRefresh = {
             state = state.copy(busy = true)
             api.refreshPluginManifest {

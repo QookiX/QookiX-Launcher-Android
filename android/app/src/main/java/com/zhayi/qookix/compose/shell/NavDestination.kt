@@ -35,14 +35,9 @@ import com.zhayi.qookix.R
 /**
  * 底部导航的入口。
  *
- * 对应现有 App.vue 的底栏：PRIMARY_TABS（首页/实例/内容/多人）
- * + downloads + more，共 6 格。
- *
- * ⚠️ 注意一处**遗留的不一致**：现有 App.vue 的注释写着
- * 「手机底栏的经验值是 5 个」，但 PRIMARY_TABS 实际放了 4 个，
- * 加上 downloads 与 more 共 **6 格**。MD3 规范建议 NavigationBar 为 3~5 项。
- * 这里先按现状保留 6 项（**不丢功能**优先），
- * 待 UI 定稿时再决定是否把「下载」并入「更多」。
+ * 当前手机底栏固定为 5 项（符合 MD3 3~5 项规范）：
+ * `Home / Instances / Browse / Multiplayer / Account`（见下方 [bottomBar]）。
+ * 「下载」与「更多」仍保留路由，从「我的」或悬浮胶囊进入。
  */
 enum class NavDestination(
     val route: String,

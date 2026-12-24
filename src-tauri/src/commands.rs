@@ -1088,11 +1088,11 @@ const SUBFOLDERS: [&str; 9] = [
     "mods", "shaderpacks", "resourcepacks", "saves", "screenshots", "config", "logs", "natives", "icons",
 ];
 
-/// 实例目录根：`settings::instances_root()/<id>`（用户可把游戏目录改到外部）。
-/// 先校验实例 ID 防路径穿越。
+/// 实例游戏数据目录根：外部 `.minecraft` 导入实例直接返回其 `game_dir`，
+/// 普通实例返回 `settings::instances_root()/<id>`。先校验实例 ID 防路径穿越。
 async fn instance_root(instance_id: &str) -> Result<std::path::PathBuf, String> {
     fsutil::validate_id(instance_id, "实例")?;
-    settings::instance_dir(instance_id)
+    settings::instance_game_dir(instance_id)
         .await
         .map_err(|e| format!("{e:#}"))
 }

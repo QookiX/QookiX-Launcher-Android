@@ -2105,7 +2105,7 @@ pub async fn install_content(
     // `../../..` 或绝对路径会让下载落到实例根之外。
     crate::fsutil::validate_id(instance_id, "实例")
         .map_err(|e| anyhow::anyhow!(e))?;
-    let instance_path = settings::instance_dir(instance_id).await?;
+    let instance_path = settings::instance_game_dir(instance_id).await?;
     let folder = crate::instances::kind_folder(kind);
     let content_dir = instance_path.join(folder);
     tokio::fs::create_dir_all(&content_dir).await.ok();
@@ -2192,7 +2192,7 @@ pub async fn install_content(
 
 pub async fn list_content(instance_id: &str, kind: &str) -> Result<serde_json::Value> {
     crate::fsutil::validate_id(instance_id, "实例").map_err(|e| anyhow::anyhow!(e))?;
-    let instance_path = settings::instance_dir(instance_id).await?;
+    let instance_path = settings::instance_game_dir(instance_id).await?;
     let content_dir = instance_path.join(crate::instances::kind_folder(kind));
 
     let mut records = crate::instances::list_content_records(instance_id, kind).await;
@@ -2209,20 +2209,30 @@ pub async fn list_content(instance_id: &str, kind: &str) -> Result<serde_json::V
         }
     }
 
-    // auto-register files that exist on disk but have no record
+    // auto-register files that exist on disk but have no record（同时兼容 FCL/ZL2 的 .disabled 禁用后缀）
     let ext = if kind == "mod" { ".jar" } else { ".zip" };
+    let disabled_ext = format!("{ext}.disabled");
     let mut new_records: Vec<crate::models::InstalledContent> = Vec::new();
     for fname in &on_disk {
-        if !fname.ends_with(ext) {
+        let (base_name, is_disabled) = if let Some(base) = fname.strip_suffix(".disabled") {
+            if !fname.ends_with(&disabled_ext) {
+                continue;
+            }
+            (base.to_string(), true)
+        } else if fname.ends_with(ext) {
+            (fname.clone(), false)
+        } else {
+            continue;
+        };
+        if records.iter().any(|r: &crate::models::InstalledContent| r.filename == base_name) {
             continue;
         }
-        if records.iter().any(|r: &crate::models::InstalledContent| r.filename == *fname) {
-            continue;
-        }
-        let size = std::fs::metadata(content_dir.join(fname)).map(|m| m.len()).unwrap_or(0);
-        let mut rec = crate::models::InstalledContent::manual(fname.clone());
+        let disk_path = content_dir.join(fname);
+        let size = std::fs::metadata(&disk_path).map(|m| m.len()).unwrap_or(0);
+        let mut rec = crate::models::InstalledContent::manual(base_name);
+        rec.enabled = !is_disabled;
         rec.size = size as i64;
-        crate::util::fill_content_from_jar(&mut rec, &content_dir.join(fname));
+        crate::util::fill_content_from_jar(&mut rec, &disk_path);
         new_records.push(rec);
     }
     let registered = new_records.len();
@@ -2231,11 +2241,25 @@ pub async fn list_content(instance_id: &str, kind: &str) -> Result<serde_json::V
         records.extend(new_records);
     }
 
-    // refresh metadata for existing records whose files are present
+    // refresh metadata and sync enabled/disabled state with disk (e.g. toggled by FCL/ZL2)
     let mut updated = false;
     for rec in &mut records {
-        let abs = content_dir.join(&rec.filename);
-        if abs.is_file() {
+        let active_path = content_dir.join(&rec.filename);
+        let disabled_path = content_dir.join(format!("{}.disabled", rec.filename));
+        let (disk_path, disk_enabled) = if active_path.is_file() {
+            (Some(active_path), Some(true))
+        } else if disabled_path.is_file() {
+            (Some(disabled_path), Some(false))
+        } else {
+            (None, None)
+        };
+        if let Some(en) = disk_enabled {
+            if rec.enabled != en {
+                rec.enabled = en;
+                updated = true;
+            }
+        }
+        if let Some(abs) = disk_path {
             let before = rec.clone();
             crate::util::fill_content_from_jar(rec, &abs);
             if rec.name != before.name || rec.description != before.description || rec.icon != before.icon {
@@ -2282,7 +2306,7 @@ pub async fn uninstall_content(instance_id: &str, kind: &str, filename: &str) ->
     if !crate::util::is_safe_filename(filename) {
         return Err("非法文件名".into());
     }
-    let dir = settings::instance_dir(instance_id)
+    let dir = settings::instance_game_dir(instance_id)
         .await
         .map_err(|e| e.to_string())?
         .join(crate::instances::kind_folder(kind));
@@ -2322,7 +2346,7 @@ pub async fn import_local_file(
     if !crate::util::is_safe_filename(&filename) {
         return Err("非法的文件名".into());
     }
-    let dest = settings::instance_dir(instance_id)
+    let dest = settings::instance_game_dir(instance_id)
         .await
         .map_err(|e| e.to_string())?
         .join(crate::instances::kind_folder(kind))
@@ -2436,7 +2460,7 @@ pub async fn apply_update(
     if !new_filename.is_empty() && new_filename == old_filename {
         return Ok(result);
     }
-    let dir = settings::instance_dir(instance_id)
+    let dir = settings::instance_game_dir(instance_id)
         .await
         .map_err(|e| e.to_string())?
         .join(crate::instances::kind_folder(kind));
@@ -2450,7 +2474,7 @@ pub async fn apply_update(
 /// 异步识别未识别内容：先 sha1 哈希查找，回退到名称搜索。
 pub async fn identify_content(instance_id: &str, kind: &str) -> Result<(), String> {
     crate::fsutil::validate_id(instance_id, "实例")?;
-    let dir = settings::instance_dir(instance_id)
+    let dir = settings::instance_game_dir(instance_id)
         .await
         .map_err(|e| e.to_string())?
         .join(crate::instances::kind_folder(kind));

@@ -10,6 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -82,28 +84,83 @@ fun MorePage(
 }
 
 /**
- * 「更多」式入口列表（Surface 卡 + 56dp 行 + 分隔线）。
- *
- * 2026-10-27 从 MorePage 抽出来：「我的」页（Account）也要一份一模一样的
- * 入口列表（皮肤 / 统计 / 设置…），复制一份必然走样。
+ * 「更多」式入口列表：
+ * - 窄屏（竖屏）：单列 `QkCard` + 56dp 行 + 分隔线；
+ * - 宽屏（横屏/平板）：自动切换 2~3 列紧凑瓷砖网格，一屏显示全部入口，减少纵向滚动与横向留白。
  */
 @Composable
 internal fun MoreEntryList(entries: List<MoreEntry>, modifier: Modifier = Modifier) {
-    QkCard(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(0.dp),
-    ) {
-        entries.forEachIndexed { i, e ->
-            // 统一走 QkAppear（全项目唯一一套入场）。
-            // 原来这里是内联的 AnimatedVisibility + qkListItemEnter，
-            // 和实例列表/首页是另外两套实现（时长、曲线、错开间隔都不同）。
-            QkAppear(index = i, scope = "more") {
-                MoreRow(e)
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val columns = when {
+            maxWidth >= 840.dp -> 3
+            maxWidth >= 560.dp -> 2
+            else -> 1
+        }
+        if (columns == 1) {
+            QkCard(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(0.dp),
+            ) {
+                entries.forEachIndexed { i, e ->
+                    QkAppear(index = i, scope = "more") {
+                        MoreRow(e)
+                    }
+                    if (i != entries.lastIndex) {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                        )
+                    }
+                }
             }
-            if (i != entries.lastIndex) {
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                )
+        } else {
+            val rows = entries.chunked(columns)
+            Column(verticalArrangement = Arrangement.spacedBy(QkSpacing.sm)) {
+                rows.forEachIndexed { rowIdx, rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm),
+                    ) {
+                        rowItems.forEachIndexed { colIdx, e ->
+                            val idx = rowIdx * columns + colIdx
+                            androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+                                QkAppear(index = idx, scope = "more") {
+                                    QkCard(
+                                        onClick = e.onClick,
+                                        contentPadding = PaddingValues(horizontal = QkSpacing.md, vertical = QkSpacing.sm),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 44.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Icon(
+                                                imageVector = e.icon,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                            )
+                                            Spacer(Modifier.width(QkSpacing.sm))
+                                            Text(
+                                                text = stringResource(e.labelRes),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.outline,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        repeat(columns - rowItems.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
             }
         }
     }

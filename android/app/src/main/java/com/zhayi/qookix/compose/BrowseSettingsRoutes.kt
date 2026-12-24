@@ -15,7 +15,16 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.ui.draw.clipToBounds
+import com.zhayi.qookix.compose.motion.QkMotionPolicy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.animation.core.animateDpAsState
@@ -1073,46 +1082,66 @@ internal fun BrowseRoute(
             state.provider != BrowseRepo.PROVIDER_ALL) 1 else 0)
     val onSearch: () -> Unit = { if (!showingFavorites) doSearch() }
 
-    // 详情页自行注册顶栏。两个列表共用工具栏和网格样式，各自保留搜索和筛选。
+    // 详情页自行注册顶栏。发现/收藏共用 BrowseToolbar，投影使用 ShimuToolbar；
+    // 这里统一用方向感知的滑动+淡入 AnimatedContent 切换，避免生硬瞬切。
+    val shimuToolbarRef = remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
+    val browseToolbar: @Composable () -> Unit = {
+        com.zhayi.qookix.compose.pages.BrowseToolbar(
+            query = if (showingFavorites) favoriteQuery else state.query,
+            onQueryChange = {
+                if (showingFavorites) favoriteQuery = it else state = state.copy(query = it)
+            },
+            onSearch = onSearch,
+            onOpenFilter = { filterOpen = true },
+            activeFilterCount = activeFilters,
+            sort = visibleState.sort,
+            sortOptions = if (showingFavorites) ContentFavorites.SORTS else BrowseRepo.SORTS,
+            onSortChange = {
+                if (showingFavorites) {
+                    favoriteSort = it
+                } else {
+                    state = state.copy(sort = it)
+                    doSearch()
+                }
+            },
+            compact = visibleState.compact,
+            onCompactChange = {
+                state = state.copy(compact = it)
+                activity?.setBrowseCompactPref(it)
+            },
+            onTranslatePage = { translatePageAction(visibleState.items, showingFavorites) },
+            translatingPage = translatingFavorites == showingFavorites,
+            translationEnabled = ready && visibleState.items.isNotEmpty() && translatingFavorites == null,
+            // 平台选择只在「发现」tab 显示；插件走 Hangar 独立数据源，隐藏该控件。
+            provider = if (!showingFavorites && state.type != BrowseType.Plugin.id) state.provider else null,
+            onProviderChange = { newProvider ->
+                if (newProvider != state.provider) {
+                    state = state.copy(provider = newProvider)
+                    doSearch()
+                }
+            },
+        )
+    }
     SideEffect {
-        // 投影页自己注册工具栏（搜索/排序/账号），这里不能覆盖它。
-        if (showingShimu) return@SideEffect
         onRegisterToolbar {
-            com.zhayi.qookix.compose.pages.BrowseToolbar(
-                query = if (showingFavorites) favoriteQuery else state.query,
-                onQueryChange = {
-                    if (showingFavorites) favoriteQuery = it else state = state.copy(query = it)
-                },
-                onSearch = onSearch,
-                onOpenFilter = { filterOpen = true },
-                activeFilterCount = activeFilters,
-                sort = visibleState.sort,
-                sortOptions = if (showingFavorites) ContentFavorites.SORTS else BrowseRepo.SORTS,
-                onSortChange = {
-                    if (showingFavorites) {
-                        favoriteSort = it
+            AnimatedContent(
+                targetState = showingShimu,
+                modifier = Modifier.fillMaxWidth().clipToBounds(),
+                transitionSpec = {
+                    if (!QkMotionPolicy.animationsEnabled) {
+                        EnterTransition.None togetherWith ExitTransition.None
                     } else {
-                        state = state.copy(sort = it)
-                        doSearch()
+                        val dir = if (targetState) 1 else -1
+                        (slideInHorizontally(QookiX.fastSpatialSpec()) { dir * it / 6 } +
+                            fadeIn(QookiX.fastEffectsSpec())) togetherWith
+                            (slideOutHorizontally(QookiX.fastEffectsSpec()) { -dir * it / 6 } +
+                                fadeOut(QookiX.fastEffectsSpec()))
                     }
                 },
-                compact = visibleState.compact,
-                onCompactChange = {
-                    state = state.copy(compact = it)
-                    activity?.setBrowseCompactPref(it)
-                },
-                onTranslatePage = { translatePageAction(visibleState.items, showingFavorites) },
-                translatingPage = translatingFavorites == showingFavorites,
-                translationEnabled = ready && visibleState.items.isNotEmpty() && translatingFavorites == null,
-                // 平台选择只在「发现」tab 显示；插件走 Hangar 独立数据源，隐藏该控件。
-                provider = if (!showingFavorites && state.type != BrowseType.Plugin.id) state.provider else null,
-                onProviderChange = { newProvider ->
-                    if (newProvider != state.provider) {
-                        state = state.copy(provider = newProvider)
-                        doSearch()
-                    }
-                },
-            )
+                label = "browseShimuToolbar",
+            ) { isShimu ->
+                if (isShimu) shimuToolbarRef.value?.invoke() else browseToolbar()
+            }
         }
     }
 
@@ -1152,7 +1181,7 @@ internal fun BrowseRoute(
                     onOpenSchematic = onOpenSchematic,
                     onOpenSchematicFile = onOpenSchematicFile,
                     openUrl = openUrl ?: { },
-                    onRegisterToolbar = onRegisterToolbar,
+                    onRegisterToolbar = { content -> shimuToolbarRef.value = content },
                     visible = selectedBrowseTab == 2,
                 )
             } else {

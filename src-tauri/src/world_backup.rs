@@ -85,8 +85,8 @@ fn info_from_file(p: &Path) -> Option<BackupInfo> {
 
 async fn instance_dir(instance_id: &str) -> Result<PathBuf, String> {
     crate::fsutil::validate_id(instance_id, "实例")?;
-    // 走统一的实例根：用户可能已把游戏目录改到外部（见 settings::game_root）。
-    crate::settings::instance_dir(instance_id)
+    // 走统一的游戏数据目录解析：兼容自定义根目录与 FCL / ZL2 导入的外部 `.minecraft`。
+    crate::settings::instance_game_dir(instance_id)
         .await
         .map_err(|e| e.to_string())
 }

@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zhayi.qookix.R
+import com.zhayi.qookix.compose.bridge.QookixApi
 import com.zhayi.qookix.compose.ui.QkBannerVisibility
 import com.zhayi.qookix.compose.ui.QkProgressBar
 import com.zhayi.qookix.compose.ui.SkeletonList
@@ -72,6 +73,9 @@ fun PluginsPane(
     onTogglePlugin: (PluginUi, Boolean) -> Unit = { _, _ -> },
     onUninstallPlugin: (PluginUi) -> Unit = {},
     onSaveManifestUrl: (String) -> Unit = {},
+    api: QookixApi? = null,
+    currentRenderer: String = "",
+    onRendererSelected: (String) -> Unit = {},
 ) {
     var pendingUninstall by remember { mutableStateOf<PluginUi?>(null) }
 
@@ -232,6 +236,18 @@ fun PluginsPane(
                     enabled = !state.busy,
                 )
             }
+        }
+
+        // ── 第三方 APK 插件（渲染器 / 驱动 / FFmpeg / Native 库）───────
+        if (api != null) {
+            Spacer(Modifier.height(QkSpacing.md))
+            ExternalPluginsCard(
+                api = api,
+                currentRenderer = currentRenderer,
+                onRendererSelected = onRendererSelected,
+            )
+            Spacer(Modifier.height(QkSpacing.sm))
+            ExternalExtraPluginsCard(api = api)
         }
 
         // ── 插件清单源（2026-10-21 补：后端 get/set_plugin_manifest_url 一直没 UI）───

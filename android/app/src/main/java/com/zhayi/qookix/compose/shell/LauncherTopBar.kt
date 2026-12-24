@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
@@ -66,11 +67,12 @@ internal fun LauncherTopBar(
     val navigationIcon: @Composable () -> Unit = {
         AnimatedContent(
             targetState = onBack != null,
+            contentAlignment = Alignment.CenterStart,
             transitionSpec = {
                 if (!QkMotionPolicy.animationsEnabled) {
                     EnterTransition.None togetherWith ExitTransition.None
                 } else {
-                    (slideInHorizontally(QookiX.fastSpatialSpec()) { it / 2 } +
+                    (slideInHorizontally(QookiX.fastSpatialSpec()) { -it / 2 } +
                         fadeIn(QookiX.fastEffectsSpec())) togetherWith
                         (slideOutHorizontally(QookiX.fastEffectsSpec()) { -it / 2 } +
                             fadeOut(QookiX.fastEffectsSpec()))
@@ -85,7 +87,7 @@ internal fun LauncherTopBar(
                     onClick = { onBack?.invoke() },
                 )
             } else {
-                Spacer(Modifier.width(QkSpacing.xxs))
+                Spacer(Modifier.size(width = QkSpacing.xxs, height = 48.dp))
             }
         }
     }

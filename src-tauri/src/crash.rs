@@ -10,7 +10,7 @@ use tokio::fs;
 /// 游戏非零退出时记录崩溃报告（供 launch 流程调用）。
 pub async fn report_crash(instance_id: &str, exit_code: i32) -> anyhow::Result<()> {
     crate::fsutil::validate_id(instance_id, "实例").map_err(|e| anyhow::anyhow!(e))?;
-    let crash_dir = crate::settings::instance_dir(instance_id)
+    let crash_dir = crate::settings::instance_game_dir(instance_id)
         .await?
         .join("crash-reports");
     fs::create_dir_all(&crash_dir).await?;
@@ -99,7 +99,7 @@ pub async fn report_crash(instance_id: &str, exit_code: i32) -> anyhow::Result<(
 /// 列出实例目录下的崩溃报告与 JVM 错误日志。
 pub async fn list_crash_logs(instance_id: &str) -> Result<Vec<CrashLogEntry>, String> {
     crate::fsutil::validate_id(instance_id, "实例")?;
-    let inst_dir = crate::settings::instance_dir(instance_id)
+    let inst_dir = crate::settings::instance_game_dir(instance_id)
         .await
         .map_err(|e| e.to_string())?;
     let mut out: Vec<CrashLogEntry> = Vec::new();
@@ -158,7 +158,7 @@ async fn resolve_report_path(instance_id: &str, filename: &str) -> Result<PathBu
     if !crate::util::is_safe_filename(filename) {
         return Err("非法的文件名".into());
     }
-    let inst_dir = crate::settings::instance_dir(instance_id)
+    let inst_dir = crate::settings::instance_game_dir(instance_id)
         .await
         .map_err(|e| e.to_string())?;
     let path = if filename.starts_with("crash-") {

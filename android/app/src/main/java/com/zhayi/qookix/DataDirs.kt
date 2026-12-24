@@ -46,9 +46,34 @@ object DataDirs {
         return if (newDir.exists() || !legacy.exists()) newDir else legacy
     }
 
-    /** 解析单个实例目录。 */
+    /** 解析单个实例的元数据目录（`instance.json` 始终在这里）。 */
     fun instanceDir(filesDir: File, instanceId: String): File =
         File(instancesRoot(filesDir), instanceId)
+
+    /**
+     * 解析单个实例真正的游戏数据目录（`options.txt`、`crash-reports/` 等）。
+     *
+     * 对于从 FCL / ZL2 导入的外部 `.minecraft` 实例（`is_symlink == true` 且
+     * `game_dir` 为绝对路径），直接返回该外部目录；普通实例回退到 [instanceDir]。
+     */
+    fun gameDir(filesDir: File, instanceId: String): File {
+        val metaDir = instanceDir(filesDir, instanceId)
+        val jsonFile = File(metaDir, "instance.json")
+        if (jsonFile.isFile) {
+            runCatching {
+                val obj = org.json.JSONObject(jsonFile.readText())
+                val isSymlink = obj.optBoolean("is_symlink", obj.optBoolean("isSymlink", false))
+                if (isSymlink) {
+                    val raw = obj.optString("game_dir", obj.optString("gameDir", "")).trim()
+                    if (raw.isNotEmpty()) {
+                        val ext = File(raw)
+                        if (ext.isAbsolute) return ext
+                    }
+                }
+            }
+        }
+        return metaDir
+    }
 
     /** 解析服务器目录根：优先 `server/`，不存在则回退 `servers/`。 */
     fun serversRoot(filesDir: File): File {

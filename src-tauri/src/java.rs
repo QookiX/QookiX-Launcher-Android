@@ -419,6 +419,43 @@ impl JreManager {
         Ok(runtime)
     }
 
+    /// 删除指定名称的 Java 运行时目录（禁止路径穿越）。
+    pub async fn delete_runtime(name: &str) -> Result<()> {
+        crate::fsutil::validate_name(name).map_err(|e| anyhow::anyhow!(e))?;
+        let data_dir = get_data_dir().await?;
+        let runtime_dir = Path::new(&data_dir).join("runtimes").join(name);
+        if !runtime_dir.exists() {
+            return Err(anyhow::anyhow!("运行时不存在：{name}"));
+        }
+        fs::remove_dir_all(&runtime_dir)
+            .await
+            .with_context(|| format!("删除运行时失败: {}", runtime_dir.display()))?;
+        Ok(())
+    }
+
+    /// 手动导入外部 `.tar.xz` JRE 包（先复制到临时文件，不删除用户原文件）。
+    pub async fn import_runtime_archive(java_version: i32, source_path: &Path) -> Result<Runtime> {
+        if !source_path.is_file() {
+            return Err(anyhow::anyhow!("找不到指定的 JRE 压缩包：{}", source_path.display()));
+        }
+        let data_dir = get_data_dir().await?;
+        let tmp_dir = Path::new(&data_dir).join("cache").join("jre_import");
+        fs::create_dir_all(&tmp_dir).await?;
+        let tmp_archive = tmp_dir.join(format!(
+            "import-jre-{}-{}.tar.xz",
+            java_version,
+            chrono::Utc::now().timestamp_millis()
+        ));
+        fs::copy(source_path, &tmp_archive)
+            .await
+            .with_context(|| format!("复制 JRE 压缩包失败: {}", source_path.display()))?;
+        let res = Self::install_from_archive(java_version, get_device_arch(), &tmp_archive).await;
+        if res.is_err() {
+            let _ = fs::remove_file(&tmp_archive).await;
+        }
+        res
+    }
+
     async fn extract_tar_xz(archive_path: &Path, dest_dir: &Path) -> Result<()> {
         let archive = archive_path.to_path_buf();
         let dest = dest_dir.to_path_buf();

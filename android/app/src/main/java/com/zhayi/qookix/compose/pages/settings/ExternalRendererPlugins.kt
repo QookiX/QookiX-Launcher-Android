@@ -10,12 +10,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.zhayi.qookix.R
 import com.zhayi.qookix.compose.bridge.QookixApi
 import com.zhayi.qookix.compose.theme.QkSpacing
 import com.zhayi.qookix.compose.ui.QkButton
@@ -134,11 +137,20 @@ private fun scanExternalRendererPlugins(ctx: Context): List<ExternalRendererPlug
         }
 
         // 2) FCL 旧版 V1 插件（fclPlugin = true）
+        // 格式常见为「显示名:glLib.so:eglLib.so」（如 MobileGlues:libmobileglues.so:libmobileglues.so），
+        // 也兼容直接写单一 .so 文件名的情况。
         if (meta.getBoolean("fclPlugin", false)) {
             val renderer = meta.getString("renderer").orEmpty().trim()
             if (renderer.isEmpty()) continue
-            val des = meta.getString("des").orEmpty().trim().ifBlank { renderer }
-            val glLib = if (renderer.endsWith(".so")) expandNativePath(renderer, nativeDir) else ""
+            val parts = renderer.split(':').map { it.trim() }
+            val (glRaw, eglRaw, defaultName) = when {
+                parts.size >= 3 -> Triple(parts[1], parts[2], parts[0])
+                parts.size == 2 -> Triple(parts[1], "", parts[0])
+                else -> Triple(if (renderer.endsWith(".so")) renderer else "", "", renderer)
+            }
+            val des = meta.getString("des").orEmpty().trim().ifBlank { defaultName.ifBlank { renderer } }
+            val glLib = if (glRaw.isNotBlank()) expandNativePath(glRaw, nativeDir) else ""
+            val eglLib = if (eglRaw.isNotBlank()) expandNativePath(eglRaw, nativeDir) else ""
             results.add(
                 ExternalRendererPlugin(
                     id = "ext:$pkg:$renderer",
@@ -148,7 +160,7 @@ private fun scanExternalRendererPlugins(ctx: Context): List<ExternalRendererPlug
                     nativeLibraryDir = nativeDir,
                     renderer = renderer,
                     glLib = glLib,
-                    eglLib = "",
+                    eglLib = eglLib,
                     minMcVer = meta.getString("minMCVer").orEmpty(),
                     maxMcVer = meta.getString("maxMCVer").orEmpty(),
                     pojavEnv = parseEnvString(meta.getString("pojavEnv").orEmpty()),
@@ -160,7 +172,8 @@ private fun scanExternalRendererPlugins(ctx: Context): List<ExternalRendererPlug
 }
 
 /**
- * 「设置 → 游戏」里的外置渲染器插件扫描卡片（兼容 FCL / ZL2 V1 & V2）。
+ * 「设置 → 插件」里的外置渲染器插件扫描卡片（兼容 FCL / ZL2 V1 & V2）。
+ * 进页面自动扫描，也可手动点击重新扫描。
  */
 @Composable
 internal fun ExternalPluginsCard(
@@ -173,32 +186,42 @@ internal fun ExternalPluginsCard(
     var plugins by remember { mutableStateOf<List<ExternalRendererPlugin>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
 
-    SettingsGroup("外置渲染器插件") {
+    fun scan(showToast: Boolean) {
+        val found = scanExternalRendererPlugins(ctx)
+        plugins = found
+        scanned = true
+        if (showToast) {
+            if (found.isEmpty()) {
+                QkFeedback.show(ctx.getString(R.string.settings_ext_renderer_none_toast))
+            } else {
+                QkFeedback.show(ctx.getString(R.string.settings_ext_renderer_found_toast, found.size))
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) { scan(showToast = false) }
+
+    SettingsGroup(stringResource(R.string.settings_ext_renderer_group)) {
         SettingsRow(
-            title = "扫描已安装的外置插件",
-            subtitle = if (scanned) "共发现 ${plugins.size} 个渲染器插件" else "识别手机上已安装的第三方渲染器插件",
-            showDivider = plugins.isNotEmpty() || scanned,
+            title = if (scanned) {
+                stringResource(R.string.settings_ext_renderer_scan_count, plugins.size)
+            } else {
+                stringResource(R.string.settings_ext_renderer_scan_title)
+            },
+            subtitle = stringResource(R.string.settings_ext_renderer_scan_hint),
+            showDivider = plugins.isNotEmpty() || (scanned && plugins.isEmpty()) || currentRenderer.startsWith("ext:"),
         ) {
             QkButton(
-                text = "扫描",
+                text = stringResource(R.string.settings_extra_plugins_rescan),
                 enabled = !busy,
                 tone = QkButtonTone.Text,
                 compact = true,
-                onClick = {
-                    val found = scanExternalRendererPlugins(ctx)
-                    plugins = found
-                    scanned = true
-                    if (found.isEmpty()) {
-                        QkFeedback.show("未发现已安装的外置渲染器插件")
-                    } else {
-                        QkFeedback.show("扫描到 ${found.size} 个外置渲染器插件")
-                    }
-                },
+                onClick = { scan(showToast = true) },
             )
         }
         if (scanned && plugins.isEmpty()) {
             Text(
-                text = "未检测到已安装的第三方渲染器插件",
+                text = stringResource(R.string.settings_ext_renderer_empty),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = QkSpacing.md, vertical = QkSpacing.xs),
@@ -217,7 +240,9 @@ internal fun ExternalPluginsCard(
                 showDivider = idx < plugins.lastIndex,
             ) {
                 QkButton(
-                    text = if (inUse) "使用中" else "切换",
+                    text = stringResource(
+                        if (inUse) R.string.settings_ext_renderer_in_use else R.string.settings_ext_renderer_switch,
+                    ),
                     enabled = !inUse && !busy && api != null,
                     tone = QkButtonTone.Text,
                     compact = true,
@@ -229,9 +254,13 @@ internal fun ExternalPluginsCard(
                             r.fold(
                                 onSuccess = {
                                     onRendererSelected(p.id)
-                                    QkFeedback.show("已切换至外置渲染器：${p.name}")
+                                    QkFeedback.show(ctx.getString(R.string.settings_ext_renderer_switched, p.name))
                                 },
-                                onFailure = { e -> QkFeedback.showError("切换失败：${e.message.orEmpty()}") },
+                                onFailure = { e ->
+                                    QkFeedback.showError(
+                                        ctx.getString(R.string.settings_ext_renderer_switch_failed, e.message.orEmpty()),
+                                    )
+                                },
                             )
                         }
                     },
@@ -241,7 +270,7 @@ internal fun ExternalPluginsCard(
         if (currentRenderer.startsWith("ext:")) {
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = QkSpacing.md, vertical = QkSpacing.xs)) {
                 Text(
-                    text = "当前正在使用外置渲染器：$currentRenderer（点击上方内置渲染器可切回）",
+                    text = stringResource(R.string.settings_ext_renderer_active_hint, currentRenderer),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
                 )

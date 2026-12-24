@@ -28,7 +28,6 @@ import com.zhayi.qookix.compose.theme.QkSpacing
  */
 private val CHANNELS = listOf(
     "stable" to R.string.about_update_channel_stable,
-    "rc" to R.string.about_update_channel_rc,
     "beta" to R.string.about_update_channel_beta,
 )
 
@@ -69,8 +68,7 @@ fun UpdateChannelSettingsRow(updateChannel: String, onPickChannel: (String) -> U
 @Composable
 fun updateChannelDesc(updateChannel: String): String = stringResource(
     when (updateChannel) {
-        "beta" -> R.string.about_update_channel_beta_desc
-        "rc" -> R.string.about_update_channel_rc_desc
+        "beta", "rc" -> R.string.about_update_channel_beta_desc
         else -> R.string.about_update_channel_stable_desc
     }
 )
@@ -90,7 +88,10 @@ fun rememberUpdateChannel(api: QookixApi, bridgeReady: Boolean): MutableState<St
                 // ⚠️ 两种键名都认（patch 写过 camelCase），且 JSON null → "null" 会变成
                 // 一个谁都选不中的值；未知/缺失一律回落 stable。
                 val raw = o.optText("update_channel") ?: o.optText("updateChannel").orEmpty()
-                state.value = raw.takeIf { v -> CHANNELS.any { it.first == v } } ?: "stable"
+                state.value = when (raw) {
+                    "beta", "rc" -> "beta"
+                    else -> "stable"
+                }
             }
         }
     }

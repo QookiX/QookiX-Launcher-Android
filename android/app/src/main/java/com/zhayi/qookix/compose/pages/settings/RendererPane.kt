@@ -142,6 +142,8 @@ fun RendererPane(
 
         // 选到需要插件、但可能没装的渲染器时给一句明确提醒 ——
         // 否则用户会遇到「启动就崩，崩在 libXxx.so 找不到」，很难自己归因
+        VulkanStatusCard()
+
         val selected = Renderer.entries.firstOrNull { it.id == current }
         if (selected != null && !selected.bundled) {
             QkCard(

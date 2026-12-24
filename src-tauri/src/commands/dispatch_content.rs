@@ -17,6 +17,7 @@ pub(crate) const HANDLED: &[&str] = &[
     "project_versions",
     "project_dependencies",
     "curseforge_categories", "sync_qookix_cf_token", "get_mg_config", "save_mg_config", "reset_mg_config", "set_external_renderer", "clear_external_renderer",
+    "get_external_plugins", "set_external_driver_plugin", "set_external_ffmpeg_plugin", "set_external_native_plugins",
     "browse",
     "translate_mod_descriptions",
     "translate_project_body",
@@ -53,6 +54,31 @@ async fn run(cmd: &str, p: &Value) -> String {
         "reset_mg_config" => match settings::get_data_dir().await { Ok(d) => match crate::mg_config::reset_config(&d) { Ok(v) => ok(v), Err(e) => err(e) }, Err(e) => err(e.to_string()) },
         "set_external_renderer" => match settings::get_data_dir().await { Ok(d) => match crate::external_renderer::save_active(&d, p.get("plugin").unwrap_or(p)) { Ok(v) => ok(v), Err(e) => err(e) }, Err(e) => err(e.to_string()) },
         "clear_external_renderer" => match settings::get_data_dir().await { Ok(d) => match crate::external_renderer::clear_active(&d) { Ok(()) => ok(()), Err(e) => err(e) }, Err(e) => err(e.to_string()) },
+        "get_external_plugins" => match settings::get_data_dir().await { Ok(d) => ok(crate::external_plugins::load_state(&d)), Err(e) => err(e.to_string()) },
+        "set_external_driver_plugin" => match settings::get_data_dir().await {
+            Ok(d) => {
+                let entry = p.get("plugin").filter(|v| !v.is_null()).and_then(|v| serde_json::from_value(v.clone()).ok());
+                match crate::external_plugins::set_driver(&d, entry) { Ok(v) => ok(v), Err(e) => err(e) }
+            }
+            Err(e) => err(e.to_string()),
+        },
+        "set_external_ffmpeg_plugin" => match settings::get_data_dir().await {
+            Ok(d) => {
+                let entry = p.get("plugin").filter(|v| !v.is_null()).and_then(|v| serde_json::from_value(v.clone()).ok());
+                match crate::external_plugins::set_ffmpeg(&d, entry) { Ok(v) => ok(v), Err(e) => err(e) }
+            }
+            Err(e) => err(e.to_string()),
+        },
+        "set_external_native_plugins" => match settings::get_data_dir().await {
+            Ok(d) => {
+                let entries: Vec<crate::external_plugins::ExternalPluginEntry> = p
+                    .get("plugins")
+                    .and_then(|v| serde_json::from_value(v.clone()).ok())
+                    .unwrap_or_default();
+                match crate::external_plugins::set_native_libs(&d, entries) { Ok(v) => ok(v), Err(e) => err(e) }
+            }
+            Err(e) => err(e.to_string()),
+        },
         "list_content" => {
             let v: serde_json::Value = match serde_json::from_str(&p.to_string()) {
                 Ok(v) => v,

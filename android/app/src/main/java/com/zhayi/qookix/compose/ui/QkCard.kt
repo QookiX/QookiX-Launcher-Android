@@ -22,45 +22,47 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import android.content.Context
 import android.os.Build
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.zhayi.qookix.compose.UiPrefs
 import com.zhayi.qookix.compose.motion.QookiX
 import com.zhayi.qookix.compose.theme.QkRadius
 import com.zhayi.qookix.compose.theme.QkSpacing
 import com.zhayi.qookix.compose.theme.qkPressable
 import com.zhayi.qookix.compose.theme.toHsl
-import java.io.File
-import kotlin.math.roundToInt
 
-/** 全局背景信息，供卡片做磨砂采样时对齐背景图。 */
+/** 可变坐标容器：在 `onGloballyPositioned` 里原地更新并在 Draw 阶段同步读取，不触发重组与下一帧布局。 */
+class QkOffsetHolder(var x: Float = 0f, var y: Float = 0f)
+
+/** 全局背景信息，供卡片做磨砂采样时同步对齐同一张预模糊图层。 */
 data class QkBackdrop(
     val imagePath: String,
     /** 氛围背景容器的尺寸（像素）。 */
     val rootSize: IntSize,
     /** 氛围背景容器在窗口根坐标中的原点（像素）；外层可能有 inset/padding 偏移。 */
     val origin: IntOffset = IntOffset.Zero,
+    /** 同帧同步坐标引用（避免 `mutableStateOf` 带来的 1 帧滞后）。 */
+    val originHolder: QkOffsetHolder = QkOffsetHolder(origin.x.toFloat(), origin.y.toFloat()),
     /** 当前泛光强度（0..1，随开关过渡）；卡片内复刻背景时同步使用。 */
     val glowAlpha: Float = 1f,
+    /** 由 [QkAmbientBackground] 统一录制并模糊一次的共享背景图层。 */
+    val blurredLayer: GraphicsLayer? = null,
 )
 
 /** 由 QkAmbientBackground 提供；不在氛围背景内（例如独立 Dialog）时为 null。 */
@@ -205,7 +207,11 @@ private fun qkFrostedTintColor(baseColor: Color, strength: Float, opaqueFallback
     return tintBase.copy(alpha = alpha.coerceIn(0f, 1f))
 }
 
-/** 采样背景图并按卡片在屏幕中的位置对齐绘制，再做模糊，实现真实磨砂透底。 */
+/**
+ * 采样 [QkAmbientBackground] 共享的预模糊背景层，在 **Draw 阶段**同步读取卡片坐标并裁剪绘制：
+ * - 不再用 `mutableStateOf` + `layout{}` 绕一帧，彻底消除滑动时「磨砂慢一拍」；
+ * - 所有卡片共用同一张模糊层，滚动时 0 次重复模糊、0 次重组。
+ */
 @Composable
 private fun QkFrostedUnderlay(
     modifier: Modifier,
@@ -214,60 +220,27 @@ private fun QkFrostedUnderlay(
     factor: Float,
 ) {
     val backdrop = LocalQkBackdrop.current ?: return
+    val layer = backdrop.blurredLayer ?: return
     if (backdrop.imagePath.isBlank() || strength <= 0f || factor <= 0f) return
-    val scheme = MaterialTheme.colorScheme
-    val isDark = scheme.background.luminance() < 0.5f
-    val glowAlpha = backdrop.glowAlpha
-    val brightness = UiPrefs.backgroundBrightness
-    var positionInRoot by remember { mutableStateOf(IntOffset.Zero) }
+    val cardPos = remember { QkOffsetHolder() }
     Box(
         modifier = modifier
             .clip(shape)
             .onGloballyPositioned { coordinates ->
                 val p = coordinates.positionInRoot()
-                positionInRoot = IntOffset(p.x.roundToInt(), p.y.roundToInt())
-            },
-    ) {
-        val rootPxW = backdrop.rootSize.width
-        val rootPxH = backdrop.rootSize.height
-        if (rootPxW > 0 && rootPxH > 0) {
-            // 换算到氛围背景自身的坐标系：外层 statusBarsPadding / cutout 可能让背景
-            // 容器的原点偏移，不能直接用窗口根坐标，否则模糊副本会铺不满右侧。
-            val relX = positionInRoot.x - backdrop.origin.x
-            val relY = positionInRoot.y - backdrop.origin.y
-            // 复刻真实背景：底色 + 背景图 + 泛光 + scrim + 亮度，整体再模糊
-            Box(
-                modifier = Modifier
-                    .layout { measurable, constraints ->
-                        val placeable = measurable.measure(Constraints.fixed(rootPxW, rootPxH))
-                        val w = if (constraints.hasBoundedWidth) constraints.maxWidth else rootPxW
-                        val h = if (constraints.hasBoundedHeight) constraints.maxHeight else rootPxH
-                        layout(w, h) {
-                            placeable.place(-relX, -relY)
-                        }
-                    }
-                    .blur((strength * 18f).dp, BlurredEdgeTreatment.Unbounded),
-            ) {
-                Box(Modifier.matchParentSize().background(scheme.background))
-                AsyncImage(
-                    model = remember(backdrop.imagePath) { File(backdrop.imagePath) },
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.matchParentSize(),
-                    alpha = 0.85f * factor,
-                )
-                Canvas(Modifier.matchParentSize()) {
-                    drawQkAmbientBackdrop(
-                        scheme = scheme,
-                        isDark = isDark,
-                        hasImage = true,
-                        glowAlpha = glowAlpha,
-                        brightness = brightness,
-                    )
-                }
+                cardPos.x = p.x
+                cardPos.y = p.y
             }
-        }
-    }
+            .drawBehind {
+                if (backdrop.rootSize.width <= 0 || backdrop.rootSize.height <= 0) return@drawBehind
+                val relX = cardPos.x - backdrop.originHolder.x
+                val relY = cardPos.y - backdrop.originHolder.y
+                layer.alpha = factor.coerceIn(0f, 1f)
+                translate(left = -relX, top = -relY) {
+                    drawLayer(layer)
+                }
+            },
+    )
 }
 
 /** 磨砂表面的斜向高光 + 底部柔和阴影（深色主题高光很淡，避免卡片发亮）。 */

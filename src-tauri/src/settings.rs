@@ -604,9 +604,64 @@ pub async fn instances_root() -> Result<std::path::PathBuf> {
     Ok(dir)
 }
 
-/// 单个实例目录 = `instances_root()/<id>`。
+/// 单个实例目录 = `instances_root()/<id>`（元数据目录：`instance.json` 永远在这里）。
 /// ID 的合法性由调用方用 `fsutil::validate_id` 负责（防路径穿越）。
 pub async fn instance_dir(instance_id: &str) -> Result<std::path::PathBuf> {
     Ok(instances_root().await?.join(instance_id))
+}
+
+/// 解析实例真正的游戏数据目录（`mods/`、`saves/`、`options.txt`、`logs/` 等）。
+///
+/// 对于从 FCL / ZL2 / PCL / HMCL 导入的外部实例（`is_symlink == true` 且 `game_dir`
+/// 非空并指向真实路径），直接返回该外部 `.minecraft`（或版本隔离目录）；
+/// 普通实例则回退到 `meta_dir`。
+pub fn resolve_instance_game_dir(
+    meta_dir: &Path,
+    profile: &crate::models::MinecraftProfile,
+) -> std::path::PathBuf {
+    if profile.is_symlink == Some(true) {
+        let trimmed = profile.game_dir.trim();
+        if !trimmed.is_empty() {
+            let p = std::path::PathBuf::from(trimmed);
+            if p.is_absolute() {
+                return p;
+            }
+        }
+    }
+    meta_dir.to_path_buf()
+}
+
+/// 异步解析实例真正的游戏数据目录（读取 `instance.json`；读不到则回退元数据目录）。
+///
+/// 游戏启动、模组/资源包/光影管理、存档备份、文件管理器与崩溃报告都必须走这里，
+/// 这样导入的外部 `.minecraft` 实例才能与 FCL / ZL2 实时双向互通；
+/// 而读取/写入/删除 `instance.json` 仍走 [`instance_dir`]。
+pub async fn instance_game_dir(instance_id: &str) -> Result<std::path::PathBuf> {
+    let meta_dir = instance_dir(instance_id).await?;
+    let json_path = meta_dir.join("instance.json");
+    if let Ok(text) = tokio::fs::read_to_string(&json_path).await {
+        if let Ok(val) = serde_json::from_str::<serde_json::Value>(&text) {
+            let is_symlink = val
+                .get("is_symlink")
+                .or_else(|| val.get("isSymlink"))
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            if is_symlink {
+                let raw = val
+                    .get("game_dir")
+                    .or_else(|| val.get("gameDir"))
+                    .and_then(|v| v.as_str())
+                    .map(str::trim)
+                    .unwrap_or("");
+                if !raw.is_empty() {
+                    let p = std::path::PathBuf::from(raw);
+                    if p.is_absolute() {
+                        return Ok(p);
+                    }
+                }
+            }
+        }
+    }
+    Ok(meta_dir)
 }
 

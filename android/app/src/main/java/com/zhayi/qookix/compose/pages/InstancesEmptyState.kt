@@ -37,6 +37,7 @@ fun InstancesEmptyState(
     onRetry: (() -> Unit)?,
     modifier: Modifier = Modifier,
     onCreate: (() -> Unit)? = null,
+    onImportExternal: (() -> Unit)? = null,
 ) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -63,6 +64,15 @@ fun InstancesEmptyState(
                     actionText = if (onCreate != null) stringResource(R.string.instances_new) else null,
                     onAction = onCreate,
                 )
+                if (onImportExternal != null) {
+                    Spacer(Modifier.height(QkSpacing.xs))
+                    QkButton(
+                        text = stringResource(R.string.settings_mc_import_group),
+                        onClick = onImportExternal,
+                        tone = QkButtonTone.Text,
+                        compact = true,
+                    )
+                }
             }
         }
     }

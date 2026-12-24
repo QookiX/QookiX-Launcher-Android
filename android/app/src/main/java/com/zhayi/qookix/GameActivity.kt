@@ -357,7 +357,8 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
 
         // 游戏目录（options.txt 读写用）。⚠️ 必须走 DataDirs（2026-10-17 目录改名）：
         // 原来硬编码 instances/ —— 用户把游戏目录改到外部、或目录改名后会指向不存在的路径。
-        val gameDir = DataDirs.instanceDir(filesDir, instanceId)
+        val gameDir = DataDirs.gameDir(filesDir, instanceId)
+        TouchControllerBridge.logStatus(gameDir, instanceId)
         Tools.DIR_GAME_NEW = gameDir.absolutePath
         MCOptionUtils.load(gameDir.absolutePath)
 

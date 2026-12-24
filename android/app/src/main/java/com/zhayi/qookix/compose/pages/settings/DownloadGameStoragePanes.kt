@@ -310,9 +310,9 @@ fun GamePane(
                     }
                 }
             }
-            MobileGluesConfigCard(api = api)
-            ExternalPluginsCard(api = api, currentRenderer = renderer, onRendererSelected = onRendererChange)
         }
+        MobileGluesConfigCard(api = api)
+        JavaRuntimesCard(api = api)
         SettingsGroup(stringResource(R.string.settings_game_memory_group)) {
             // ── 设备内存探测 ──────────────────────────────────────────────
             //
@@ -815,7 +815,7 @@ fun StoragePane(
             )
         }
 
-        if (gameDirRoot.isNotBlank()) { MinecraftImportSection(api, customRoot.ifBlank { gameDirRoot }) }
+        if (gameDirRoot.isNotBlank()) { MinecraftImportSection(api, customRoot.ifBlank { gameDirRoot }, allFilesAccess) }
         // 实际生效的数据根 + 「所有文件访问」授权状态
         if (gameDirRoot.isNotBlank()) {
             SettingsGroup(stringResource(R.string.settings_storage_effective_group)) {
