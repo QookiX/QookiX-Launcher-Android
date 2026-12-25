@@ -529,15 +529,10 @@ internal fun compatWarningFor(
     if (target == null || version == null) return null
     val instLoader = target.loader.ifBlank { "vanilla" }.lowercase()
 
-    if (version.loaders.isNotEmpty()) {
-        val ok = version.loaders.any { it.equals(instLoader, ignoreCase = true) }
-        if (!ok) {
-            return context.getString(
-                R.string.install_compat_loader,
-                version.loaders.joinToString(" / "),
-                target.loader,
-            )
-        }
+    // 仅模组检查加载器；"minecraft"（Modrinth 资源包等）兼容所有加载器。
+    if (kind == "mod" && version.loaders.isNotEmpty()) {
+        val ok = version.loaders.any { it.equals("minecraft", true) || it.equals(instLoader, true) }
+        if (!ok) return context.getString(R.string.install_compat_loader, version.loaders.joinToString(" / "), target.loader)
     } else if (kind == "mod" && instLoader == "vanilla") {
         return context.getString(R.string.install_compat_vanilla)
     }
