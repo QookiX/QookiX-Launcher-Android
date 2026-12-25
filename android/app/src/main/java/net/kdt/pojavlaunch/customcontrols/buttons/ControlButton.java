@@ -294,6 +294,7 @@ public class ControlButton extends TextView implements ControlInterface {
 
             case MotionEvent.ACTION_DOWN:
                 mSwipeEngaged = false;
+                if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
                 if (mProperties.passThruEnabled && CallbackBridge.isGrabbing()) passthrough.startTracking(event);
                 animatePressFeedback(true);
                 if(behavior != InteractionBehavior.TOGGLE){
@@ -310,7 +311,10 @@ public class ControlButton extends TextView implements ControlInterface {
                 mIsPointerOutOfBounds = false;
                 releaseLongPressKeys();
 
-                if (event.getActionMasked() == MotionEvent.ACTION_CANCEL ? behavior != InteractionBehavior.TOGGLE : !triggerToggle()) {
+                if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                    if (behavior != InteractionBehavior.TOGGLE) { sendKeyPresses(false); setActivated(false); setPressed(false); }
+                    invalidate();
+                } else if (!triggerToggle()) {
                     sendKeyPresses(false);
                 }
                 break;
@@ -489,6 +493,7 @@ public class ControlButton extends TextView implements ControlInterface {
     }
 
     public void sendKeyPresses(boolean isDown){
+        if (!isDown && activePress == null) { setActivated(false); return; }
         if (isDown == (activePress != null)) return;
         ControlPress press = isDown
                 ? new ControlPress(mProperties.keycodes, mProperties.autoClick, () -> McBindingKeys.resolve(mProperties.binding))
@@ -550,49 +555,25 @@ public class ControlButton extends TextView implements ControlInterface {
 
     private void sendSpecialKey(int keycode, boolean isDown, boolean startsPress){
         switch (keycode) {
-            case ControlData.SPECIALBTN_KEYBOARD:
-                if(isDown) GameActivity.switchKeyboardState();
-                break;
-
-            case ControlData.SPECIALBTN_TOGGLECTRL:
-                if(isDown)getControlLayoutParent().toggleControlVisible();
-                break;
-
-            case ControlData.SPECIALBTN_VIRTUALMOUSE:
-                if(isDown) GameActivity.toggleMouse(getContext());
-                break;
-
-            case ControlData.SPECIALBTN_MOUSEPRI:
-                sendMouseButton(LwjglGlfwKeycode.GLFW_MOUSE_BUTTON_LEFT, isDown);
-                break;
-
+            case ControlData.SPECIALBTN_KEYBOARD: if (isDown) GameActivity.switchKeyboardState(); break;
+            case ControlData.SPECIALBTN_TOGGLECTRL: if (isDown) getControlLayoutParent().toggleControlVisible(); break;
+            case ControlData.SPECIALBTN_VIRTUALMOUSE: if (isDown) GameActivity.toggleMouse(getContext()); break;
+            case ControlData.SPECIALBTN_MOUSEPRI: sendMouseButton(LwjglGlfwKeycode.GLFW_MOUSE_BUTTON_LEFT, isDown); break;
             case ControlData.SPECIALBTN_MOUSEMID:
-            case ControlData.SPECIALBTN_WHEEL_GESTURE:
-                sendMouseButton(LwjglGlfwKeycode.GLFW_MOUSE_BUTTON_MIDDLE, isDown);
-                break;
+            case ControlData.SPECIALBTN_WHEEL_GESTURE: sendMouseButton(LwjglGlfwKeycode.GLFW_MOUSE_BUTTON_MIDDLE, isDown); break;
+            case ControlData.SPECIALBTN_MOUSESEC: sendMouseButton(LwjglGlfwKeycode.GLFW_MOUSE_BUTTON_RIGHT, isDown); break;
+            case ControlData.SPECIALBTN_SCROLLDOWN: if (startsPress) CallbackBridge.sendScroll(0, -1d); break;
+            case ControlData.SPECIALBTN_SCROLLUP: if (startsPress) CallbackBridge.sendScroll(0, 1d); break;
+            case ControlData.SPECIALBTN_MENU: if (startsPress) mControlLayout.notifyAppMenu(); break;
+            case ControlData.SPECIALBTN_FORCE_GAMEPLAY: if (isDown) getControlLayoutParent().forceScene(ControlScene.GAMEPLAY); break;
+            case ControlData.SPECIALBTN_FORCE_MENU: if (isDown) getControlLayoutParent().forceScene(ControlScene.MENU); break;
+        }
+    }
 
-            case ControlData.SPECIALBTN_MOUSESEC:
-                sendMouseButton(LwjglGlfwKeycode.GLFW_MOUSE_BUTTON_RIGHT, isDown);
-                break;
-
-            case ControlData.SPECIALBTN_SCROLLDOWN:
-                if (startsPress) CallbackBridge.sendScroll(0, -1d);
-                break;
-
-            case ControlData.SPECIALBTN_SCROLLUP:
-                if (startsPress) CallbackBridge.sendScroll(0, 1d);
-                break;
-            case ControlData.SPECIALBTN_MENU:
-                if (startsPress) mControlLayout.notifyAppMenu();
-                break;
-
-            case ControlData.SPECIALBTN_FORCE_GAMEPLAY:
-                if (isDown) getControlLayoutParent().forceScene(ControlScene.GAMEPLAY);
-                break;
-
-            case ControlData.SPECIALBTN_FORCE_MENU:
-                if (isDown) getControlLayoutParent().forceScene(ControlScene.MENU);
-                break;
+    @Override protected void onLayout(boolean c, int l, int t, int r, int b) {
+        super.onLayout(c, l, t, r, b);
+        if (android.os.Build.VERSION.SDK_INT >= 29 && r > l && b > t) {
+            setSystemGestureExclusionRects(java.util.Collections.singletonList(new android.graphics.Rect(0, 0, r - l, b - t)));
         }
     }
 

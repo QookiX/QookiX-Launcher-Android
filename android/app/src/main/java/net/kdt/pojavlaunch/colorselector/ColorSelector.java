@@ -31,11 +31,18 @@ public class ColorSelector extends SideDialogView implements HueSelectionListene
     private boolean mWatch = true;
 
     private boolean mAlphaEnabled = true;
+    private int mPreviousColor = Color.WHITE;
 
 
     public ColorSelector(Context context, ViewGroup parent, @Nullable ColorSelectionListener colorSelectionListener) {
         super(context, parent, R.layout.dialog_color_selector);
         mColorSelectionListener = colorSelectionListener;
+        setTitle(R.string.ingame_color_picker_title);
+        setStartButtonListener(android.R.string.cancel, v -> {
+            notifyColorSelector(mPreviousColor);
+            disappear(false);
+        });
+        setEndButtonListener(android.R.string.ok, v -> disappear(false));
     }
 
     @Override
@@ -90,6 +97,7 @@ public class ColorSelector extends SideDialogView implements HueSelectionListene
      * @param previousColor the desired ARGB color
      */
     public void show(boolean fromRight, int previousColor) {
+        mPreviousColor = previousColor;
         appear(fromRight);
         runColor(previousColor); // initialize
         dispatchColorChange(); // set the hex text

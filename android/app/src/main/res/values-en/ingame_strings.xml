@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ingame_perf_font_scale">Font size</string>
+    <string name="ingame_perf_alpha">Background opacity</string>
+    <string name="ingame_perf_color">Text color</string>
+    <string name="ingame_perf_visible">Visible items</string>
+    <string name="ingame_perf_fps">FPS</string>
+    <string name="ingame_perf_frame">Frame time</string>
+    <string name="ingame_perf_low1">1% low</string>
+    <string name="ingame_perf_max">Max frame</string>
+    <string name="ingame_perf_cpu">CPU</string>
+    <string name="ingame_perf_mem">Memory</string>
+    <string name="ingame_perf_gpu">GPU (Adreno only)</string>
+    <string name="ingame_perf_renderer">Renderer</string>
+    <string name="ingame_perf_resolution">Resolution</string>
+    <string name="ingame_perf_scale_format">%.1fx</string>
+    <string name="ingame_custom_key_title">Send custom key</string>
+    <string name="ingame_editor_snap">Button snapping</string>
+    <string name="ingame_color_picker_title">Pick color</string>
+    <string name="ingame_menu_btn_section">Floating menu button</string>
+    <string name="ingame_menu_btn_size">Button size</string>
+    <string name="ingame_menu_btn_bg_alpha">Background opacity</string>
+    <string name="ingame_menu_btn_border_alpha">Border opacity</string>
+    <string name="ingame_menu_btn_dp_format">%d dp</string>
+    <string name="ingame_menu_btn_pick_icon">Custom icon</string>
+    <string name="ingame_menu_btn_reset_icon">Reset icon</string>
+</resources>

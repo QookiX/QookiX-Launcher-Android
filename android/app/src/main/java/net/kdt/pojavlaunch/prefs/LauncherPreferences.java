@@ -60,8 +60,9 @@ public class LauncherPreferences {
     public static boolean PREF_GYRO_INVERT_X = false;
     public static boolean PREF_GYRO_INVERT_Y = false;
 
-    public static boolean PREF_BUTTON_ALL_CAPS = true;
+    public static boolean PREF_BUTTON_ALL_CAPS = false;
     public static float PREF_DEADZONE_SCALE = 1f;
+    public static boolean PREF_CONTROL_SNAP = true;
 
     /**
      * 从 SharedPreferences 加载偏好。键名与原版逐一对齐。
@@ -101,9 +102,10 @@ public class LauncherPreferences {
         PREF_GYRO_SMOOTHING = DEFAULT_PREF.getBoolean("gyroSmoothing", true);
         PREF_GYRO_INVERT_X = DEFAULT_PREF.getBoolean("gyroInvertX", false);
         PREF_GYRO_INVERT_Y = DEFAULT_PREF.getBoolean("gyroInvertY", false);
-        // 默认值必须与字段声明（true）和上游 Pojav 一致：读到 false 会让按键标签默认变全小写
-        PREF_BUTTON_ALL_CAPS = DEFAULT_PREF.getBoolean("buttonAllCaps", true);
+        // 默认关闭全大写：用户在编辑器里输入的大小写应原样显示。
+        PREF_BUTTON_ALL_CAPS = DEFAULT_PREF.getBoolean("buttonAllCaps", false);
         PREF_DEADZONE_SCALE = DEFAULT_PREF.getInt("gamepad_deadzone_scale", 100) / 100f;
+        PREF_CONTROL_SNAP = DEFAULT_PREF.getBoolean("controlSnap", true);
     }
 
     /**

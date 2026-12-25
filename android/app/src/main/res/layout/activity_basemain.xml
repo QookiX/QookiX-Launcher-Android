@@ -84,12 +84,14 @@
 	  注意：容器才是 DrawerLayout 的直接子 View，openDrawer() 必须传它；
 	  列表本身仍是 id=main_navigation_view（GameActivity 用它 setAdapter）。
 	-->
+	<!-- 旧 XML 抽屉保留 id 占位但隐藏，实际覆盖层已迁移为 Compose MD3 (InGameOverlayHost)。 -->
 	<LinearLayout
 		android:id="@+id/main_nav_container"
 		android:layout_width="256dp"
 		android:layout_height="match_parent"
 		android:layout_gravity="right"
 		android:orientation="vertical"
+		android:visibility="gone"
 		android:background="@drawable/qk_drawer_bg"
 		android:elevation="16dp"
 		android:fitsSystemWindows="false"

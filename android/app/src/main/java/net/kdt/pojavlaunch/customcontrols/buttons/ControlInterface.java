@@ -245,8 +245,8 @@ public interface ControlInterface extends View.OnLongClickListener {
         }
 
         final float MIN_DISTANCE = getSnapDistance();
-        String dynamicX = generateDynamicX(x);
-        String dynamicY = generateDynamicY(y);
+        final boolean doSnap = net.kdt.pojavlaunch.prefs.LauncherPreferences.PREF_CONTROL_SNAP;
+        float snappedX = x, snappedY = y;
         float guideX = -1, guideY = -1;
 
         getControlView().setX(x);
@@ -264,21 +264,48 @@ public interface ControlInterface extends View.OnLongClickListener {
             float bottom = top + getControlView().getHeight();
             float left = getControlView().getX();
             float right = left + getControlView().getWidth();
+            float h = getControlView().getHeight();
+            float w = getControlView().getWidth();
 
-            // 仅显示对齐参考线，不强制吸附改写坐标（方便自由微调）
             if (guideY < 0) {
-                if (Math.abs(top - button_bottom) < MIN_DISTANCE || Math.abs(button_bottom - bottom) < MIN_DISTANCE) guideY = button_bottom;
-                else if (Math.abs(button_top - bottom) < MIN_DISTANCE || Math.abs(button_top - top) < MIN_DISTANCE) guideY = button_top;
+                if (Math.abs(top - button_bottom) < MIN_DISTANCE) {
+                    guideY = button_bottom;
+                    if (doSnap) snappedY = button_bottom;
+                } else if (Math.abs(button_bottom - bottom) < MIN_DISTANCE) {
+                    guideY = button_bottom;
+                    if (doSnap) snappedY = button_bottom - h;
+                } else if (Math.abs(button_top - bottom) < MIN_DISTANCE) {
+                    guideY = button_top;
+                    if (doSnap) snappedY = button_top - h;
+                } else if (Math.abs(button_top - top) < MIN_DISTANCE) {
+                    guideY = button_top;
+                    if (doSnap) snappedY = button_top;
+                }
             }
             if (guideX < 0) {
-                if (Math.abs(button_left - right) < MIN_DISTANCE || Math.abs(button_left - left) < MIN_DISTANCE) guideX = button_left;
-                else if (Math.abs(left - button_right) < MIN_DISTANCE || Math.abs(button_right - right) < MIN_DISTANCE) guideX = button_right;
+                if (Math.abs(button_left - right) < MIN_DISTANCE) {
+                    guideX = button_left;
+                    if (doSnap) snappedX = button_left - w;
+                } else if (Math.abs(button_left - left) < MIN_DISTANCE) {
+                    guideX = button_left;
+                    if (doSnap) snappedX = button_left;
+                } else if (Math.abs(left - button_right) < MIN_DISTANCE) {
+                    guideX = button_right;
+                    if (doSnap) snappedX = button_right;
+                } else if (Math.abs(button_right - right) < MIN_DISTANCE) {
+                    guideX = button_right;
+                    if (doSnap) snappedX = button_right - w;
+                }
             }
             if (guideX >= 0 && guideY >= 0) break;
         }
 
-        setDynamicX(dynamicX);
-        setDynamicY(dynamicY);
+        if (doSnap) {
+            getControlView().setX(snappedX);
+            getControlView().setY(snappedY);
+        }
+        setDynamicX(generateDynamicX(snappedX));
+        setDynamicY(generateDynamicY(snappedY));
         if (guideX >= 0 || guideY >= 0) parent.showSnapGuides(guideX, guideY);
         else parent.hideSnapGuides();
     }

@@ -1,24 +1,31 @@
 package com.zhayi.qookix.compose.pages
 
-import com.zhayi.qookix.compose.ui.QkDialog
-
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,12 +34,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.zhayi.qookix.R
+import com.zhayi.qookix.compose.theme.QkSpacing
 import com.zhayi.qookix.compose.ui.QkButton
 import com.zhayi.qookix.compose.ui.QkButtonTone
 import com.zhayi.qookix.compose.ui.QkCard
-import androidx.compose.foundation.layout.PaddingValues
-import com.zhayi.qookix.compose.theme.QkSpacing
 
 /**
  * 内容安装对话框（内容中心卡片上的「安装」）。
@@ -67,71 +75,128 @@ fun InstallDialog(
     onDismiss: () -> Unit,
 ) {
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    val shortLandscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE &&
-        configuration.screenHeightDp < 340
-    QkDialog(
-        // ⚠️ 安装中不允许关闭（2026-10-17 修，对照 CreateServerDialog 的正确写法）。
-        // 原来点外部/返回键就能关，而下载其实在后台继续 ——
-        // 用户关了对话框就再也找不到这个任务的进度，以为安装失败又装一次。
+    val wide = configuration.screenWidthDp >= 600
+    Dialog(
+        // 安装中禁止返回/关闭，避免后台下载失去进度入口。
         onDismissRequest = { if (!state.installing) onDismiss() },
-        title = {
-            Column {
-                Text(
-                    text = state.project.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = if (shortLandscape) 1 else 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (state.project.author.isNotBlank()) {
-                    Text(
-                        text = state.project.author,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        },
-        text = {
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+            dismissOnBackPress = !state.installing,
+            dismissOnClickOutside = false,
+        ),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.surface,
+        ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 520.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
             ) {
-                if (!shortLandscape) InstallIntro(state = state, onTranslate = onTranslate)
-                InstallTargets(
-                    state = state,
-                    onSelectInstance = onSelectInstance,
-                    onSelectServer = onSelectServer,
-                    onCreateTargetInstance = onCreateTargetInstance,
-                )
-                InstallFilters(
-                    state = state,
-                    onTypeFilterChange = onTypeFilterChange,
-                    onGameFilterChange = onGameFilterChange,
-                )
-                InstallVersionList(state = state, onSelectVersion = onSelectVersion)
-                InstallExtras(state = state, onOpenDependency = onOpenDependency)
-                if (shortLandscape) {
-                    Spacer(Modifier.height(QkSpacing.sm))
-                    InstallIntro(state = state, onTranslate = onTranslate)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = QkSpacing.sm, vertical = QkSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs),
+                ) {
+                    IconButton(
+                        onClick = { if (!state.installing) onDismiss() },
+                        enabled = !state.installing,
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.install_cancel),
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = state.project.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (state.project.author.isNotBlank()) {
+                            Text(
+                                text = state.project.author,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    InstallButton(state = state, onInstall = onInstall)
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                if (wide) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(0.42f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.md),
+                        ) {
+                            InstallTargets(
+                                state = state,
+                                onSelectInstance = onSelectInstance,
+                                onSelectServer = onSelectServer,
+                                onCreateTargetInstance = onCreateTargetInstance,
+                            )
+                            InstallFilters(
+                                state = state,
+                                onTypeFilterChange = onTypeFilterChange,
+                                onGameFilterChange = onGameFilterChange,
+                            )
+                            InstallExtras(state = state, onOpenDependency = onOpenDependency)
+                        }
+                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        Column(
+                            modifier = Modifier
+                                .weight(0.58f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.md),
+                        ) {
+                            InstallVersionList(state = state, onSelectVersion = onSelectVersion)
+                        }
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.md),
+                    ) {
+                        InstallTargets(
+                            state = state,
+                            onSelectInstance = onSelectInstance,
+                            onSelectServer = onSelectServer,
+                            onCreateTargetInstance = onCreateTargetInstance,
+                        )
+                        InstallFilters(
+                            state = state,
+                            onTypeFilterChange = onTypeFilterChange,
+                            onGameFilterChange = onGameFilterChange,
+                        )
+                        InstallVersionList(state = state, onSelectVersion = onSelectVersion)
+                        InstallExtras(state = state, onOpenDependency = onOpenDependency)
+                    }
                 }
             }
-        },
-        confirmButton = { InstallButton(state = state, onInstall = onInstall) },
-        dismissButton = {
-            // 安装中必须和 onDismissRequest 一样禁用：下载在后台继续，
-            // 关掉对话框用户就找不到这个任务的进度了（只拦了外部点击，按钮漏了）
-            QkButton(
-                text = stringResource(R.string.install_cancel),
-                onClick = onDismiss,
-                tone = QkButtonTone.Outlined,
-                enabled = !state.installing,
-                compact = true,
-            )
-        },
-    )
+        }
+    }
 }
 
 /** 安装按钮（对话框的 confirmButton；详情页顶栏用的是 [ContentInstallHandle]）。 */

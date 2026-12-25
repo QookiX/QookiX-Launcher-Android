@@ -1,7 +1,7 @@
 {
   "name": "qookix-launcher",
   "private": true,
-  "version": "0.2.4-alpha28",
+  "version": "0.2.4-alpha29",
   "type": "module",
   "repository": {
     "type": "git",

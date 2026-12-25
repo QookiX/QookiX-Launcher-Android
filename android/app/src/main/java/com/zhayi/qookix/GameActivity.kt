@@ -30,6 +30,13 @@ import androidx.lifecycle.lifecycleScope
 import com.kdt.LoggerView
 import com.zhayi.qookix.nativebridge.PojavShim
 import com.zhayi.qookix.control.MenuEntry
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import com.zhayi.qookix.compose.game.InGameOverlayHost
+import com.zhayi.qookix.compose.game.InGamePanel
+import com.zhayi.qookix.compose.game.QuickSettingsSnapshot
+import com.zhayi.qookix.compose.theme.QookiXTheme
 import com.zhayi.qookix.control.QookixMenuAdapter
 import com.zhayi.qookix.services.GameService
 import com.zhayi.qookix.tauri.TauriBridge
@@ -248,29 +255,24 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
     private lateinit var minecraftGLView: MinecraftGLSurface
     private lateinit var loggerView: LoggerView
     private lateinit var drawerLayout: DrawerLayout
-    /** 抽屉里真正承载列表的 ListView（id 沿用 Pojav 的 main_navigation_view）。 */
-    private lateinit var navDrawer: ListView
-    /** 抽屉容器：它才是 DrawerLayout 的直接子 View，openDrawer() 必须传它。 */
-    private lateinit var navContainer: LinearLayout
-    private lateinit var menuTitle: TextView
-    private lateinit var menuSubtitle: TextView
     private lateinit var mDrawerPullButton: DrawerPullButton
     private lateinit var mHotbarView: HotbarView
     private var mGyroControl: GyroControl? = null
-    private var mQuickSettingSideDialog: QuickSettingSideDialog? = null
     private var mPerfOverlay: PerfOverlayView? = null
-    private var mPerfSettingsDialog: PerfSettingsDialog? = null
-    /** 游戏内「联机（陶瓦）」面板，见 [TerracottaPanel]。 */
-    private var mTerracottaPanel: TerracottaPanel? = null
     /** 启动阶段（黑屏那几十秒）的日志浮层，见 [StartupOverlay]。 */
     private var startupOverlay: StartupOverlay? = null
-    private var perfMenuAdapter: QookixMenuAdapter? = null
-    private var perfMenuListener: AdapterView.OnItemClickListener? = null
-
-    private lateinit var gameMenuAdapter: QookixMenuAdapter
-    private lateinit var gameActionClickListener: AdapterView.OnItemClickListener
-    private var editorMenuAdapter: QookixMenuAdapter? = null
-    private var editorMenuListener: AdapterView.OnItemClickListener? = null
+    private val activeOverlayPanel = mutableStateOf(InGamePanel.None)
+    private val quickSettingsSnapshot = mutableStateOf(QuickSettingsSnapshot())
+    private val perfMenuItems = mutableStateOf<List<MenuEntry>>(emptyList())
+    private var gameMenuItems: List<MenuEntry> = emptyList()
+    private var editorMenuItems: List<MenuEntry> = emptyList()
+    private val pickMenuIconLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri != null && DrawerPullButton.saveCustomIcon(this, uri)) {
+            mDrawerPullButton.applyStyle()
+        }
+    }
 
     private var isInEditor = false
     private var gameStarted = false
@@ -390,39 +392,9 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
             window.setSustainedPerformanceMode(LauncherPreferences.PREF_SUSTAINED_PERFORMANCE)
         }
 
-        // 性能面板的二级菜单（抽屉里点「性能面板」后切换过去）
-        perfMenuAdapter = QookixMenuAdapter(this, perfMenuEntries())
-        perfMenuListener = AdapterView.OnItemClickListener { _, _, position, _ ->
-            when (position) {
-                0 -> {
-                    togglePerfPanel()
-                    perfMenuAdapter?.submit(perfMenuEntries())
-                }
-                1 -> openPerfSettings()
-                2 -> backToGameMenu()
-            }
-        }
-
-        // 就地控制编辑器（抽屉里点「自定义控制布局」后切换过去）
-        editorMenuAdapter = QookixMenuAdapter(
-            this,
-            entriesOf(R.array.menu_customcontrol, EDITOR_MENU_ICONS)
-        )
-        editorMenuListener = AdapterView.OnItemClickListener { _, _, position, _ ->
-            when (position) {
-                0 -> mControlLayout.addControlButton(ControlData("New"))
-                1 -> mControlLayout.addDrawer(ControlDrawerData())
-                2 -> mControlLayout.addJoystickButton(ControlJoystickData())
-                3 -> { drawerLayout.closeDrawers(); MouseWheelControls.showAddDialog(mControlLayout) }
-                4 -> mControlLayout.openLoadDialog()
-                5 -> mControlLayout.openSaveDialog()
-                6 -> mControlLayout.openSetDefaultDialog()
-                7 -> mControlLayout.askToExit(this)
-                8 -> { drawerLayout.closeDrawers(); ControlSceneDialog.show(mControlLayout) }
-                9 -> mControlLayout.addDirectionPad()
-                10 -> mControlLayout.addTextLabel()
-            }
-        }
+        // 性能与控制编辑器菜单项（交由 Compose MD3 InGameOverlayHost 渲染）
+        perfMenuItems.value = perfMenuEntries()
+        editorMenuItems = entriesOf(R.array.menu_customcontrol, EDITOR_MENU_ICONS)
 
         // 快捷栏缩放跟随游戏内 GUI Scale 选项
         MCOptionUtils.addMCOptionListener { MCOptionUtils.getMcScale() }
@@ -465,9 +437,8 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
 
         mControlLayout.setMenuListener(this)
         mDrawerPullButton.setOnClickListener { onClickedMenu() }
-        // 只允许通过「下拉按钮 / 菜单键」打开抽屉：否则屏幕边缘滑动会误触
+        // 只允许通过「下拉按钮 / 菜单键」打开 Compose 覆盖层；原生 DrawerLayout 保持锁定关闭
         drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED)
-        QookixMenuAdapter.attachSlideLayer(drawerLayout, navContainer)
 
         // 返回键兜底：**绝不 finish 这个界面**。
         //
@@ -518,29 +489,51 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
             android.util.Log.w("GameActivity", "nativeSetUseInputStackQueue 失败", e)
         }
 
-        // ── 游戏内菜单（右侧抽屉）────────────────────────────────────────────
-        gameMenuAdapter = QookixMenuAdapter(
-            this,
-            entriesOf(R.array.menu_ingame, GAME_MENU_ICONS)
-        )
-        gameActionClickListener = AdapterView.OnItemClickListener { _, _, position, _ ->
-            when (position) {
-                0 -> dialogForceClose()
-                1 -> openLogOutput()
-                2 -> dialogSendCustomKey()
-                3 -> openQuickSettings()
-                4 -> openCustomControls()
-                5 -> takeScreenshot()
-                // post：点击回调之后抽屉会被关掉，二级菜单要等那之后再开
-                6 -> mControlLayout.post { openPerfMenu() }
-                7 -> openTerracottaPanel()
+        // ── 游戏内 Compose MD3 覆盖层（菜单 / 快捷设置 / 性能 / 联机）────────
+        gameMenuItems = entriesOf(R.array.menu_ingame, GAME_MENU_ICONS)
+        findViewById<FrameLayout?>(R.id.content_frame)?.let { host ->
+            val overlayView = ComposeView(this).apply {
+                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+                setContent {
+                    QookiXTheme {
+                        InGameOverlayHost(
+                            panel = activeOverlayPanel.value,
+                            gameEntries = gameMenuItems,
+                            perfEntries = perfMenuItems.value,
+                            editorEntries = editorMenuItems,
+                            quickSnapshot = quickSettingsSnapshot.value,
+                            filesDir = filesDir,
+                            onDismiss = { activeOverlayPanel.value = InGamePanel.None },
+                            onGameEntryClick = ::handleGameMenuClick,
+                            onPerfEntryClick = ::handlePerfMenuClick,
+                            onEditorEntryClick = ::handleEditorMenuClick,
+                            onResolutionChanged = {
+                                minecraftGLView.refreshSize()
+                                mHotbarView.onResolutionChanged()
+                            },
+                            onGyroStateChanged = {
+                                mGyroControl?.updateOrientation()
+                                if (LauncherPreferences.PREF_ENABLE_GYRO) mGyroControl?.enable()
+                                else mGyroControl?.disable()
+                            },
+                            onPerfChanged = { mPerfOverlay?.applyStyle() },
+                            onDrawerStyleChanged = { mDrawerPullButton.applyStyle() },
+                            onPickMenuIcon = { pickMenuIconLauncher.launch("image/*") },
+                            onResetMenuIcon = { DrawerPullButton.resetCustomIcon(this@GameActivity); mDrawerPullButton.applyStyle() },
+                        )
+                    }
+                }
             }
-            drawerLayout.closeDrawers()
+            host.addView(
+                overlayView,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                ),
+            )
         }
-        navDrawer.adapter = gameMenuAdapter
-        navDrawer.onItemClickListener = gameActionClickListener
         mControlLayout.setVisibilityListener {
-            if (!isInEditor && navDrawer.adapter === gameMenuAdapter) syncControlMenuHandle()
+            if (!isInEditor) syncControlMenuHandle()
         }
         minecraftGLView.setCapturedPointerInputListener {
             mControlLayout.setExternalInput(ControlInputSource.SOURCE_MOUSE)
@@ -603,10 +596,6 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
         minecraftGLView = findViewById(R.id.main_game_render_view)
         touchpad = findViewById(R.id.main_touchpad)
         drawerLayout = findViewById(R.id.main_drawer_options)
-        navDrawer = findViewById(R.id.main_navigation_view)
-        navContainer = findViewById(R.id.main_nav_container)
-        menuTitle = findViewById(R.id.qk_menu_title)
-        menuSubtitle = findViewById(R.id.qk_menu_subtitle)
         loggerView = findViewById(R.id.mainLoggerView)
         // 游戏内「日志输出」面板跟随 **Rust** 写的启动日志。
         // 不要再改回 `Logger.setLogListener` —— 那套走 fd1/2 自建管道，会被 Rust 的
@@ -691,9 +680,50 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
 
     // ------------------------------------------------------------------ 游戏内菜单
 
-    /** 抽屉入口：Pojav `MainActivity.onClickedMenu()`（容器才是 DrawerLayout 的抽屉 View）。 */
+    /** 抽屉入口：弹出 Compose MD3 游戏内覆盖菜单。 */
     override fun onClickedMenu() {
-        drawerLayout.openDrawer(navContainer)
+        activeOverlayPanel.value = if (isInEditor) InGamePanel.EditorMenu else InGamePanel.Menu
+    }
+
+    private fun handleGameMenuClick(position: Int) {
+        activeOverlayPanel.value = InGamePanel.None
+        when (position) {
+            0 -> dialogForceClose()
+            1 -> openLogOutput()
+            2 -> dialogSendCustomKey()
+            3 -> openQuickSettings()
+            4 -> openCustomControls()
+            5 -> takeScreenshot()
+            6 -> openPerfMenu()
+            7 -> openTerracottaPanel()
+        }
+    }
+
+    private fun handlePerfMenuClick(position: Int) {
+        when (position) {
+            0 -> {
+                togglePerfPanel()
+                perfMenuItems.value = perfMenuEntries()
+            }
+            1 -> openPerfSettings()
+            2 -> backToGameMenu()
+        }
+    }
+
+    private fun handleEditorMenuClick(position: Int) {
+        when (position) {
+            0 -> mControlLayout.addControlButton(ControlData("New"))
+            1 -> mControlLayout.addDrawer(ControlDrawerData())
+            2 -> mControlLayout.addJoystickButton(ControlJoystickData())
+            3 -> { activeOverlayPanel.value = InGamePanel.None; MouseWheelControls.showAddDialog(mControlLayout) }
+            4 -> mControlLayout.openLoadDialog()
+            5 -> mControlLayout.openSaveDialog()
+            6 -> mControlLayout.openSetDefaultDialog()
+            7 -> mControlLayout.askToExit(this)
+            8 -> { activeOverlayPanel.value = InGamePanel.None; ControlSceneDialog.show(mControlLayout) }
+            9 -> mControlLayout.addDirectionPad()
+            10 -> mControlLayout.addTextLabel()
+        }
     }
 
     /**
@@ -735,23 +765,10 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
             .show()
     }
 
-    /** Pojav `MainActivity.openQuickSettings()`：右侧滑出的快速设置面板。 */
+    /** 打开 Compose MD3 快捷设置面板（记录快照用于取消回滚）。 */
     private fun openQuickSettings() {
-        if (mQuickSettingSideDialog == null) {
-            mQuickSettingSideDialog = object : QuickSettingSideDialog(this, mControlLayout) {
-                override fun onResolutionChanged() {
-                    minecraftGLView.refreshSize()
-                    mHotbarView.onResolutionChanged()
-                }
-
-                override fun onGyroStateChanged() {
-                    mGyroControl?.updateOrientation()
-                    if (LauncherPreferences.PREF_ENABLE_GYRO) mGyroControl?.enable()
-                    else mGyroControl?.disable()
-                }
-            }
-        }
-        mQuickSettingSideDialog?.appear(true)
+        quickSettingsSnapshot.value = QuickSettingsSnapshot()
+        activeOverlayPanel.value = InGamePanel.QuickSettings
     }
 
     /** 性能小窗：可拖动、可收起，只占自己那一小块。 */
@@ -791,58 +808,30 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
     }
 
     private fun openPerfMenu() {
-        perfMenuAdapter?.submit(perfMenuEntries())
-        navDrawer.adapter = perfMenuAdapter
-        navDrawer.onItemClickListener = perfMenuListener
-        menuTitle.setText(R.string.perf_title)
-        menuSubtitle.setText(R.string.qk_menu_subtitle_hint)
+        perfMenuItems.value = perfMenuEntries()
         mDrawerPullButton.visibility = View.VISIBLE
-        drawerLayout.openDrawer(navContainer)
+        activeOverlayPanel.value = InGamePanel.PerfMenu
     }
 
     private fun backToGameMenu() {
-        navDrawer.adapter = gameMenuAdapter
-        navDrawer.onItemClickListener = gameActionClickListener
-        menuTitle.setText(R.string.qk_menu_title_ingame)
-        menuSubtitle.setText(R.string.qk_menu_subtitle_hint)
         syncControlMenuHandle()
+        activeOverlayPanel.value = InGamePanel.Menu
     }
 
-    /**
-     * 游戏内联机面板：状态 / 房间码 / 加入朋友 / 开始-停止。
-     *
-     * 玩家在游戏里时启动器在后台，之前只能靠通知栏看房间码、想加入朋友还得退出游戏，
-     * 所以把这块搬到游戏内（实现见 [TerracottaPanel]）。
-     */
     private fun openTerracottaPanel() {
-        if (mTerracottaPanel == null) {
-            mTerracottaPanel = TerracottaPanel(this, mControlLayout, filesDir)
-        }
-        drawerLayout.closeDrawers()
-        mControlLayout.post { mTerracottaPanel?.appear(true) }
+        activeOverlayPanel.value = InGamePanel.Terracotta
     }
 
     private fun openPerfSettings() {
-        if (mPerfSettingsDialog == null) {
-            mPerfSettingsDialog = PerfSettingsDialog(this, mControlLayout) {
-                mPerfOverlay?.applyStyle()
-            }
-        }
-        drawerLayout.closeDrawers()
-        mControlLayout.post { mPerfSettingsDialog?.appear(true) }
+        activeOverlayPanel.value = InGamePanel.PerfSettings
     }
 
-    /** Pojav `MainActivity.openCustomControls()`：把抽屉换成布局编辑器菜单。 */
+    /** 打开布局编辑器 Compose 菜单。 */
     private fun openCustomControls() {
-        val adapter = editorMenuAdapter ?: return
-        val listener = editorMenuListener ?: return
         mControlLayout.setModifiable(true)
-        navDrawer.adapter = adapter
-        navDrawer.onItemClickListener = listener
-        menuTitle.setText(R.string.qk_menu_title_editor)
-        menuSubtitle.setText(R.string.qk_menu_subtitle_editor)
         mDrawerPullButton.visibility = View.VISIBLE
         isInEditor = true
+        activeOverlayPanel.value = InGamePanel.EditorMenu
     }
 
     /** Pojav `MainActivity.exitEditor()`：丢弃编辑内容并重新加载布局。 */
@@ -860,10 +849,7 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
         } catch (e: Throwable) {
             Tools.showError(this, e)
         }
-        navDrawer.adapter = gameMenuAdapter
-        navDrawer.onItemClickListener = gameActionClickListener
-        menuTitle.setText(R.string.qk_menu_title_ingame)
-        menuSubtitle.setText(R.string.qk_menu_subtitle_hint)
+        activeOverlayPanel.value = InGamePanel.None
         syncControlMenuHandle()
         isInEditor = false
     }
@@ -1097,7 +1083,20 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
         if (CallbackBridge.isGrabbing()) {
             CallbackBridge.sendKeyPress(LwjglGlfwKeycode.GLFW_KEY_ESCAPE.toInt())
         }
-        mQuickSettingSideDialog?.cancel()
+        if (activeOverlayPanel.value == InGamePanel.QuickSettings) {
+            quickSettingsSnapshot.value.restore(
+                onResolutionChanged = {
+                    minecraftGLView.refreshSize()
+                    mHotbarView.onResolutionChanged()
+                },
+                onGyroStateChanged = {
+                    mGyroControl?.updateOrientation()
+                    if (LauncherPreferences.PREF_ENABLE_GYRO) mGyroControl?.enable()
+                    else mGyroControl?.disable()
+                },
+            )
+            activeOverlayPanel.value = InGamePanel.None
+        }
         // 同步把 SDL 渲染线程暂停（surface 马上要销毁，别让它继续画）。
         if (MinecraftGLSurface.sdlEnabled) SDLActivity.notifyAppPause()
         MinecraftGLSurface.stopRenderWatchdog()
@@ -1150,12 +1149,6 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
         } catch (_: Throwable) {
         }
         startupOverlay = null
-        // 联机面板的线程池同理（面板每次 openTerracottaPanel 复用同一个实例）
-        try {
-            mTerracottaPanel?.stop()
-        } catch (_: Throwable) {
-        }
-        mTerracottaPanel = null
         try {
             CallbackBridge.removeGrabListener(touchpad)
             CallbackBridge.removeGrabListener(minecraftGLView)

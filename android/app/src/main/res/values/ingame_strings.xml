@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ingame_perf_font_scale">字号</string>
+    <string name="ingame_perf_alpha">背景不透明度</string>
+    <string name="ingame_perf_color">文字颜色</string>
+    <string name="ingame_perf_visible">显示内容</string>
+    <string name="ingame_perf_fps">帧率</string>
+    <string name="ingame_perf_frame">帧时间</string>
+    <string name="ingame_perf_low1">1% low</string>
+    <string name="ingame_perf_max">最差帧</string>
+    <string name="ingame_perf_cpu">CPU</string>
+    <string name="ingame_perf_mem">内存</string>
+    <string name="ingame_perf_gpu">GPU（仅 Adreno）</string>
+    <string name="ingame_perf_renderer">渲染器</string>
+    <string name="ingame_perf_resolution">分辨率</string>
+    <string name="ingame_perf_scale_format">%.1fx</string>
+    <string name="ingame_custom_key_title">发送自定义按键</string>
+    <string name="ingame_editor_snap">按键吸附</string>
+    <string name="ingame_color_picker_title">选择颜色</string>
+    <string name="ingame_menu_btn_section">悬浮菜单按钮</string>
+    <string name="ingame_menu_btn_size">按钮大小</string>
+    <string name="ingame_menu_btn_bg_alpha">背景不透明度</string>
+    <string name="ingame_menu_btn_border_alpha">边框不透明度</string>
+    <string name="ingame_menu_btn_dp_format">%d dp</string>
+    <string name="ingame_menu_btn_pick_icon">自定义图标</string>
+    <string name="ingame_menu_btn_reset_icon">恢复默认</string>
+</resources>

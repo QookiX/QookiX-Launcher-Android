@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
@@ -275,13 +276,13 @@ private class QkFrostedNode(
         val cCoords = cardCoords
         val rCoords = backdrop.rootCoordinates
         if (rootSize.width > 0 && rootSize.height > 0 && cCoords != null && cCoords.isAttached) {
-            val rel = if (rCoords != null && rCoords.isAttached) {
-                rCoords.localPositionOf(cCoords, Offset.Zero)
-            } else {
-                Offset.Zero
-            }
-            translate(left = -rel.x, top = -rel.y) {
-                drawLayer(layer)
+            if (rCoords != null && rCoords.isAttached &&
+                rCoords.findRootCoordinates() === cCoords.findRootCoordinates()
+            ) {
+                val rel = rCoords.localPositionOf(cCoords, Offset.Zero)
+                translate(left = -rel.x, top = -rel.y) {
+                    drawLayer(layer)
+                }
             }
         }
         drawContent()
