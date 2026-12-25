@@ -467,6 +467,7 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
         mDrawerPullButton.setOnClickListener { onClickedMenu() }
         // 只允许通过「下拉按钮 / 菜单键」打开抽屉：否则屏幕边缘滑动会误触
         drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED)
+        QookixMenuAdapter.attachSlideLayer(drawerLayout, navContainer)
 
         // 返回键兜底：**绝不 finish 这个界面**。
         //
@@ -693,7 +694,6 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
     /** 抽屉入口：Pojav `MainActivity.onClickedMenu()`（容器才是 DrawerLayout 的抽屉 View）。 */
     override fun onClickedMenu() {
         drawerLayout.openDrawer(navContainer)
-        navContainer.requestLayout()
     }
 
     /**

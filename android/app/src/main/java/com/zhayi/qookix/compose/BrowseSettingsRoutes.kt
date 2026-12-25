@@ -1112,14 +1112,6 @@ internal fun BrowseRoute(
             onTranslatePage = { translatePageAction(visibleState.items, showingFavorites) },
             translatingPage = translatingFavorites == showingFavorites,
             translationEnabled = ready && visibleState.items.isNotEmpty() && translatingFavorites == null,
-            // 平台选择只在「发现」tab 显示；插件走 Hangar 独立数据源，隐藏该控件。
-            provider = if (!showingFavorites && state.type != BrowseType.Plugin.id) state.provider else null,
-            onProviderChange = { newProvider ->
-                if (newProvider != state.provider) {
-                    state = state.copy(provider = newProvider)
-                    doSearch()
-                }
-            },
         )
     }
     SideEffect {
@@ -1253,6 +1245,14 @@ internal fun BrowseRoute(
         },
         hideLoader = showingFavorites || state.type == BrowseType.Plugin.id,
         includeAllTypes = showingFavorites,
+        provider = if (!showingFavorites && state.type != BrowseType.Plugin.id) state.provider else null,
+        onProviderChange = { newProvider ->
+            filterOpen = false
+            if (newProvider != state.provider) {
+                state = state.copy(provider = newProvider)
+                doSearch()
+            }
+        },
     )
 
 }

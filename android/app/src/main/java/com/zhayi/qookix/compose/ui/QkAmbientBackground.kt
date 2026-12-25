@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
@@ -81,6 +82,19 @@ fun QkAmbientBackground(
     val blurRadiusPx = with(density) { (frostedStrength * 18f).dp.toPx() }
     val blurredLayer = rememberGraphicsLayer()
     val originHolder = remember { QkOffsetHolder() }
+    val backdrop = remember(backgroundImage, blurSupported, hasImage, blurredLayer) {
+        QkBackdrop(
+            imagePath = backgroundImage,
+            rootSize = IntSize.Zero,
+            origin = IntOffset.Zero,
+            originHolder = originHolder,
+            glowAlpha = glowAlpha,
+            blurredLayer = if (blurSupported && hasImage) blurredLayer else null,
+        )
+    }
+    // 保留实时参数
+    backdrop.glowAlpha = glowAlpha
+    backdrop.blurredLayer = if (blurSupported && hasImage) blurredLayer else null
 
     BoxWithConstraints(
         modifier = modifier
@@ -90,9 +104,11 @@ fun QkAmbientBackground(
                 val p = coordinates.positionInRoot()
                 originHolder.x = p.x
                 originHolder.y = p.y
+                backdrop.rootCoordinates = coordinates
             },
     ) {
         val rootSize = IntSize(constraints.maxWidth, constraints.maxHeight)
+        backdrop.rootSize = rootSize
         val boxScope: BoxScope = this
 
         // 1) 真实背景层（清晰）
@@ -143,14 +159,7 @@ fun QkAmbientBackground(
         }
 
         CompositionLocalProvider(
-            LocalQkBackdrop provides QkBackdrop(
-                imagePath = backgroundImage,
-                rootSize = rootSize,
-                origin = IntOffset(originHolder.x.roundToInt(), originHolder.y.roundToInt()),
-                originHolder = originHolder,
-                glowAlpha = glowAlpha,
-                blurredLayer = if (blurSupported && hasImage) blurredLayer else null,
-            ),
+            LocalQkBackdrop provides backdrop,
         ) {
             boxScope.content()
         }

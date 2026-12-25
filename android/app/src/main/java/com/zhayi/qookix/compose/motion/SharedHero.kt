@@ -3,6 +3,7 @@ package com.zhayi.qookix.compose.motion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -313,8 +314,10 @@ fun SharedHeroOverlay(origin: Offset, modifier: Modifier = Modifier) {
 
     val iconFile = launch.iconPath?.takeIf { it.isNotBlank() }?.let { java.io.File(it) }?.takeIf { it.isFile }
     // 实例用本地文件；内容中心用网络 URL（命中卡片已加载的 Coil 内存缓存）。
+    val isContentIcon = iconFile == null && !launch.iconUrl.isNullOrBlank()
     val iconModel: Any? = iconFile ?: launch.iconUrl?.takeIf { it.isNotBlank() }
     val hasIcon = iconModel != null
+    val contentBg = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHighest
     // 固定基准尺寸，逐帧只改 graphicsLayer（绘制阶段），不再每帧重新组合/测量/排版。
     // 原来 `.size(rect.toDp()) + .clip(shape) + fontSize` 都是组合期读取飞行状态：
     // 90Hz 下每秒 90 次重组 + 文字重排，正好卡在切页最吃性能的 220ms 里。
@@ -340,15 +343,25 @@ fun SharedHeroOverlay(origin: Offset, modifier: Modifier = Modifier) {
                     )
                     clip = true
                 }
-                .then(if (hasIcon) Modifier else Modifier.background(launch.background)),
+                .then(
+                    when {
+                        isContentIcon -> Modifier.background(contentBg)
+                        hasIcon -> Modifier
+                        else -> Modifier.background(launch.background)
+                    },
+                ),
             contentAlignment = Alignment.Center,
         ) {
             if (hasIcon) {
                 coil3.compose.AsyncImage(
                     model = iconModel,
                     contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = if (isContentIcon) Modifier.fillMaxSize().padding(4.dp) else Modifier.fillMaxSize(),
+                    contentScale = if (isContentIcon) {
+                        androidx.compose.ui.layout.ContentScale.Fit
+                    } else {
+                        androidx.compose.ui.layout.ContentScale.Crop
+                    },
                 )
             } else {
                 Text(

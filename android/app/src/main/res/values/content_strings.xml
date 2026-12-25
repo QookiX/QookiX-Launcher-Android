@@ -83,6 +83,7 @@
     <string name="browse_type_resourcepack">资源包</string>
     <string name="browse_type_shader">光影</string>
     <!-- 下载平台选择（发现 tab 工具栏） -->
+    <string name="browse_provider_label">下载来源</string>
     <string name="browse_provider_all">全部来源</string>
     <string name="browse_provider_modrinth">Modrinth</string>
     <string name="browse_provider_curseforge">CurseForge</string>

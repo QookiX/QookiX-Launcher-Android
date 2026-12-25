@@ -82,9 +82,11 @@ internal fun ContentDetailTopBar(
                 .graphicsLayer { alpha = if (SharedHero.pending == null) 1f else 0f }
                 .onGloballyPositioned {
                     val rect = it.unclippedBoundsInWindow()
-                    SharedHero.reportDetailHero(rect, 8.dp)
-                    if (SharedHero.pending != null) SharedHero.updateLanding(rect, 8.dp)
+                    SharedHero.reportDetailHero(rect, com.zhayi.qookix.compose.theme.QkRadius.small)
+                    if (SharedHero.pending != null) SharedHero.updateLanding(rect, com.zhayi.qookix.compose.theme.QkRadius.small)
                 },
+            // 按 48dp→32dp 等比缩放内边距（4 × 32 / 48 ≈ 2.67dp），落地瞬间与飞行浮层完全重合。
+            iconPadding = 2.67.dp,
         )
         Spacer(Modifier.width(QkSpacing.xs))
         // 名字在上、作者 + 下载量在下（不跟名字横着挤一行）

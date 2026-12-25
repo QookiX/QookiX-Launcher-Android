@@ -10,7 +10,7 @@ import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.AccelerateDecelerateInterpolator;
+import android.view.animation.PathInterpolator;
 import android.widget.Button;
 import android.widget.TextView;
 
@@ -106,8 +106,30 @@ public abstract class SideDialogView {
         // Attach layouts
         mParent.addView(mDialogLayout);
 
-        mSideDialogAnimator = ObjectAnimator.ofFloat(mDialogLayout, "x", 0).setDuration(600);
-        mSideDialogAnimator.setInterpolator(new AccelerateDecelerateInterpolator());
+        mSideDialogAnimator = ObjectAnimator.ofFloat(mDialogLayout, "x", 0).setDuration(260);
+        mSideDialogAnimator.setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f));
+        mSideDialogAnimator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationStart(Animator animation) {
+                if (mDialogLayout != null) {
+                    mDialogLayout.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                }
+            }
+
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (mDialogLayout != null) {
+                    mDialogLayout.setLayerType(View.LAYER_TYPE_NONE, null);
+                }
+            }
+
+            @Override
+            public void onAnimationCancel(Animator animation) {
+                if (mDialogLayout != null) {
+                    mDialogLayout.setLayerType(View.LAYER_TYPE_NONE, null);
+                }
+            }
+        });
 
         mDialogLayout.setElevation(10);
         mDialogLayout.setTranslationZ(10);

@@ -59,24 +59,39 @@ class QookixMenuAdapter(
 
     override fun isEnabled(position: Int): Boolean = !items[position].isHeader
 
+    private class RowHolder(view: View) {
+        val icon: ImageView = view.findViewById(R.id.qk_menu_icon)
+        val label: TextView = view.findViewById(R.id.qk_menu_label)
+    }
+
     override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
         val entry = items[position]
         if (entry.isHeader) {
             val header = convertView ?: inflater.inflate(R.layout.item_qk_menu_header, parent, false)
-            header.findViewById<TextView>(R.id.qk_menu_header_label).text = entry.label
+            val label = (header.tag as? TextView)
+                ?: header.findViewById<TextView>(R.id.qk_menu_header_label).also { header.tag = it }
+            label.text = entry.label
             return header
         }
-        val view = convertView ?: inflater.inflate(R.layout.item_qk_menu, parent, false)
-
-        val icon = view.findViewById<ImageView>(R.id.qk_menu_icon)
-        if (entry.iconRes != 0) {
-            icon.visibility = View.VISIBLE
-            icon.setImageResource(entry.iconRes)
+        val view: View
+        val holder: RowHolder
+        if (convertView == null) {
+            view = inflater.inflate(R.layout.item_qk_menu, parent, false)
+            holder = RowHolder(view)
+            view.tag = holder
         } else {
-            icon.visibility = View.GONE
+            view = convertView
+            holder = view.tag as RowHolder
         }
 
-        view.findViewById<TextView>(R.id.qk_menu_label).text = entry.label
+        if (entry.iconRes != 0) {
+            holder.icon.visibility = View.VISIBLE
+            holder.icon.setImageResource(entry.iconRes)
+        } else {
+            holder.icon.visibility = View.GONE
+        }
+
+        holder.label.text = entry.label
         return view
     }
 
@@ -94,5 +109,20 @@ class QookixMenuAdapter(
             context.resources.getStringArray(arrayRes).mapIndexed { index, label ->
                 MenuEntry(label, if (index < icons.size) icons[index] else 0)
             }
+
+        /** 抽屉带圆角与阴影，滑动期间切硬件层避免在实时 GL 画面上每帧重绘。 */
+        @JvmStatic
+        fun attachSlideLayer(drawer: androidx.drawerlayout.widget.DrawerLayout, panel: View) {
+            drawer.addDrawerListener(object : androidx.drawerlayout.widget.DrawerLayout.SimpleDrawerListener() {
+                override fun onDrawerStateChanged(newState: Int) {
+                    val layer = if (newState == androidx.drawerlayout.widget.DrawerLayout.STATE_IDLE) {
+                        View.LAYER_TYPE_NONE
+                    } else {
+                        View.LAYER_TYPE_HARDWARE
+                    }
+                    if (panel.layerType != layer) panel.setLayerType(layer, null)
+                }
+            })
+        }
     }
 }

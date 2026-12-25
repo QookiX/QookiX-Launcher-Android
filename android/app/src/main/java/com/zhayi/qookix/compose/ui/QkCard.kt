@@ -28,12 +28,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.GlobalPositionAwareModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalContext
 import android.content.Context
 import android.os.Build
@@ -51,18 +57,20 @@ import com.zhayi.qookix.compose.theme.toHsl
 class QkOffsetHolder(var x: Float = 0f, var y: Float = 0f)
 
 /** 全局背景信息，供卡片做磨砂采样时同步对齐同一张预模糊图层。 */
-data class QkBackdrop(
+class QkBackdrop(
     val imagePath: String,
     /** 氛围背景容器的尺寸（像素）。 */
-    val rootSize: IntSize,
+    var rootSize: IntSize,
     /** 氛围背景容器在窗口根坐标中的原点（像素）；外层可能有 inset/padding 偏移。 */
     val origin: IntOffset = IntOffset.Zero,
     /** 同帧同步坐标引用（避免 `mutableStateOf` 带来的 1 帧滞后）。 */
     val originHolder: QkOffsetHolder = QkOffsetHolder(origin.x.toFloat(), origin.y.toFloat()),
     /** 当前泛光强度（0..1，随开关过渡）；卡片内复刻背景时同步使用。 */
-    val glowAlpha: Float = 1f,
+    var glowAlpha: Float = 1f,
     /** 由 [QkAmbientBackground] 统一录制并模糊一次的共享背景图层。 */
-    val blurredLayer: GraphicsLayer? = null,
+    var blurredLayer: GraphicsLayer? = null,
+    /** 背景根容器的实时坐标（配合 `DrawModifierNode` 同步换算卡片相对位置）。 */
+    var rootCoordinates: LayoutCoordinates? = null,
 )
 
 /** 由 QkAmbientBackground 提供；不在氛围背景内（例如独立 Dialog）时为 null。 */
@@ -208,9 +216,14 @@ private fun qkFrostedTintColor(baseColor: Color, strength: Float, opaqueFallback
 }
 
 /**
- * 采样 [QkAmbientBackground] 共享的预模糊背景层，在 **Draw 阶段**同步读取卡片坐标并裁剪绘制：
- * - 不再用 `mutableStateOf` + `layout{}` 绕一帧，彻底消除滑动时「磨砂慢一拍」；
- * - 所有卡片共用同一张模糊层，滚动时 0 次重复模糊、0 次重组。
+ * 采样 [QkAmbientBackground] 共享的预模糊背景层。
+ *
+ * 使用 `Modifier.Node` 同时实现 [GlobalPositionAwareModifierNode] 与 [DrawModifierNode]：
+ * - 每次卡片位置变化（滚动、动画、重排）都会立即触发 `invalidateDraw()`，
+ *   不再把旧的模糊切片锁死在卡片 RenderNode 里跟着卡片一起滑；
+ * - 绘制时直接用 `rootCoordinates.localPositionOf(cardCoords)` 取当帧真实坐标，
+ *   与壁纸保持 0 帧延迟严格对齐；
+ * - 全局仍共用同一张模糊层，滚动时 0 次重复模糊、0 次重组。
  */
 @Composable
 private fun QkFrostedUnderlay(
@@ -222,25 +235,57 @@ private fun QkFrostedUnderlay(
     val backdrop = LocalQkBackdrop.current ?: return
     val layer = backdrop.blurredLayer ?: return
     if (backdrop.imagePath.isBlank() || strength <= 0f || factor <= 0f) return
-    val cardPos = remember { QkOffsetHolder() }
     Box(
         modifier = modifier
+            .graphicsLayer { alpha = factor.coerceIn(0f, 1f) }
             .clip(shape)
-            .onGloballyPositioned { coordinates ->
-                val p = coordinates.positionInRoot()
-                cardPos.x = p.x
-                cardPos.y = p.y
-            }
-            .drawBehind {
-                if (backdrop.rootSize.width <= 0 || backdrop.rootSize.height <= 0) return@drawBehind
-                val relX = cardPos.x - backdrop.originHolder.x
-                val relY = cardPos.y - backdrop.originHolder.y
-                layer.alpha = factor.coerceIn(0f, 1f)
-                translate(left = -relX, top = -relY) {
-                    drawLayer(layer)
-                }
-            },
+            .then(QkFrostedElement(backdrop, layer)),
     )
+}
+
+private data class QkFrostedElement(
+    val backdrop: QkBackdrop,
+    val layer: GraphicsLayer,
+) : ModifierNodeElement<QkFrostedNode>() {
+    override fun create() = QkFrostedNode(backdrop, layer)
+    override fun update(node: QkFrostedNode) {
+        node.backdrop = backdrop
+        node.layer = layer
+        node.invalidateDraw()
+    }
+    override fun InspectorInfo.inspectableProperties() {
+        name = "qkFrostedUnderlay"
+    }
+}
+
+private class QkFrostedNode(
+    var backdrop: QkBackdrop,
+    var layer: GraphicsLayer,
+) : Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode {
+    private var cardCoords: LayoutCoordinates? = null
+
+    override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
+        cardCoords = coordinates
+        // 位置变化时立刻标记重绘，否则 RenderNode 会复用旧纹理跟着卡片滑
+        invalidateDraw()
+    }
+
+    override fun ContentDrawScope.draw() {
+        val rootSize = backdrop.rootSize
+        val cCoords = cardCoords
+        val rCoords = backdrop.rootCoordinates
+        if (rootSize.width > 0 && rootSize.height > 0 && cCoords != null && cCoords.isAttached) {
+            val rel = if (rCoords != null && rCoords.isAttached) {
+                rCoords.localPositionOf(cCoords, Offset.Zero)
+            } else {
+                Offset.Zero
+            }
+            translate(left = -rel.x, top = -rel.y) {
+                drawLayer(layer)
+            }
+        }
+        drawContent()
+    }
 }
 
 /** 磨砂表面的斜向高光 + 底部柔和阴影（深色主题高光很淡，避免卡片发亮）。 */

@@ -83,6 +83,7 @@
     <string name="browse_type_resourcepack">"Resource packs"</string>
     <string name="browse_type_shader">"Shaders"</string>
     <!-- Download source selection (Discover tab toolbar) -->
+    <string name="browse_provider_label">"Source"</string>
     <string name="browse_provider_all">"All sources"</string>
     <string name="browse_provider_modrinth">"Modrinth"</string>
     <string name="browse_provider_curseforge">"CurseForge"</string>

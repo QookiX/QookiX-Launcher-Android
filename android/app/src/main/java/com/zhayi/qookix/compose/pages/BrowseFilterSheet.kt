@@ -77,6 +77,8 @@ fun BrowseFilterSheet(
     onReset: () -> Unit,
     hideLoader: Boolean,
     includeAllTypes: Boolean = false,
+    provider: String? = null,
+    onProviderChange: (String) -> Unit = {},
 ) {
     QkBottomSheetDialog(visible = visible, onDismiss = onDismiss) {
         Box(
@@ -154,6 +156,31 @@ fun BrowseFilterSheet(
                         selected = loader == l.id,
                         onClick = { onLoaderChange(l.id) },
                         label = { Text(stringResource(l.labelRes)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        ),
+                    )
+                }
+            }
+        }
+
+        if (provider != null) {
+            Spacer(Modifier.height(QkSpacing.lg))
+            Text(
+                text = stringResource(R.string.browse_provider_label),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(QkSpacing.xs))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs),
+                verticalArrangement = Arrangement.spacedBy(QkSpacing.xs),
+            ) {
+                BrowseRepo.PROVIDERS.forEach { p ->
+                    FilterChip(
+                        selected = provider == p.id,
+                        onClick = { onProviderChange(p.id) },
+                        label = { Text(stringResource(p.labelRes)) },
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         ),

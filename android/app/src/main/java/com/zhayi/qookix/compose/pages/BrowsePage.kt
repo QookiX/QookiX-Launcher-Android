@@ -284,12 +284,16 @@ fun BrowsePage(
 }
 
 @Composable
-internal fun ContentProjectIcon(iconUrl: String, modifier: Modifier) {
+internal fun ContentProjectIcon(
+    iconUrl: String,
+    modifier: Modifier,
+    iconPadding: androidx.compose.ui.unit.Dp = 4.dp,
+) {
     QkImageWithSkeleton(
         model = iconUrl.takeIf { it.isNotBlank() },
         modifier = modifier
             .background(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.shapes.small)
-            .padding(4.dp),
+            .padding(iconPadding),
         cornerRadius = 0.dp,
         contentScale = ContentScale.Fit,
     )
@@ -344,8 +348,8 @@ private fun ProjectItem(
                     foreground = iconFg,
                     estimate = estimatedContentLanding(density),
                     iconUrl = p.iconUrl.takeIf { it.isNotBlank() },
-                    fromCornerDp = 8.dp,
-                    toCornerDp = 8.dp,
+                    fromCornerDp = if (compact) 10.dp else com.zhayi.qookix.compose.theme.QkRadius.small,
+                    toCornerDp = com.zhayi.qookix.compose.theme.QkRadius.small,
                     // 返回飞行时靠它找到目标卡片，先隐藏自己的图标再落地。
                     ownerId = p.contentKey,
                 )
@@ -408,12 +412,15 @@ private fun ProjectItem(
                 MorphInstallButton(compactProgress = compactProgress, onClick = onInstall)
             },
         ) { measurables, constraints ->
-            val t = compactProgress.value.coerceIn(0f, 1f)
             fun lerpInt(a: Int, b: Int, f: Float): Int = (a + (b - a) * f).roundToInt()
 
             val totalW = constraints.maxWidth.coerceAtLeast(0)
-            val padH = lerpInt(QkSpacing.sm.roundToPx(), 8.dp.roundToPx(), t)
-            val padV = lerpInt(QkSpacing.sm.roundToPx(), 6.dp.roundToPx(), t)
+            val padHExp = QkSpacing.sm.roundToPx()
+            val padVExp = QkSpacing.sm.roundToPx()
+            val padHCmp = 8.dp.roundToPx()
+            val padVCmp = 6.dp.roundToPx()
+            val padH = if (compact) padHCmp else padHExp
+            val padV = if (compact) padVCmp else padVExp
             val innerW = (totalW - padH * 2).coerceAtLeast(0)
             val xsPx = QkSpacing.xs.roundToPx()
             val gap1Px = 1.dp.roundToPx()
@@ -422,41 +429,43 @@ private fun ProjectItem(
             val btnGap = 8.dp.roundToPx()
             val dotGap = 4.dp.roundToPx()
 
+            // ⚠️ 测量阶段不读 compactProgress.value：否则动画每帧都会重排 5 段 Text
+            // 并触发整个 LazyVerticalGrid 反复 measure，切换必然掉帧。
             val iconP = measurables[0].measure(Constraints())
             val btnP = measurables[6].measure(Constraints())
             val dotP = measurables[3].measure(Constraints())
             val dlP = measurables[4].measure(Constraints(maxWidth = (innerW / 2).coerceAtLeast(0)))
 
-            val textXExp = padH + iconP.width + iconGapExp
-            val textWExp = (innerW - iconP.width - iconGapExp - btnP.width - btnGap).coerceAtLeast(0)
-            val textXCmp = padH + iconP.width + iconGapCmp
-            val textWCmp = (innerW - iconP.width - iconGapCmp - btnP.width - btnGap).coerceAtLeast(0)
+            val textXExp = padHExp + iconP.width + iconGapExp
+            val textWExp = (totalW - padHExp * 2 - iconP.width - iconGapExp - btnP.width - btnGap).coerceAtLeast(0)
+            val textXCmp = padHCmp + iconP.width + iconGapCmp
+            val textWCmp = (totalW - padHCmp * 2 - iconP.width - iconGapCmp - btnP.width - btnGap).coerceAtLeast(0)
 
-            val titleP = measurables[1].measure(Constraints(maxWidth = lerpInt(textWExp, textWCmp, t).coerceAtLeast(0)))
+            val titleP = measurables[1].measure(Constraints(maxWidth = if (compact) textWCmp else textWExp))
             val authorMaxWCmp = (textWCmp - dlP.width - dotP.width - dotGap * 2).coerceAtLeast(0)
-            val authorP = measurables[2].measure(Constraints(maxWidth = lerpInt(textWExp, authorMaxWCmp, t).coerceAtLeast(0)))
-            val descP = measurables[5].measure(Constraints(maxWidth = lerpInt(innerW, textWCmp, t).coerceAtLeast(0)))
+            val authorP = measurables[2].measure(Constraints(maxWidth = if (compact) authorMaxWCmp else textWExp))
+            val descP = measurables[5].measure(Constraints(maxWidth = if (compact) textWCmp else innerW))
 
             val btnX = padH + innerW - btnP.width
 
             // 展开态坐标 (t = 0)
-            val iconYExp = padV
-            val btnYExp = padV + (iconP.height - btnP.height) / 2
-            val titleYExp = padV + ((iconP.height - titleP.height - authorP.height) / 2).coerceAtLeast(0)
+            val iconYExp = padVExp
+            val btnYExp = padVExp + (iconP.height - btnP.height) / 2
+            val titleYExp = padVExp + ((iconP.height - titleP.height - authorP.height) / 2).coerceAtLeast(0)
             val authorYExp = titleYExp + titleP.height
-            val descXExp = padH
-            val descYExp = padV + iconP.height + xsPx
-            val dlXExp = padH
+            val descXExp = padHExp
+            val descYExp = padVExp + iconP.height + xsPx
+            val dlXExp = padHExp
             val dlYExp = descYExp + descP.height + xsPx
-            val totalHExp = dlYExp + dlP.height + padV
+            val totalHExp = dlYExp + dlP.height + padVExp
 
             // 紧凑态坐标 (t = 1)
             val metaHCmp = maxOf(authorP.height, dlP.height, dotP.height)
             val textBlockHCmp = titleP.height + gap1Px + descP.height + gap1Px + metaHCmp
             val contentHCmp = maxOf(iconP.height, textBlockHCmp, btnP.height)
-            val iconYCmp = padV + (contentHCmp - iconP.height) / 2
-            val btnYCmp = padV + (contentHCmp - btnP.height) / 2
-            val textTopCmp = padV + (contentHCmp - textBlockHCmp) / 2
+            val iconYCmp = padVCmp + (contentHCmp - iconP.height) / 2
+            val btnYCmp = padVCmp + (contentHCmp - btnP.height) / 2
+            val textTopCmp = padVCmp + (contentHCmp - textBlockHCmp) / 2
             val titleYCmp = textTopCmp
             val descXCmp = textXCmp
             val descYCmp = titleYCmp + titleP.height + gap1Px
@@ -465,11 +474,13 @@ private fun ProjectItem(
             val dotYCmp = descYCmp + descP.height + gap1Px + (metaHCmp - dotP.height) / 2
             val dlXCmp = dotXCmp + dotP.width + dotGap
             val dlYCmp = descYCmp + descP.height + gap1Px + (metaHCmp - dlP.height) / 2
-            val totalHCmp = padV * 2 + contentHCmp
+            val totalHCmp = padVCmp * 2 + contentHCmp
 
-            val layoutH = lerpInt(totalHExp, totalHCmp, t).coerceAtLeast(0)
+            // 卡片高度只随目标态切换一次，位置插值留在 layout 阶段完成
+            val layoutH = (if (compact) totalHCmp else totalHExp).coerceAtLeast(0)
             layout(totalW, layoutH) {
-                iconP.placeRelative(padH, lerpInt(iconYExp, iconYCmp, t))
+                val t = compactProgress.value.coerceIn(0f, 1f)
+                iconP.placeRelative(lerpInt(padHExp, padHCmp, t), lerpInt(iconYExp, iconYCmp, t))
                 titleP.placeRelative(lerpInt(textXExp, textXCmp, t), lerpInt(titleYExp, titleYCmp, t))
                 authorP.placeRelative(lerpInt(textXExp, textXCmp, t), lerpInt(authorYExp, authorYCmp, t))
                 dotP.placeRelative(dotXCmp, lerpInt(authorYExp, dotYCmp, t))
@@ -678,38 +689,7 @@ fun BrowseToolbar(
             }),
         )
 
-        // 下载平台（发现 tab）：平滑展开/收起，让左侧搜索框在「发现 / 收藏」切换时跟着过渡
-        var lastProvider by remember { mutableStateOf(provider ?: BrowseRepo.PROVIDERS.first().id) }
-        if (provider != null) lastProvider = provider
-        AnimatedVisibility(
-            visible = provider != null,
-            enter = if (com.zhayi.qookix.compose.motion.QkMotionPolicy.animationsEnabled) {
-                fadeIn(QookiX.fastEffectsSpec()) + expandHorizontally(QookiX.fastSpatialSpec(), expandFrom = Alignment.End)
-            } else {
-                androidx.compose.animation.EnterTransition.None
-            },
-            exit = if (com.zhayi.qookix.compose.motion.QkMotionPolicy.animationsEnabled) {
-                fadeOut(QookiX.fastEffectsSpec()) + shrinkHorizontally(QookiX.fastSpatialSpec(), shrinkTowards = Alignment.End)
-            } else {
-                androidx.compose.animation.ExitTransition.None
-            },
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(QkSpacing.xxs),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BrowseRepo.PROVIDERS.forEach { p ->
-                    FilterChip(
-                        selected = lastProvider == p.id,
-                        onClick = { onProviderChange(p.id) },
-                        label = { Text(stringResource(p.labelRes)) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        ),
-                    )
-                }
-            }
-        }
+        // 下载来源已移入右侧「筛选」面板（大字号/窄横屏下避免把搜索框挤成圆点）。
 
         // 筛选（有激活条件时显示数字徽标）
         FilterBadge(count = activeFilterCount) {

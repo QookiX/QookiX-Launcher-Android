@@ -419,6 +419,10 @@ class ComposeMainActivity : ComponentActivity() {
                                     bridge = bridge,
                                     activity = this@ComposeMainActivity,
                                 )
+                                com.zhayi.qookix.compose.ui.ActivityPromptHost(
+                                    prompt = activePrompt.value,
+                                    onDismiss = { activePrompt.value = null },
+                                )
                             }
                         }
                     }
@@ -1104,19 +1108,20 @@ class ComposeMainActivity : ComponentActivity() {
         else org.json.JSONObject(TauriBridge.gameStatus()).optString("instance_id").ifEmpty { null }
     } catch (e: Throwable) { null }
 
+    private val activePrompt = androidx.compose.runtime.mutableStateOf<com.zhayi.qookix.compose.ui.ActivityPrompt?>(null)
+
     private fun confirmSwitchInstance(instanceId: String, accountUuid: String) {
-        androidx.appcompat.app.AlertDialog.Builder(this, R.style.QookixAlertDialog)
-            .setTitle(getString(R.string.app_switch_instance_title))
-            .setMessage(getString(R.string.app_switch_instance_message))
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(getString(R.string.app_switch_instance_confirm)) { _, _ ->
-                PendingLaunch.save(this, instanceId, accountUuid)
-                Thread { runCatching { TauriBridge.killGame() } }.start()
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                    runCatching { android.os.Process.killProcess(android.os.Process.myPid()) }
-                }, 5000L)
-            }
-            .show()
+        activePrompt.value = com.zhayi.qookix.compose.ui.ActivityPrompt(
+            titleRes = R.string.app_switch_instance_title,
+            messageRes = R.string.app_switch_instance_message,
+            confirmRes = R.string.app_switch_instance_confirm,
+        ) {
+            PendingLaunch.save(this, instanceId, accountUuid)
+            Thread { runCatching { TauriBridge.killGame() } }.start()
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                runCatching { android.os.Process.killProcess(android.os.Process.myPid()) }
+            }, 5000L)
+        }
     }
 
     /**
@@ -1135,25 +1140,13 @@ class ComposeMainActivity : ComponentActivity() {
         setOrientation(mode)
     }
 
-    /** 申请通知权限（Android 13+）。迁移遗漏，见 onCreate 说明。 */
+    /** 申请通知权限（Android 13+）。统一走 Compose [QkDialog]。 */
     private fun requestNotificationPermission() {
-        if (android.os.Build.VERSION.SDK_INT < 33) return
-        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) return
+        if (android.os.Build.VERSION.SDK_INT < 33 || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) return
         val prefs = getSharedPreferences("qookix_notif", android.content.Context.MODE_PRIVATE)
         if (prefs.getBoolean("asked", false)) return else prefs.edit().putBoolean("asked", true).apply()
-        try {
-            android.app.AlertDialog.Builder(this)
-                .setTitle(R.string.notif_permission_title)
-                .setMessage(R.string.notif_permission_why)
-                .setPositiveButton(R.string.notif_permission_allow) { _, _ ->
-                    requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1001)
-                }
-                .setNegativeButton(R.string.dialog_cancel, null)
-                .show()
-        } catch (e: Exception) {
-            Log.w(TAG, "通知权限说明弹窗失败", e)
+        activePrompt.value = com.zhayi.qookix.compose.ui.ActivityPrompt(R.string.notif_permission_title, R.string.notif_permission_why, R.string.notif_permission_allow, R.string.dialog_cancel) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1001)
         }
     }
 
