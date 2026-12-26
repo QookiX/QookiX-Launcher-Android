@@ -26,6 +26,7 @@ pub(crate) const HANDLED: &[&str] = &[
     "resolve_picked_path",
     "extract_game_icons",
     "export_instance_logs",
+    "upload_mclogs",
     "list_hosted_server_dir",
     "read_hosted_server_file",
     "write_hosted_server_file",
@@ -175,6 +176,15 @@ async fn run(cmd: &str, p: &Value) -> String {
             match export_instance_logs(id).await {
                 Ok(()) => ok(()),
                 Err(e) => err(e),
+            }
+        }
+        "upload_mclogs" => {
+            let Some(content) = sarg(p, &["content"]) else {
+                return err("缺少 content");
+            };
+            match crate::mclogs::upload(&content).await {
+                Ok(v) => ok(v),
+                Err(e) => err(format!("{e:#}")),
             }
         }
         // ── 收尾批 A（阶段 3 第十一批）──────────────────────────────

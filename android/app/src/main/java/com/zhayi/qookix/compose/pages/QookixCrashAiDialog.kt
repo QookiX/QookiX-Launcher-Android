@@ -130,6 +130,10 @@ internal fun QookixCrashAiDialog(
     analysis: CrashAiAnalysis?,
     onFeedback: (helpful: Boolean, reason: String, detail: String) -> Unit,
     onDismiss: () -> Unit,
+    onUploadMclogs: (() -> Unit)? = null,
+    mclogsUploading: Boolean = false,
+    mclogsUrl: String? = null,
+    mclogsError: String? = null,
 ) {
     var feedbackSent by remember(analysis?.hash) { mutableStateOf(false) }
     var reasonOpen by remember(analysis?.hash) { mutableStateOf(false) }
@@ -157,6 +161,20 @@ internal fun QookixCrashAiDialog(
                 }
                 error?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                }
+                if (mclogsUrl != null) {
+                    Text(
+                        stringResource(R.string.mclogs_uploaded_copied, mclogsUrl),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                if (mclogsError != null) {
+                    Text(
+                        stringResource(R.string.mclogs_upload_failed, mclogsError),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
                 analysis?.let { item ->
                     val res = item.result
@@ -290,6 +308,18 @@ internal fun QookixCrashAiDialog(
                 }
             }
         },
+        dismissButton = if (onUploadMclogs != null) {
+            {
+                com.zhayi.qookix.compose.ui.QkButton(
+                    text = stringResource(if (mclogsUploading) R.string.mclogs_uploading else R.string.mclogs_upload),
+                    onClick = onUploadMclogs,
+                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text,
+                    enabled = !mclogsUploading,
+                    loading = mclogsUploading,
+                    compact = true,
+                )
+            }
+        } else null,
         confirmButton = {
             com.zhayi.qookix.compose.ui.QkButton(
                 text = stringResource(R.string.qk_dialog_done),

@@ -220,6 +220,8 @@ internal fun InstanceDetailPage(
     onApplyUpdate: (ContentUi) -> Unit,
     onLoadLog: () -> Unit,
     onExportLog: () -> Unit = {},
+    /** 脱敏上传当前日志或崩溃报告到 mclo.gs。 */
+    onUploadMclogs: ((String, (Result<String>) -> Unit) -> Unit)? = null,
     /** D5a「另存为」：把日志文本存成 .txt（弹系统新建文档对话框）。 */
     onSaveLog: (() -> Unit)? = null,
     /**
@@ -377,6 +379,8 @@ internal fun InstanceDetailPage(
                     compact = true,
                 )
             }
+            Spacer(Modifier.width(QkSpacing.xs))
+            PinShortcutAction(state.id, state.name, state.subtitle)
         }
         }
 
@@ -592,27 +596,8 @@ internal fun InstanceDetailPage(
                     // 传 null 即不渲染该卡；这块信息后面要挪到设置页再看。
                     usage = null,
                 )
-                InstanceTab.Logs -> LogsTab(
-                    state = state,
-                    onLoadLog = onLoadLog,
-                    onExportLog = onExportLog,
-                    onSaveLog = onSaveLog,
-                    onOpenDiagnostics = onOpenDiagnostics,
-                    onCopyText = onCopyCrashText,
-                    onClearLog = onClearLog,
-                )
-                InstanceTab.Crash -> CrashTab(
-                    state = state,
-                    onLoadCrashes = onLoadCrashes,
-                    onAnalyze = onAnalyzeCrash,
-                    onReanalyze = onReanalyzeCrash,
-                    onDeleteCrash = onDeleteCrash,
-                    onOpenDiagnostics = onOpenDiagnostics,
-                    onCopyCrashText = onCopyCrashText,
-                    onViewRaw = onViewCrashRaw,
-                    onReadLog = onReadLog,
-                    qookixAccount = qookixAccount,
-                )
+                InstanceTab.Logs -> LogsTab(state, onLoadLog, onExportLog, onSaveLog, onUploadMclogs, onOpenDiagnostics, onCopyCrashText, onClearLog)
+                InstanceTab.Crash -> CrashTab(state, onLoadCrashes, onAnalyzeCrash, onReanalyzeCrash, onDeleteCrash, onOpenDiagnostics, onCopyCrashText, onViewCrashRaw, onReadLog, onUploadMclogs, qookixAccount)
             }
         }
             }   // ← else（推迟一帧的 tab 内容）
@@ -1392,6 +1377,7 @@ private fun LogsTab(
     onLoadLog: () -> Unit,
     onExportLog: () -> Unit = {},
     onSaveLog: (() -> Unit)? = null,
+    onUploadMclogs: ((String, (Result<String>) -> Unit) -> Unit)? = null,
     onOpenDiagnostics: (() -> Unit)? = null,
     /** 复制整份日志到剪贴板（求助时贴给别人的最快方式）。 */
     onCopyText: ((String) -> Unit)? = null,
@@ -1494,6 +1480,9 @@ private fun LogsTab(
                 tone = QkButtonTone.Text,
                 compact = true,
             )
+            if (onUploadMclogs != null && state.logs.isNotEmpty()) {
+                MclogsUploadButton { cb -> onUploadMclogs(state.logs.joinToString("\n"), cb) }
+            }
             if (onSaveLog != null) {
                 QkButton(
                     text = stringResource(R.string.instance_detail_save_log),
@@ -1560,6 +1549,7 @@ private fun CrashTab(
     onReadLog: ((Result<String>) -> Unit) -> Unit = { cb ->
         cb(Result.failure(IllegalStateException("日志读取未接入")))
     },
+    onUploadMclogs: ((String, (Result<String>) -> Unit) -> Unit)? = null,
     qookixAccount: QookixAccount? = null,
 ) {
     LaunchedEffect(state.id) { onLoadCrashes() }
@@ -1632,15 +1622,14 @@ private fun CrashTab(
     var aiLoading by remember { mutableStateOf(false) }
     var aiError by remember { mutableStateOf<String?>(null) }
     var aiResult by remember { mutableStateOf<CrashAiAnalysis?>(null) }
+    val aiMclogs = rememberMclogsUiState()
 
     fun startAiAnalyze(fname: String) {
         val acc = qookixAccount ?: return
-        aiTargetFile = fname
-        aiLoading = true
-        aiError = null
-        aiResult = null
+        aiTargetFile = fname; aiLoading = true; aiError = null; aiResult = null; aiMclogs.reset()
         onViewRaw(fname) { r ->
             r.onSuccess { text ->
+                aiMclogs.rawText = text
                 // 先读日志尾部，再连同内存/模组数一起交给 AI ——
                 // 崩溃报告只说「怎么死的」，日志尾部才说「死之前发生了什么」。
                 onReadLog { logRes ->
@@ -1720,6 +1709,8 @@ private fun CrashTab(
                 }
             },
             onDismiss = { aiTargetFile = null },
+            onUploadMclogs = if (onUploadMclogs != null && aiMclogs.rawText.isNotBlank()) ({ aiMclogs.trigger(onUploadMclogs) }) else null,
+            mclogsUploading = aiMclogs.uploading, mclogsUrl = aiMclogs.url, mclogsError = aiMclogs.error,
         )
     }
     rawFilename?.let { fname ->

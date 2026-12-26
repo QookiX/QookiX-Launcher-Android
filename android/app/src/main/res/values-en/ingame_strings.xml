@@ -24,4 +24,25 @@
     <string name="ingame_menu_btn_dp_format">%d dp</string>
     <string name="ingame_menu_btn_pick_icon">Custom icon</string>
     <string name="ingame_menu_btn_reset_icon">Reset icon</string>
+    <string name="ingame_quick_input_title">Quick input</string>
+    <string name="ingame_quick_input_subtitle">Tap to send a command or phrase</string>
+    <string name="ingame_quick_input_open_chat">Open chat first</string>
+    <string name="ingame_quick_input_send_enter">Press Enter after sending</string>
+    <string name="ingame_quick_input_hint">Enter command or phrase…</string>
+    <string name="ingame_quick_input_add">Add</string>
+    <string name="ingame_quick_input_empty">No saved phrases</string>
+    <string name="ingame_quick_input_delete">Delete</string>
+    <string name="ingame_quick_input_back">Back</string>
+    <string name="mclogs_upload">Upload to mclo.gs</string>
+    <string name="mclogs_uploading">Uploading…</string>
+    <string name="mclogs_uploaded_copied">Redacted &amp; copied link: %1$s</string>
+    <string name="mclogs_upload_failed">mclo.gs upload failed: %1$s</string>
+    <string name="shortcut_pin">Pin to home</string>
+    <string name="shortcut_pin_title">Pin instance shortcut</string>
+    <string name="shortcut_pin_world_hint">Singleplayer world name (optional)</string>
+    <string name="shortcut_pin_server_hint">Server address (optional)</string>
+    <string name="shortcut_pin_quickplay_note">This version supports QuickPlay launch</string>
+    <string name="shortcut_pin_no_quickplay">Below 1.20: shortcut will launch this instance</string>
+    <string name="shortcut_pin_requested">Shortcut request sent</string>
+    <string name="shortcut_pin_unsupported">Pinned shortcuts are not supported on this launcher</string>
 </resources>

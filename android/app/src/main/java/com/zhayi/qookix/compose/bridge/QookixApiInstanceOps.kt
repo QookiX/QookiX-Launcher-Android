@@ -178,6 +178,10 @@ fun QookixApi.readInstanceLog(instanceId: String, onResult: (Result<String>) -> 
 fun QookixApi.exportInstanceLogs(instanceId: String, onResult: (Result<String>) -> Unit = {}) =
     call("export_instance_logs", JSONObject().put("instanceId", instanceId), onResult)
 
+/** 脱敏上传日志或崩溃报告到 mclo.gs，返回包含 id/url 的 JSONObject。 */
+fun QookixApi.uploadMclogs(content: String, onResult: (Result<JSONObject>) -> Unit) =
+    callObj("upload_mclogs", JSONObject().put("content", content), onResult)
+
 /** 导入本地文件到实例（kind = mods / resourcepacks / …）。 */
 fun QookixApi.importLocalFile(
     instanceId: String,

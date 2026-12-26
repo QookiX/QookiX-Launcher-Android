@@ -52,6 +52,8 @@
         <item>@string/menu_perf</item>
         <!-- 第 8 项：游戏内联机面板（TerracottaPanel）。新增项必须同步 GameActivity.GAME_MENU_ICONS -->
         <item>@string/tc_title</item>
+        <!-- 第 9 项：快捷指令面板（InGameQuickInputPanel）。 -->
+        <item>@string/ingame_quick_input_title</item>
         </string-array>
     
     <string-array name="renderer_values">

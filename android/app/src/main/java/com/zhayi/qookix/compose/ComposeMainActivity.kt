@@ -193,6 +193,7 @@ class ComposeMainActivity : ComponentActivity() {
                 com.zhayi.qookix.compose.shimu.ShimuDeepLink.handle(uri)
             }
         }
+        InstanceShortcutHelper.handleIntent(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -209,6 +210,7 @@ class ComposeMainActivity : ComponentActivity() {
                 com.zhayi.qookix.compose.shimu.ShimuDeepLink.handle(uri)
             }
         }
+        InstanceShortcutHelper.handleIntent(intent)
 
         // 游戏退出后重启进程（否则第二次启动必崩，见 watchGameExitAndRestart 的注释）
         watchGameExitAndRestart()

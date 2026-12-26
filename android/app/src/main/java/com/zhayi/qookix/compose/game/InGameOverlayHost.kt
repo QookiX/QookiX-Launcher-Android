@@ -47,6 +47,7 @@ enum class InGamePanel {
     QuickSettings,
     PerfSettings,
     Terracotta,
+    QuickInput,
 }
 
 /**
@@ -189,6 +190,10 @@ fun InGameOverlayHost(
                     )
                     InGamePanel.Terracotta -> InGameTerracottaPanel(
                         filesDir = filesDir,
+                        onClose = onDismiss,
+                    )
+                    InGamePanel.QuickInput -> InGameQuickInputPanel(
+                        onBack = { onGameEntryClick(-1) },
                         onClose = onDismiss,
                     )
                     InGamePanel.None -> Unit

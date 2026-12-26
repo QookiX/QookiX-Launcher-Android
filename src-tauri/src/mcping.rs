@@ -179,19 +179,18 @@ pub async fn ping_server(raw_addr: &str) -> ServerStatus {
     }
 }
 
-/// 解析 "host"、"host:port" 或 "[ipv6]:port" 为 (host, port)
-fn parse_addr(addr: &str) -> Result<(String, u16), String> {
+/// 解析 "host"、"host:port" 或 "[ipv6]:port" 为 (host, port, explicit_port)
+fn parse_addr(addr: &str) -> Result<(String, u16, bool), String> {
     let addr = addr.trim();
     if addr.starts_with('[') {
         let end = addr.find(']').ok_or("无效的 IPv6 地址")?;
         let host = addr[1..end].to_string();
         let rest = &addr[end + 1..];
-        let port = if let Some(stripped) = rest.strip_prefix(':') {
-            stripped.parse::<u16>().map_err(|_| "端口无效".to_string())?
-        } else {
-            25565
-        };
-        return Ok((host, port));
+        if let Some(stripped) = rest.strip_prefix(':') {
+            let port = stripped.parse::<u16>().map_err(|_| "端口无效".to_string())?;
+            return Ok((host, port, true));
+        }
+        return Ok((host, 25565, false));
     }
     if let Some(idx) = addr.rfind(':') {
         let (h, p) = addr.split_at(idx);
@@ -199,14 +198,22 @@ fn parse_addr(addr: &str) -> Result<(String, u16), String> {
             return Err("地址无效".into());
         }
         let port = p[1..].parse::<u16>().map_err(|_| "端口无效".to_string())?;
-        Ok((h.to_string(), port))
+        Ok((h.to_string(), port, true))
     } else {
-        Ok((addr.to_string(), 25565))
+        Ok((addr.to_string(), 25565, false))
     }
 }
 
 async fn do_ping(addr: &str) -> Result<ServerStatus, String> {
-    let (host, port) = parse_addr(addr)?;
+    let (mut host, mut port, explicit_port) = parse_addr(addr)?;
+
+    // 未显式指定端口且非 IP 字面量时，先查 _minecraft._tcp.<host> SRV 记录
+    if !explicit_port && host.parse::<IpAddr>().is_err() {
+        if let Some((target, srv_port)) = crate::mcping_srv::resolve_srv(&DOH_ENDPOINTS, &host).await {
+            host = target;
+            port = srv_port;
+        }
+    }
 
     let mut stream: Option<TcpStream> = None;
     let mut last_err = String::from("连接失败");

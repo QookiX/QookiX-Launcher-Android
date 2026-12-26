@@ -24,4 +24,25 @@
     <string name="ingame_menu_btn_dp_format">%d dp</string>
     <string name="ingame_menu_btn_pick_icon">自定义图标</string>
     <string name="ingame_menu_btn_reset_icon">恢复默认</string>
+    <string name="ingame_quick_input_title">快捷指令</string>
+    <string name="ingame_quick_input_subtitle">点击发送常用指令或短语</string>
+    <string name="ingame_quick_input_open_chat">先打开聊天栏</string>
+    <string name="ingame_quick_input_send_enter">发送后按回车</string>
+    <string name="ingame_quick_input_hint">输入指令或短语…</string>
+    <string name="ingame_quick_input_add">添加</string>
+    <string name="ingame_quick_input_empty">暂无快捷短语</string>
+    <string name="ingame_quick_input_delete">删除</string>
+    <string name="ingame_quick_input_back">返回菜单</string>
+    <string name="mclogs_upload">上传 mclo.gs</string>
+    <string name="mclogs_uploading">上传中…</string>
+    <string name="mclogs_uploaded_copied">已脱敏上传并复制链接：%1$s</string>
+    <string name="mclogs_upload_failed">上传 mclo.gs 失败：%1$s</string>
+    <string name="shortcut_pin">固定到桌面</string>
+    <string name="shortcut_pin_title">固定实例到桌面</string>
+    <string name="shortcut_pin_world_hint">直进世界名（留空仅启动实例）</string>
+    <string name="shortcut_pin_server_hint">直连服务器地址（可选）</string>
+    <string name="shortcut_pin_quickplay_note">当前版本支持 QuickPlay 直进</string>
+    <string name="shortcut_pin_no_quickplay">该版本低于 1.20，快捷方式将直接启动实例</string>
+    <string name="shortcut_pin_requested">已请求添加到桌面</string>
+    <string name="shortcut_pin_unsupported">当前桌面不支持固定快捷方式</string>
 </resources>

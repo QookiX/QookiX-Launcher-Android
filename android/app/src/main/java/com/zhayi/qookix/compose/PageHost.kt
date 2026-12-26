@@ -2325,13 +2325,8 @@ private fun InstanceDetailRoute(
                 )
             }
         },
-        onExportLog = {
-            api.exportInstanceLogs(instanceId) { r ->
-                r.onFailure { e ->
-                    state = state.copy(error = context.getString(R.string.update_failed, e.message))
-                }
-            }
-        },
+        onExportLog = { api.exportInstanceLogs(instanceId) { r -> r.onFailure { e -> state = state.copy(error = context.getString(R.string.update_failed, e.message)) } } },
+        onUploadMclogs = { content, cb -> uploadMclogsWithFeedback(context, api, content, cb) },
         // D5a「另存为」：走系统「新建文档」选择器拿 content:// URI，再交给
         // Rust 的 save_text_file 写回（它内部对 content:// 走 ContentResolver）。
         // 与上面的「导出 zip」区别：那个走分享面板，这个直接落成 .txt 文件。

@@ -119,7 +119,7 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
         // 启动器（MainActivity）与编辑器（CustomControlsActivity）也要用它，
         // 不能只在游戏启动时才把 default.json 落盘（否则启动器点「编辑布局」会报文件不存在）。
 
-        /** `R.array.menu_ingame` 八项对应的图标（顺序必须与数组一致）。 */
+        /** `R.array.menu_ingame` 九项对应的图标（顺序必须与数组一致）。 */
         private val GAME_MENU_ICONS = intArrayOf(
             R.drawable.ic_qk_power,     // 强制关闭
             R.drawable.ic_qk_log,       // 日志输出
@@ -129,6 +129,7 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
             R.drawable.ic_qk_camera,    // 截图
             R.drawable.ic_qk_speed,     // 性能面板
             R.drawable.ic_qk_share,     // 联机（陶瓦）
+            R.drawable.ic_qk_key,       // 快捷指令
         )
 
         /** 性能面板的二级菜单：启用/停用、功能设置、返回。 */
@@ -686,6 +687,10 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
     }
 
     private fun handleGameMenuClick(position: Int) {
+        if (position == -1) {
+            backToGameMenu()
+            return
+        }
         activeOverlayPanel.value = InGamePanel.None
         when (position) {
             0 -> dialogForceClose()
@@ -696,6 +701,7 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
             5 -> takeScreenshot()
             6 -> openPerfMenu()
             7 -> openTerracottaPanel()
+            8 -> activeOverlayPanel.value = InGamePanel.QuickInput
         }
     }
 
