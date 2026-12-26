@@ -110,8 +110,13 @@ internal fun QookixAccountSettings(
             )
         }
         val settings: @Composable () -> Unit = {
-            Surface(Modifier.fillMaxSize(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                Column {
+            com.zhayi.qookix.compose.ui.QkCard(
+                modifier = Modifier.fillMaxSize(),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+            ) {
+                Column(Modifier.fillMaxSize()) {
                     val labels = listOf(
                         stringResource(R.string.qookix_tab_profile),
                         stringResource(R.string.qookix_tab_friends),

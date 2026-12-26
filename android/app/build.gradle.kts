@@ -18,8 +18,8 @@ android {
         applicationId = "com.zhayi.qookix"
         minSdk = 24
         targetSdk = 36
-        versionCode = 20429
-        versionName = "0.2.4-alpha29"
+        versionCode = project.findProperty("devVersionCode")?.toString()?.toIntOrNull() ?: 20429
+        versionName = project.findProperty("devVersionName")?.toString()?.takeIf { it.isNotBlank() } ?: "0.2.4-alpha29"
 
         // ⚠️ 2026-10-25 真机验证时发现漏配：不写这一行，AGP 会用默认的
         // `android.test.InstrumentationTestRunner`，而我们写的 `LauncherSmokeTest`
@@ -51,8 +51,8 @@ android {
             // `adb uninstall` 又会清掉账号 / settings.json。
             // 有了后缀：`node scripts/build-android.mjs arm64` 出的 debug 包直接装，
             // 正式包（rc / 正式版）原样留着，两个应用互不覆盖。
-            applicationIdSuffix = ".dev"
-            versionNameSuffix = "-dev"
+            applicationIdSuffix = ".devtest"
+            versionNameSuffix = ".devtest"
             manifestPlaceholders["usesCleartextTraffic"] = "true"
             isDebuggable = true
             isJniDebuggable = true

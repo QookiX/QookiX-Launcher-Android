@@ -108,12 +108,13 @@ internal fun QookixFriendsPane(
     if (hits.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
             hits.forEach { hit ->
-                com.zhayi.qookix.compose.ui.QkCard(
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(QkSpacing.sm),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.42f),
                 ) {
                     Row(
-                        Modifier.fillMaxWidth(),
+                        Modifier.fillMaxWidth().padding(QkSpacing.sm),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm),
                     ) {
@@ -149,12 +150,13 @@ internal fun QookixFriendsPane(
     if (invites.isNotEmpty()) {
         Text(stringResource(R.string.qookix_friends_invites), style = MaterialTheme.typography.titleSmall)
         invites.forEach { inv ->
-            com.zhayi.qookix.compose.ui.QkCard(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(QkSpacing.sm),
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.42f),
             ) {
                 Row(
-                    Modifier.fillMaxWidth(),
+                    Modifier.fillMaxWidth().padding(QkSpacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm),
                 ) {
@@ -197,12 +199,13 @@ internal fun QookixFriendsPane(
     if (incoming.isNotEmpty()) {
         Text(stringResource(R.string.qookix_friends_incoming), style = MaterialTheme.typography.titleSmall)
         incoming.forEach { req ->
-            com.zhayi.qookix.compose.ui.QkCard(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(QkSpacing.sm),
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.42f),
             ) {
                 Row(
-                    Modifier.fillMaxWidth(),
+                    Modifier.fillMaxWidth().padding(QkSpacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs),
                 ) {
@@ -270,12 +273,13 @@ internal fun QookixFriendsPane(
         Text(stringResource(R.string.qookix_friends_empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     } else {
         friends.forEach { f ->
-            com.zhayi.qookix.compose.ui.QkCard(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(QkSpacing.sm),
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.42f),
             ) {
                 Row(
-                    Modifier.fillMaxWidth(),
+                    Modifier.fillMaxWidth().padding(QkSpacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs),
                 ) {

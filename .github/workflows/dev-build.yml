@@ -1,0 +1,163 @@
+name: Dev Build
+
+# 每次推送到 master / dev（或手动触发）自动构建 arm64 测试包：
+# - 包名：com.zhayi.qookix.devtest（与正式版并存）
+# - 版本号：直接使用递增整数 ${{ github.run_number }}.devtest（1.devtest, 2.devtest, 3.devtest...）
+# - 签名：使用正式 Release 密钥（Secrets），所有测试包签名统一可直接覆盖升级
+# - 缓存：Android SDK/NDK + Gradle 分发/依赖/Build Cache + Rust target 全量缓存
+# - 不打断上一次构建（不设 cancel-in-progress），不污染正式 Releases 与 CHANGELOG
+
+on:
+  push:
+    branches:
+      - master
+      - dev
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-dev-arm64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 安装 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: 缓存 Android SDK / NDK
+        id: sdk-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}/platforms/android-36
+            ${{ env.ANDROID_HOME }}/build-tools/36.0.0
+            ${{ env.ANDROID_HOME }}/ndk
+          key: android-sdk-36-ndk-${{ runner.os }}-v1
+
+      - name: 准备 Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+          if [ "${{ steps.sdk-cache.outputs.cache-hit }}" != "true" ]; then
+            SDKMGR="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+            [ -x "$SDKMGR" ] || SDKMGR=sdkmanager
+            yes | $SDKMGR --licenses > /dev/null || true
+            $SDKMGR --install "platforms;android-36" "build-tools;36.0.0" > /dev/null
+            if [ -z "$(ls -A $ANDROID_HOME/ndk 2>/dev/null)" ]; then
+              $SDKMGR --install "ndk;27.2.12479018" > /dev/null
+            fi
+          else
+            echo "命中 Android SDK / NDK 缓存"
+          fi
+
+      - name: 定位 NDK
+        run: |
+          NDK=$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -n1)
+          echo "NDK=$NDK" >> $GITHUB_ENV
+          BIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
+          {
+            echo "CC_aarch64_linux_android=$BIN/aarch64-linux-android24-clang"
+            echo "CXX_aarch64_linux_android=$BIN/aarch64-linux-android24-clang++"
+            echo "AR_aarch64_linux_android=$BIN/llvm-ar"
+            echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$BIN/aarch64-linux-android24-clang"
+          } >> $GITHUB_ENV
+
+      - name: 缓存 Gradle 发行包
+        uses: actions/cache@v4
+        with:
+          path: ~/gradle-dist
+          key: gradle-dist-8.14.3
+
+      - name: 缓存 Gradle 依赖与 Build Cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/jars-9
+            ~/.gradle/caches/build-cache-1
+            ~/.gradle/wrapper
+          key: gradle-dev-${{ runner.os }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-dev-${{ runner.os }}-
+
+      - name: 安装 Rust (aarch64-linux-android)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Rust 全量缓存 (arm64)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: dev-arm64
+          save-if: true
+
+      - name: 构建 Rust 库 (arm64)
+        working-directory: src-tauri
+        run: cargo build --release --target aarch64-linux-android
+
+      - name: 复制 .so 到 jniLibs
+        working-directory: src-tauri
+        run: |
+          mkdir -p ../android/app/src/main/jniLibs/arm64-v8a
+          cp target/aarch64-linux-android/release/libqookix_lib.so \
+             ../android/app/src/main/jniLibs/arm64-v8a/libqookix_lib.so
+
+      - name: 准备 Gradle
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          VER=8.14.3
+          if [ ! -x "$HOME/gradle-dist/gradle-$VER/bin/gradle" ]; then
+            curl -fL --retry 8 --retry-delay 5 --connect-timeout 20 --max-time 900 \
+              -o /tmp/gradle.zip \
+              "https://github.com/gradle/gradle-distributions/releases/download/v$VER/gradle-$VER-bin.zip"
+            unzip -q /tmp/gradle.zip -d "$HOME/gradle-dist"
+          fi
+          echo "$HOME/gradle-dist/gradle-$VER/bin" >> "$GITHUB_PATH"
+
+      - name: 解出正式 Release 签名密钥
+        env:
+          QOOKIX_KEYSTORE_BASE64: ${{ secrets.QOOKIX_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD_SECRET: ${{ secrets.QOOKIX_KEYSTORE_PASSWORD }}
+          KEY_ALIAS_SECRET: ${{ secrets.QOOKIX_KEY_ALIAS }}
+          KEY_PASSWORD_SECRET: ${{ secrets.QOOKIX_KEY_PASSWORD }}
+        run: |
+          if [ -z "$QOOKIX_KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD_SECRET" ] || [ -z "$KEY_ALIAS_SECRET" ] || [ -z "$KEY_PASSWORD_SECRET" ]; then
+            echo "::error::缺少正式签名密钥 Secrets（QOOKIX_KEYSTORE_BASE64 / QOOKIX_KEYSTORE_PASSWORD / QOOKIX_KEY_ALIAS / QOOKIX_KEY_PASSWORD）"
+            exit 1
+          fi
+          KEYSTORE=$RUNNER_TEMP/qookix.keystore
+          echo "$QOOKIX_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE"
+          {
+            echo "QOOKIX_KEYSTORE=$KEYSTORE"
+            echo "QOOKIX_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD_SECRET"
+            echo "QOOKIX_KEY_ALIAS=$KEY_ALIAS_SECRET"
+            echo "QOOKIX_KEY_PASSWORD=$KEY_PASSWORD_SECRET"
+          } >> $GITHUB_ENV
+          echo "已加载正式 Release 签名密钥"
+
+      - name: 构建 arm64 .devtest 测试包 (#${{ github.run_number }}.devtest)
+        working-directory: android
+        timeout-minutes: 30
+        run: |
+          gradle :app:assembleArm64Debug \
+            -PdevVersionCode=${{ github.run_number }} \
+            -PdevVersionName=${{ github.run_number }} \
+            --build-cache --no-daemon --max-workers=2 --console=plain
+
+      - name: 上传测试 APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QookiX-devtest-${{ github.run_number }}-arm64
+          path: android/app/build/outputs/apk/arm64/debug/app-arm64-debug.apk
+          retention-days: 14
