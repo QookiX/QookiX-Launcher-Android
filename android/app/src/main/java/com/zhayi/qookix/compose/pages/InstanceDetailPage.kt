@@ -1,6 +1,7 @@
 package com.zhayi.qookix.compose.pages
 
 import com.zhayi.qookix.compose.theme.QkSpacing
+import androidx.compose.ui.draw.clip
 
 import com.zhayi.qookix.compose.bridge.*
 
@@ -186,7 +187,7 @@ internal fun InstanceDetailPage(
     onLayoutDuplicate: (String) -> Unit,
     onLayoutDelete: (String) -> Unit,
     onLayoutImport: () -> Unit,
-    onLayoutExport: (String) -> Unit = {},
+    onLayoutExport: (String) -> Unit = {}, onOpenLayoutMarket: () -> Unit = {},
     /** 拉当前布局的按键列表（D2）。 */
     onLoadControlButtons: () -> Unit = {},
     /** 改某个按键的透传开关（D2）。 */
@@ -556,7 +557,7 @@ internal fun InstanceDetailPage(
                 launchingWorld = launchingWorld,
                 onCloudSync = onCloudSync,
             )
-                InstanceTab.Keys -> KeysTab(state, onLayoutSelect, onLayoutEdit, onLayoutRename, onLayoutDuplicate, onLayoutDelete, onLayoutImport, onLayoutExport, onLoadControlButtons, onSetControlPassthru)
+                InstanceTab.Keys -> KeysTab(state, onLayoutSelect, onLayoutEdit, onLayoutRename, onLayoutDuplicate, onLayoutDelete, onLayoutImport, onLayoutExport, onOpenLayoutMarket)
                 InstanceTab.Content -> ContentTab(
                     state = state,
                     onToggle = onToggleContent,
@@ -793,12 +794,8 @@ private fun KeysTab(
     onDelete: (String) -> Unit,
     onImport: () -> Unit,
     onExport: (String) -> Unit = {},
-    /** 拉当前布局的按键列表（D2 按键穿透）。 */
-    onLoadControlButtons: () -> Unit = {},
-    /** 改某个按键的透传开关（D2）。 */
-    onSetPassthru: (Int, Boolean) -> Unit = { _, _ -> },
+    onOpenLayoutMarket: () -> Unit = {},
 ) {
-    var showPassthru by remember { mutableStateOf(false) }
     run {
         val toolbar: @Composable () -> Unit = {
         Column(
@@ -817,16 +814,7 @@ private fun KeysTab(
                     icon = Icons.Filled.Download,
                     compact = true,
                 )
-                QkButton(
-                    text = stringResource(R.string.instance_detail_passthru),
-                    onClick = {
-                        showPassthru = true
-                        onLoadControlButtons()
-                    },
-                    tone = QkButtonTone.Text,
-                    icon = Icons.Filled.TouchApp,
-                    compact = true,
-                )
+                QkButton(text = stringResource(R.string.layout_market_btn), onClick = onOpenLayoutMarket, tone = QkButtonTone.Outlined, compact = true)
             }
             Spacer(Modifier.height(QkSpacing.xxs))
             Text(
@@ -835,59 +823,6 @@ private fun KeysTab(
                 color = MaterialTheme.colorScheme.outline,
             )
         }
-        }
-
-        if (showPassthru) {
-            QkDialog(
-                onDismissRequest = { showPassthru = false },
-                title = { Text(stringResource(R.string.instance_detail_passthru)) },
-                text = {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 360.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(QkSpacing.xxs),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.instance_detail_passthru_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        if (state.controlButtons.isEmpty()) {
-                            Spacer(Modifier.height(QkSpacing.xs))
-                            Text(
-                                text = stringResource(R.string.instance_detail_passthru_empty),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                        state.controlButtons.forEach { b ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = b.name.ifBlank { "#${b.index}" },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Switch(
-                                    checked = b.passThru,
-                                    onCheckedChange = { onSetPassthru(b.index, it) },
-                                )
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    QkButton(
-                        text = stringResource(R.string.instance_detail_cancel),
-                        onClick = { showPassthru = false },
-                        tone = QkButtonTone.Text,
-                        compact = true,
-                    )
-                },
-            )
         }
 
         LazyColumn(
@@ -1001,6 +936,14 @@ private fun ContentTab(
     var unidentified by remember(state.contentKind) { mutableStateOf(false) }
     var searchOpen by remember(state.contentKind) { mutableStateOf(false) }
     var searchQuery by remember(state.contentKind) { mutableStateOf("") }
+    // 后台静默自动识别：列表里出现未识别的手动导入文件时自动按集合去重触发一次，不占工具栏入口
+    val autoIdentified = remember(state.contentKind) { mutableSetOf<String>() }
+    val unidentifiedSig = remember(state.content) {
+        state.content.filter { it.projectId.isBlank() || it.provider.isBlank() }.map { it.rel }.sorted().joinToString("|")
+    }
+    LaunchedEffect(state.contentKind, unidentifiedSig) {
+        if (unidentifiedSig.isNotEmpty() && !identifying && autoIdentified.add(unidentifiedSig)) onIdentify()
+    }
     if (unidentified) {
         QkDialog(
             onDismissRequest = { unidentified = false },
@@ -1131,6 +1074,22 @@ private fun ContentTab(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val project = c.resourceCenterSelection(state.contentKind)
+                        if (!c.icon.isNullOrBlank()) {
+                            val iconModel: Any = if (c.icon.startsWith("http://") || c.icon.startsWith("https://")) {
+                                c.icon
+                            } else {
+                                java.io.File(c.icon)
+                            }
+                            coil3.compose.AsyncImage(
+                                model = iconModel,
+                                contentDescription = c.name,
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(MaterialTheme.shapes.extraSmall),
+                            )
+                            Spacer(Modifier.width(QkSpacing.sm))
+                        }
                         Column(
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp).clickable {
                                 if (project == null) unidentified = true else onOpenProject(project)
@@ -1972,6 +1931,8 @@ data class ContentUi(
      * 由「检查更新」回填；为空表示暂无可用更新。
      */
     val latestVersionId: String = "",
+    /** 本地图标路径或远程 http(s) URL（从 JAR 内提取或在线下载）。 */
+    val icon: String? = null,
 )
 
 /** 内容分类（带数量，用于 chip 标签）。 */

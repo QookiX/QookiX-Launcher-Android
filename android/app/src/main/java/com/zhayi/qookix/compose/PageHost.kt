@@ -719,7 +719,7 @@ fun PageHost(
                 // 修的是新用户路径断点：原来只提示"需要一个 Fabric 实例"，无路可走。
                 onRequestCreateInstance = { onNavigate(NavDestination.CreateInstance) },
         // 把搜索/筛选/排序/紧凑工具栏注册到顶栏（2026-10-17）
-        onRegisterToolbar = onRegisterToolbar,
+        onRegisterToolbar = onRegisterToolbar, onBackHandlerChanged = onBackHandlerChanged,
         activity = activity,
                 // 点条目 → 内容详情（2026-10-27：独立页面，不再是弹窗）
                 onOpenContent = { p, kind ->
@@ -856,6 +856,7 @@ fun PageHost(
                     // 换图标后要让实例列表重载（D3）
                     onInstanceChanged = { instancesReloadKey++ },
                     onOpenSchematic = onOpenSchematic,
+                    onOpenLayoutMarket = { onNavigate(NavDestination.LayoutMarket) },
                 )
             }
         }
@@ -1058,6 +1059,10 @@ fun PageHost(
             }
         }
 
+        NavDestination.LayoutMarket -> {
+            selectedInstanceId?.let { id -> LaunchedEffect(id) { InstanceEntry.openWithTab(id, InstanceTab.Keys) } }
+            com.zhayi.qookix.compose.pages.ControlLayoutMarketPage(qookixAccount, onRegisterToolbar, onBackHandlerChanged)
+        }
         else -> PlaceholderPage(dest)
     }
 
@@ -1178,7 +1183,7 @@ private fun InstanceDetailRoute(
     instanceId: String,
     /** 宿主 Activity：日志「另存为」与「导入文件」都要弹系统选择器。 */
     activity: ComposeMainActivity? = null,
-    qookixAccount: QookixAccount? = null,
+    qookixAccount: QookixAccount? = null, onOpenLayoutMarket: () -> Unit = {},
     onBack: () -> Unit,
     onOpenFiles: () -> Unit,
     initialContentKind: String,
@@ -1903,7 +1908,7 @@ private fun InstanceDetailRoute(
         onBack = onBack,
         onLaunch = launchAction,
         onOpenFiles = onOpenFiles,
-        qookixAccount = qookixAccount, versionApi = api,
+        qookixAccount = qookixAccount, versionApi = api, onOpenLayoutMarket = onOpenLayoutMarket,
         fileOps = remember(instanceId) { InstanceFileOps(api, instanceId) },
         // 「文件」tab 顶部的共享占用卡（见上方 sharedUsage 状态的注释）
         sharedUsage = sharedUsage,
@@ -2217,12 +2222,8 @@ private fun InstanceDetailRoute(
             if (identifying) return@InstanceDetailPage
             identifying = true
             api.identifyContent(instanceId, state.contentKind) { r ->
-                // ⚠️ 这条命令是**跑完才返回**的（不是「已受理」）。以前只在失败分支
-                // 复位 identifying，成功一次之后按钮就永远转圈 / 永久禁用。
                 identifying = false
-                r.onFailure { e ->
-                    state = state.copy(error = context.getString(R.string.content_identify_failed, e.message))
-                }
+                r.onFailure { e -> android.util.Log.d("InstanceDetail", "静默识别未完成: ${e.message}") }
             }
         },
         identifying = identifying,

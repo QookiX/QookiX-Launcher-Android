@@ -69,7 +69,6 @@ internal fun InstanceContentToolbar(
     val searchLabel = stringResource(R.string.instance_detail_search_content)
     val importLabel = stringResource(R.string.instance_detail_import_file)
     val updateLabel = stringResource(R.string.instance_detail_check_updates)
-    val identifyLabel = stringResource(R.string.instance_detail_identify)
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
@@ -77,8 +76,7 @@ internal fun InstanceContentToolbar(
     ) {
         // Reserve space for filters first. Long labels and large text use icon buttons sooner.
         val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-        val showLabels = maxWidth >= 640.dp * fontScale
-        val useOverflow = maxWidth < 384.dp * fontScale
+        val showLabels = maxWidth >= 560.dp * fontScale
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(QkSpacing.xxs),
@@ -123,50 +121,7 @@ internal fun InstanceContentToolbar(
                 // Local import stays directly accessible at every width.
                 ContentToolbarAction(importLabel, Icons.Filled.Upload, showLabels, onImport)
             }
-            if (useOverflow) {
-                var overflowOpen by remember { mutableStateOf(false) }
-                val moreLabel = stringResource(R.string.file_more)
-                // Keep identification progress visible even when its action is in the menu.
-                val overflowLabel = if (identifying) "$moreLabel · $identifyLabel" else moreLabel
-                Box {
-                    ContentToolbarAction(
-                        label = overflowLabel,
-                        icon = Icons.Filled.MoreVert,
-                        showLabel = false,
-                        onClick = { overflowOpen = true },
-                        busy = identifying,
-                    )
-                    DropdownMenu(expanded = overflowOpen, onDismissRequest = { overflowOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text(updateLabel) },
-                            leadingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
-                            onClick = {
-                                overflowOpen = false
-                                onCheckUpdates()
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(identifyLabel) },
-                            leadingIcon = { ContentActionIcon(Icons.Filled.AutoFixHigh, busy = identifying) },
-                            enabled = !identifying,
-                            onClick = {
-                                overflowOpen = false
-                                onIdentify()
-                            },
-                        )
-                    }
-                }
-            } else {
-                ContentToolbarAction(updateLabel, Icons.Filled.Refresh, showLabels, onCheckUpdates)
-                ContentToolbarAction(
-                    identifyLabel,
-                    Icons.Filled.AutoFixHigh,
-                    showLabels,
-                    onIdentify,
-                    enabled = !identifying,
-                    busy = identifying,
-                )
-            }
+            ContentToolbarAction(updateLabel, Icons.Filled.Refresh, showLabels, onCheckUpdates)
         }
     }
 }

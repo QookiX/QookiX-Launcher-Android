@@ -2,12 +2,14 @@ package com.zhayi.qookix.compose.pages
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import com.zhayi.qookix.R
 import com.zhayi.qookix.compose.bridge.QookixApi
 import com.zhayi.qookix.compose.bridge.optText
@@ -198,6 +200,24 @@ fun rememberInstanceSettings(
         // 现在：读取没成功过就允许重读（此时界面上的值本来就是默认值，覆盖无害）。
         if (tab == InstanceTab.Settings && (!ctl.value.dirty || !ctl.canSave)) {
             ctl.ensureLoaded()
+        }
+    }
+    // 自动保存：改动后防抖 500ms 自动提交；若保存期间用户又改了东西，
+    // 回调会保留 dirty = true，这里监听 saving 变化后再补一次保存。
+    LaunchedEffect(ctl.value, ctl.canSave, ctl.saving) {
+        if (ctl.value.dirty && ctl.canSave && !ctl.saving) {
+            delay(500L)
+            if (ctl.value.dirty && ctl.canSave && !ctl.saving) {
+                ctl.save()
+            }
+        }
+    }
+    // 离开页面时兜底立即提交一次（避免用户改完秒退丢最后 500ms 内的修改）。
+    DisposableEffect(ctl) {
+        onDispose {
+            if (ctl.value.dirty && ctl.canSave && !ctl.saving) {
+                ctl.save()
+            }
         }
     }
     return ctl

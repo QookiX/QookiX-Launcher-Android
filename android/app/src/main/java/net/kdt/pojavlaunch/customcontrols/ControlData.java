@@ -121,7 +121,9 @@ public class ControlData {
     }
 
     public ControlData(String name, int[] keycodes) {
-        this(name, keycodes, Tools.currentDisplayMetrics.widthPixels / 2f, Tools.currentDisplayMetrics.heightPixels / 2f);
+        this(name, keycodes,
+                Tools.currentDisplayMetrics != null ? Tools.currentDisplayMetrics.widthPixels / 2f : 0f,
+                Tools.currentDisplayMetrics != null ? Tools.currentDisplayMetrics.heightPixels / 2f : 0f);
     }
 
     public ControlData(String name, int[] keycodes, float x, float y) {

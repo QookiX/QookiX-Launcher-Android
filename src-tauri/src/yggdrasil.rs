@@ -411,7 +411,7 @@ fn verified_injector(bytes: &[u8]) -> bool {
     bytes.len() <= INJECTOR_LIMIT && format!("{:x}", Sha256::digest(bytes)) == INJECTOR_SHA256
 }
 
-async fn ensure_injector(data_dir: &Path) -> Result<PathBuf> {
+pub(crate) async fn ensure_injector(data_dir: &Path) -> Result<PathBuf> {
     let _guard = INJECTOR_INSTALL.lock().await;
     let dir = data_dir.join("authlib-injector");
     let path = dir.join(INJECTOR_FILE);

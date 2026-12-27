@@ -103,42 +103,9 @@ fun InstanceSettingsTab(
     /** 放弃未保存改动（返回确认后调）。2026-11-04 审计 UI-02。 */
     onDiscard: () -> Unit = {},
 ) {
-    // ⚠️ 2026-11-04（审计 UI-02）：`dirty` 原来只用来显示一行文字，
-    // 系统返回键直接退出、改动静默丢失。这里拦一次，让用户明确选择。
-    // 确认后清 dirty（BackHandler 失效）并放行这次返回，避免又弹一次。
-    var confirmDiscard by remember { mutableStateOf(false) }
     // 正在编辑哪个多行参数（"" = 无）。横屏键盘一弹只剩 ~20dp 内容区，行内文本框
     // 根本没法用（2026-11-08 真机），所以 JVM / 游戏参数改成弹窗编辑。
     var editingArgs by remember { mutableStateOf("") }
-    androidx.activity.compose.BackHandler(enabled = state.dirty && !confirmDiscard) {
-        confirmDiscard = true
-    }
-    if (confirmDiscard) {
-        QkDialog(
-            onDismissRequest = { confirmDiscard = false },
-            title = { Text(stringResource(R.string.file_editor_unsaved)) },
-            text = { Text(stringResource(R.string.file_editor_discard_msg)) },
-            confirmButton = {
-                QkButton(
-                    text = stringResource(R.string.file_editor_modified),
-                    onClick = {
-                        confirmDiscard = false
-                        onDiscard()
-                    },
-                    tone = QkButtonTone.Text,
-                    compact = true,
-                )
-            },
-            dismissButton = {
-                QkButton(
-                    text = stringResource(R.string.common_cancel),
-                    onClick = { confirmDiscard = false },
-                    tone = QkButtonTone.Text,
-                    compact = true,
-                )
-            },
-        )
-    }
 
     // 导出选项的本地状态（三项开关，默认照搬旧 UI：配置带上、存档/截图不带）
     var exportConfig by remember { mutableStateOf(true) }
@@ -405,27 +372,29 @@ fun InstanceSettingsTab(
             }
         }
 
-        // ── 保存 ──────────────────────────────────────────────────────
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // ⚠️ 2026-11-04（审计 UI-01）：配置还没读成功时不能保存 ——
-            // 原来按钮一直亮着，点下去只会弹「还没读到当前配置」，却没有任何重试入口。
-            QkButton(
-                text = if (saving) stringResource(R.string.instance_settings_saving)
-                else stringResource(R.string.instance_settings_save),
-                onClick = onSave,
-                tone = QkButtonTone.Filled,
-                enabled = !saving && canSave,
-                loading = saving,
-            )
-            if (state.dirty && !saving) {
+        // ── 自动保存状态 ──────────────────────────────────────────────
+        if (saving || state.dirty || !canSave) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
-                    text = stringResource(R.string.instance_settings_dirty),
+                    text = when {
+                        !canSave -> stringResource(R.string.instance_settings_save_need_load)
+                        saving -> stringResource(R.string.instance_settings_saving)
+                        else -> stringResource(R.string.instance_settings_dirty)
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.tertiary,
+                    color = if (saving) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.tertiary,
                 )
+                if (!canSave) {
+                    QkButton(
+                        text = stringResource(R.string.common_retry),
+                        onClick = onRetry,
+                        tone = QkButtonTone.Text,
+                        compact = true,
+                    )
+                }
             }
         }
 

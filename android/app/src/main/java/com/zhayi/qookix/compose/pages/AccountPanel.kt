@@ -7,36 +7,33 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.Wifi
 import com.zhayi.qookix.compose.ui.QkDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -108,57 +105,30 @@ fun AccountPanel(
      */
     addRequest: Int = 0,
 ) {
+    var showAddPicker by remember { mutableStateOf(false) }
     var showAdd by remember { mutableStateOf(false) }
     var addMode by remember { mutableStateOf(AddMode.Offline) }
 
-    // 身份卡上的「添加账号」按钮：计数变化就打开对话框（默认离线模式，
-    // 微软登录在对话框里另有按钮）
+    // 身份卡上的「添加账号」按钮：弹出账号类型选择器（微软正版 / 皮肤站 / 离线）
     LaunchedEffect(addRequest) {
-        if (addRequest > 0) {
-            addMode = AddMode.Offline
-            showAdd = true
-        }
+        if (addRequest > 0) showAddPicker = true
     }
     var removeTarget by remember { mutableStateOf<AccountUi?>(null) }
 
     Column(modifier = if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize()) {
-        // ── 顶部标题 + 添加入口 ────────────────────────────────────────
-        //
-        // 嵌在「我的」页里时，窄屏放不下「标题 + 两个按钮」一行 ——
-        // 标题会被挤成竖排（真机/模拟器都复现过），所以改成上下两行。
+        // ── 顶部标题（embedded 模式由顶部身份卡统一提供「添加账号」，这里只保留已有账号列表标题）──
         if (embedded) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
-                Text(
-                    text = stringResource(R.string.account_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Spacer(Modifier.height(QkSpacing.xs))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
-                    com.zhayi.qookix.compose.ui.QkButton(
-                        text = stringResource(R.string.account_add_offline),
-                        onClick = { addMode = AddMode.Offline; showAdd = true },
-                        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Tonal,
-                        icon = Icons.Filled.PersonAdd,
-                        compact = true,
-                    )
-                    com.zhayi.qookix.compose.ui.QkButton(
-                        text = stringResource(R.string.account_ms_login),
-                        onClick = {
-                            addMode = AddMode.Microsoft
-                            showAdd = true
-                            onStartMsLogin()
-                        },
-                        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
-                        icon = Icons.Filled.Wifi,
-                        compact = true,
-                    )
-                    com.zhayi.qookix.compose.ui.QkButton(
-                        text = stringResource(R.string.account_add_skin_server),
-                        onClick = { addMode = AddMode.SkinServer; showAdd = true },
-                        tone = com.zhayi.qookix.compose.ui.QkButtonTone.Tonal,
-                        compact = true,
+            if (accounts.isNotEmpty() || msFlow != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (accounts.isEmpty()) stringResource(R.string.account_title)
+                        else "${stringResource(R.string.account_title)} · ${accounts.size}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
                     )
                 }
             }
@@ -177,22 +147,10 @@ fun AccountPanel(
                     modifier = Modifier.weight(1f),
                 )
                 com.zhayi.qookix.compose.ui.QkButton(
-                    text = stringResource(R.string.account_add_offline),
-                    onClick = { addMode = AddMode.Offline; showAdd = true },
-                    tone = com.zhayi.qookix.compose.ui.QkButtonTone.Tonal,
-                    icon = Icons.Filled.PersonAdd,
-                    compact = true,
-                )
-                Spacer(Modifier.width(QkSpacing.xs))
-                com.zhayi.qookix.compose.ui.QkButton(
-                    text = stringResource(R.string.account_ms_login),
-                    onClick = {
-                        addMode = AddMode.Microsoft
-                        showAdd = true
-                        onStartMsLogin()
-                    },
+                    text = stringResource(R.string.account_add_choose_title),
+                    onClick = { showAddPicker = true },
                     tone = com.zhayi.qookix.compose.ui.QkButtonTone.Filled,
-                    icon = Icons.Filled.Wifi,
+                    icon = Icons.Filled.PersonAdd,
                     compact = true,
                 )
             }
@@ -313,6 +271,30 @@ fun AccountPanel(
                 }
             }
         }
+    }
+
+    // ── 添加账号类型选择对话框（微软正版 / 皮肤站 / 离线）──────────────
+    if (showAddPicker) {
+        val wide = LocalConfiguration.current.screenWidthDp >= 520
+        val options = listOf(
+            Triple(stringResource(R.string.account_ms_login), stringResource(R.string.account_online)) { showAddPicker = false; addMode = AddMode.Microsoft; showAdd = true; onStartMsLogin() },
+            Triple(stringResource(R.string.account_add_skin_server), stringResource(R.string.account_add_choose_skin_sub)) { showAddPicker = false; addMode = AddMode.SkinServer; showAdd = true },
+            Triple(stringResource(R.string.account_add_offline), stringResource(R.string.account_offline)) { showAddPicker = false; addMode = AddMode.Offline; showAdd = true },
+        )
+        QkDialog(
+            onDismissRequest = { showAddPicker = false },
+            modifier = Modifier.padding(horizontal = QkSpacing.lg),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            title = { Text(stringResource(R.string.account_add_choose_title)) },
+            text = {
+                if (wide) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
+                    options.forEach { (t, s, act) -> AddAccountOptionCard(t, s, Modifier.weight(1f).fillMaxHeight(), act) }
+                } else Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
+                    options.forEach { (t, s, act) -> AddAccountOptionCard(t, s, Modifier.fillMaxWidth(), act) }
+                }
+            },
+            confirmButton = { com.zhayi.qookix.compose.ui.QkButton(text = stringResource(R.string.account_cancel), onClick = { showAddPicker = false }, tone = com.zhayi.qookix.compose.ui.QkButtonTone.Text, compact = true) },
+        )
     }
 
     // ── 添加账号对话框 ────────────────────────────────────────────────
@@ -592,6 +574,20 @@ private fun MsHintDialog(
             )
         },
     )
+}
+
+/** 添加账号类型选择里的单条卡片选项。 */
+@Composable
+private fun AddAccountOptionCard(title: String, subtitle: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    com.zhayi.qookix.compose.ui.QkCard(
+        onClick = onClick, shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentPadding = PaddingValues(horizontal = QkSpacing.md, vertical = QkSpacing.sm),
+        modifier = modifier,
+    ) {
+        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 /** 添加账号的方式。 */

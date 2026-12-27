@@ -307,6 +307,7 @@ private fun QookixProfilePane(
             actions.run(R.string.qookix_mc_unbound_ok) { account.unbindMinecraft() }
         }
     }
+    QookixGitHubBindRow(account, profile, actions)
     if (editNickname) {
         QookixFormDialog(
             R.string.qookix_nickname,

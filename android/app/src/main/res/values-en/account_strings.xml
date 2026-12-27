@@ -191,6 +191,8 @@
     <string name="account_add_offline">"Add offline account"</string>
     <string name="account_ms_login">"Add Microsoft account"</string>
     <string name="account_add_skin_server">"Add skin server account"</string>
+    <string name="account_add_choose_title">"Add game account"</string>
+    <string name="account_add_choose_skin_sub">"LittleSkin or custom skin server"</string>
     <string name="account_skin_server_littleskin">"LittleSkin"</string>
     <string name="account_skin_server_custom">"Custom skin server"</string>
     <string name="account_skin_server_url">"Yggdrasil API URL (HTTPS)"</string>

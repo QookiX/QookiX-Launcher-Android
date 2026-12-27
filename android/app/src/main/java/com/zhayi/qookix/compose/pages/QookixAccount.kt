@@ -23,14 +23,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal data class QookixUser(
-    val username: String,
-    val nickname: String,
-    val email: String,
-    val emailVerified: Boolean,
-    val nicknameStatus: String,
-    val mcName: String?,
-    val mcUuid: String?,
-    val mcVerified: Boolean?,
+    val username: String, val nickname: String, val email: String,
+    val emailVerified: Boolean, val nicknameStatus: String,
+    val mcName: String?, val mcUuid: String?, val mcVerified: Boolean?,
+    val githubId: Long = 0L, val githubLogin: String = "",
 ) {
     val displayName get() = nickname.ifBlank { username }
 }
@@ -657,7 +653,7 @@ internal class QookixAccount(context: Context) {
     }
 
     // 刷新令牌每次只能使用一次。读取、续期和写回在同一把锁里完成。
-    private suspend fun <T> withSession(block: () -> T): T = withContext(Dispatchers.IO) {
+    internal suspend fun <T> withSession(block: () -> T): T = withContext(Dispatchers.IO) {
         mutex.withLock {
             if (!loaded) {
                 session = storage.read()?.let { stored ->
@@ -681,7 +677,7 @@ internal class QookixAccount(context: Context) {
         update(sessionFrom(tokens, user))
     }
 
-    private fun authorized(
+    internal fun authorized(
         path: String,
         body: JSONObject? = null,
         method: String = if (body == null) "GET" else "POST",
@@ -720,6 +716,8 @@ internal class QookixAccount(context: Context) {
         throw QookixServiceError("not_logged_in")
     }
 
+    internal fun applyUser(user: JSONObject) = update(requireSession().copy(user = user))
+
     private fun update(next: Session?) {
         storage.write(next?.toJson()); session = next; currentUser.value = next?.user?.let(::profile)
         QookixCfKeySync.sync(next?.accessToken, forceFetch = next != null)
@@ -740,17 +738,14 @@ internal class QookixAccount(context: Context) {
         tokens.optText("access_token")?.takeIf { it.isNotBlank() } ?: throw QookixServiceError("invalid_response")
 
     private fun profile(user: JSONObject) = QookixUser(
-        user.optText("username").orEmpty(),
-        user.optText("nickname").orEmpty(),
-        user.optText("email").orEmpty(),
-        user.optBoolean("email_verified"),
-        user.optText("nickname_status").orEmpty(),
-        user.opt("mc_name") as? String,
-        user.opt("mc_uuid") as? String,
-        user.opt("mc_verified") as? Boolean,
+        user.optText("username").orEmpty(), user.optText("nickname").orEmpty(),
+        user.optText("email").orEmpty(), user.optBoolean("email_verified"),
+        user.optText("nickname_status").orEmpty(), user.opt("mc_name") as? String,
+        user.opt("mc_uuid") as? String, user.opt("mc_verified") as? Boolean,
+        user.optLong("github_id", 0L), user.optText("github_login").orEmpty(),
     )
 
-    private fun request(
+    internal fun request(
         path: String,
         body: JSONObject? = null,
         token: String? = null,

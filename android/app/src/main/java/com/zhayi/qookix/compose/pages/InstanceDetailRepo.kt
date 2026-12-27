@@ -184,12 +184,23 @@ class InstanceDetailRepo(private val api: QookixApi, private val context: androi
                         // 统一走 optText（JSON null / 空白都当没有）。
                         val provider = rec.optText("source").orEmpty()
                         val projectId = rec.optText("project_id").orEmpty()
+                        val icon = rec.optText("icon")
+                        val authorsText = rec.optJSONArray("authors")?.let { a ->
+                            (0 until a.length())
+                                .mapNotNull { idx -> a.optString(idx).takeIf { it.isNotBlank() && it != "null" } }
+                                .take(2)
+                                .joinToString(", ")
+                        }
                         ContentUi(
                             rel = filename,
                             name = name.removeSuffix(".disabled"),
                             meta = buildString {
                                 val v = rec.optText("version")
                                 if (!v.isNullOrBlank()) append(v)
+                                if (!authorsText.isNullOrBlank()) {
+                                    if (isNotEmpty()) append(" · ")
+                                    append(authorsText)
+                                }
                                 val src = rec.optText("source")
                                 if (!src.isNullOrBlank() && src != "manual") {
                                     if (isNotEmpty()) append(" · ")
@@ -213,6 +224,7 @@ class InstanceDetailRepo(private val api: QookixApi, private val context: androi
                             provider = provider,
                             projectId = projectId,
                             versionId = rec.optText("version_id").orEmpty(),
+                            icon = icon,
                         )
                     }
                 },

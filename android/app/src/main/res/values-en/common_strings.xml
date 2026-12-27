@@ -86,7 +86,7 @@
     <string name="customctrl_wheel_middle">"Middle button"</string>
     <string name="customctrl_scene_gameplay">"Switch to gameplay controls"</string>
     <string name="customctrl_scene_menu">"Switch to GUI controls"</string>
-    <string name="profile_add_hint">"Add an account below to launch the game (offline accounts work too)"</string>
+    <string name="profile_add_hint">"Tap Add account on the right to launch the game (offline accounts work too)"</string>
     <string name="profile_add_account">"Add account"</string>
     <string name="profile_switch_account">"Switch account"</string>
     <string name="profile_account_offline">"Offline account"</string>

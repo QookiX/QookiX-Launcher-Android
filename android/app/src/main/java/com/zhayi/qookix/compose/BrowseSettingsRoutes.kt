@@ -888,7 +888,7 @@ internal fun BrowseRoute(
     openUrl: ((String) -> Unit)? = null,
     onRequestCreateInstance: (() -> Unit)? = null,
     /** 向顶栏注册自定义内容（搜索/筛选/排序/紧凑）。 */
-    onRegisterToolbar: ((@Composable () -> Unit)?) -> Unit = {},
+    onRegisterToolbar: ((@Composable () -> Unit)?) -> Unit = {}, onBackHandlerChanged: ((() -> Boolean)?) -> Unit = {},
     /** 宿主 Activity（读写内容中心的紧凑模式偏好）。 */
     activity: ComposeMainActivity? = null,
     /**
@@ -1115,7 +1115,9 @@ internal fun BrowseRoute(
         )
     }
     SideEffect {
-        onRegisterToolbar {
+        if (installTarget == null) {
+            onBackHandlerChanged(null)
+            onRegisterToolbar {
             AnimatedContent(
                 targetState = showingShimu,
                 modifier = Modifier.fillMaxWidth().clipToBounds(),
@@ -1134,79 +1136,62 @@ internal fun BrowseRoute(
             ) { isShimu ->
                 if (isShimu) shimuToolbarRef.value?.invoke() else browseToolbar()
             }
+            }
         }
     }
 
-    // 三个页签：发现 / 收藏 / 投影。投影来自拾木空间，数据集与另两个不同。
+    // 三个页签：发现 / 收藏 / 投影；点击卡片「安装」时在同外壳内平滑切到纯安装子页（保留侧栏、顶栏和壁纸）。
     val browseTabs = listOf(0, 1, 2)
     val selectedBrowseTab = if (showingShimu) 2 else if (showingFavorites) 1 else 0
     val browsePager = androidx.compose.foundation.pager.rememberPagerState(initialPage = selectedBrowseTab) { browseTabs.size }
-    Column(Modifier.fillMaxSize()) {
-        com.zhayi.qookix.compose.ui.QkTabRow(
-            labels = listOf(
-                stringResource(R.string.browse_discover),
-                stringResource(R.string.browse_favorites),
-                stringResource(R.string.browse_type_shimu),
-            ),
-            selectedIndex = selectedBrowseTab,
-            onSelect = { idx ->
-                showingShimu = idx == 2
-                if (idx < 2) showingFavorites = idx == 1
-            },
-            pagerState = browsePager,
-        )
-        QkTabContent(
-            tabs = browseTabs,
-            selected = selectedBrowseTab,
-            onSelect = { idx ->
-                showingShimu = idx == 2
-                if (idx < 2) showingFavorites = idx == 1
-            },
-            modifier = Modifier.weight(1f),
-            pagerState = browsePager,
-        ) { tab ->
-            if (tab == 2) {
-                com.zhayi.qookix.compose.pages.ShimuRoute(
-                    api = api,
-                    bridgeReady = ready,
-                    instances = instances,
-                    onOpenSchematic = onOpenSchematic,
-                    onOpenSchematicFile = onOpenSchematicFile,
-                    openUrl = openUrl ?: { },
-                    onRegisterToolbar = { content -> shimuToolbarRef.value = content },
-                    visible = selectedBrowseTab == 2,
-                )
-            } else {
-                val favoriteTab = tab == 1
-                BrowsePage(
-                    state = if (favoriteTab) favoritesState else state,
-                    showingFavorites = favoriteTab,
-                    emptyMessage = if (!favoriteTab) null
-                        else if (favorites.items.isEmpty()) R.string.browse_favorites_empty else R.string.browse_no_results,
-                    gridState = if (favoriteTab) favoritesGridState else gridState,
-                    onSearch = onSearch,
-                    onOpenProject = { p -> onOpenContent(p, if (favoriteTab) p.projectType else state.type) },
-                    onInstall = { p -> installTarget = ContentSelection(p, if (favoriteTab) p.projectType else state.type) },
-                    onLoadMore = { loadMore() },
-                    loadingMore = !favoriteTab && loadingMore,
-                    hasMore = !favoriteTab && hasMore,
-                )
+    AnimatedContent(
+        targetState = installTarget,
+        modifier = Modifier.fillMaxSize(),
+        transitionSpec = {
+            if (!QkMotionPolicy.animationsEnabled) EnterTransition.None togetherWith ExitTransition.None
+            else {
+                val dir = if (targetState != null) 1 else -1
+                (slideInHorizontally(QookiX.fastSpatialSpec()) { dir * it / 5 } + fadeIn(QookiX.fastEffectsSpec())) togetherWith
+                    (slideOutHorizontally(QookiX.fastEffectsSpec()) { -dir * it / 5 } + fadeOut(QookiX.fastEffectsSpec()))
+            }
+        },
+        label = "browseInstallPage",
+    ) { target ->
+        if (target != null) {
+            ContentInstallHost(
+                api = api, project = target.project, kind = target.kind,
+                onCreateTargetInstance = onRequestCreateInstance?.let { cb -> { installTarget = null; cb() } },
+                onRegisterToolbar = { if (installTarget == target) onRegisterToolbar(it) },
+                onBackHandlerChanged = { if (installTarget == target) onBackHandlerChanged(it) },
+                onDismiss = { installTarget = null },
+            )
+        } else Column(Modifier.fillMaxSize()) {
+            val onBrowseTab: (Int) -> Unit = { idx -> showingShimu = idx == 2; if (idx < 2) showingFavorites = idx == 1 }
+            com.zhayi.qookix.compose.ui.QkTabRow(
+                labels = listOf(stringResource(R.string.browse_discover), stringResource(R.string.browse_favorites), stringResource(R.string.browse_type_shimu)),
+                selectedIndex = selectedBrowseTab, onSelect = onBrowseTab, pagerState = browsePager,
+            )
+            QkTabContent(tabs = browseTabs, selected = selectedBrowseTab, onSelect = onBrowseTab, modifier = Modifier.weight(1f), pagerState = browsePager) { tab ->
+                if (tab == 2) {
+                    com.zhayi.qookix.compose.pages.ShimuRoute(
+                        api = api, bridgeReady = ready, instances = instances,
+                        onOpenSchematic = onOpenSchematic, onOpenSchematicFile = onOpenSchematicFile,
+                        openUrl = openUrl ?: { }, onRegisterToolbar = { content -> shimuToolbarRef.value = content }, visible = selectedBrowseTab == 2,
+                    )
+                } else {
+                    val favoriteTab = tab == 1
+                    BrowsePage(
+                        state = if (favoriteTab) favoritesState else state, showingFavorites = favoriteTab,
+                        emptyMessage = if (!favoriteTab) null else if (favorites.items.isEmpty()) R.string.browse_favorites_empty else R.string.browse_no_results,
+                        gridState = if (favoriteTab) favoritesGridState else gridState, onSearch = onSearch,
+                        onOpenProject = { p -> onOpenContent(p, if (favoriteTab) p.projectType else state.type) },
+                        onInstall = { p -> installTarget = ContentSelection(p, if (favoriteTab) p.projectType else state.type) },
+                        onLoadMore = { loadMore() }, loadingMore = !favoriteTab && loadingMore, hasMore = !favoriteTab && hasMore,
+                    )
+                }
             }
         }
     }
-
-    ContentInstallHost(
-        api = api,
-        project = installTarget?.project,
-        kind = installTarget?.kind ?: state.type,
-        onCreateTargetInstance = onRequestCreateInstance?.let { cb ->
-            {
-                installTarget = null
-                cb()
-            }
-        },
-        onDismiss = { installTarget = null },
-    )
 
     com.zhayi.qookix.compose.pages.BrowseFilterSheet(
         visible = filterOpen,

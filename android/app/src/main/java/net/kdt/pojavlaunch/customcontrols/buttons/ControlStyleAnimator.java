@@ -43,6 +43,7 @@ final class ControlStyleAnimator {
             return;
         }
 
+        cancel();
         if (curFill == fill && curOutline == outline && curText == text
                 && Math.abs(curStrokeDp - clampedStroke) < 0.01f
                 && radiiEqual(curRadii, targetRadii)) {
@@ -54,7 +55,6 @@ final class ControlStyleAnimator {
         final float[] r0 = curRadii.clone();
         final float[] rWork = new float[8];
 
-        cancel();
         animator = ValueAnimator.ofFloat(0f, 1f);
         animator.setDuration(DURATION_MS);
         animator.setInterpolator(EASE);

@@ -387,7 +387,7 @@ pub async fn launch_game(instance_id: &str, account: Option<&Account>) -> Result
                 jvm_args.extend(session.jvm_args.iter().cloned());
                 Some(session)
             }
-            _ => None,
+            other => { if let Some(acc) = other { jvm_args.extend(crate::offline_yggdrasil::prepare_for_account(acc, Path::new(&data_dir)).await); } None }
         };
 
         // 正版账号：启动前把 refresh_token 换成真正的 Minecraft access token。

@@ -37,11 +37,14 @@ public class CustomControlsActivity extends androidx.appcompat.app.AppCompatActi
 	public static final String EXTRA_LAYOUT = "layout";
 	/** 只读预览模式（导入布局时先给用户看一眼），菜单变成「就用这个 / 取消」。 */
 	public static final String EXTRA_PREVIEW = "preview";
+	/** 纯观看模式（社区市场预览）：禁用一切编辑与保存，按返回直接退出并清理临时文件。 */
+	public static final String EXTRA_VIEW_ONLY = "viewOnly";
 	/** 预览确认后要另存成的布局名（仅预览模式用）。 */
 	public static final String EXTRA_SAVE_AS = "saveAs";
 	public static final String EXTRA_IMPORT_RESULT = "controlImportResult";
 
 	private boolean mPreviewMode;
+	private boolean mViewOnly;
 	private String mSaveAsName;
 	private DrawerLayout mDrawerLayout;
 	private ListView mDrawerNavigationView;
@@ -54,6 +57,43 @@ public class CustomControlsActivity extends androidx.appcompat.app.AppCompatActi
 	private static final int ACTION_DEFAULT = 7;
 	private static final int ACTION_EXPORT = 8;
 	private static final int ACTION_EXIT = 9;
+
+	private java.util.List<com.zhayi.qookix.control.MenuEntry> buildViewOnlyMenu() {
+		java.util.List<com.zhayi.qookix.control.MenuEntry> out = new java.util.ArrayList<>();
+		out.add(new com.zhayi.qookix.control.MenuEntry(getString(R.string.layout_market_preview_btn), 0, true, -1));
+		out.add(new com.zhayi.qookix.control.MenuEntry(getString(R.string.layout_market_preview_layers), R.drawable.ic_qk_gamepad, false, ACTION_GROUPS));
+		out.add(new com.zhayi.qookix.control.MenuEntry(getString(R.string.qk_control_scene), R.drawable.ic_qk_sliders, false, ACTION_SCENE));
+		out.add(new com.zhayi.qookix.control.MenuEntry(getString(R.string.layout_market_preview_exit), R.drawable.ic_qk_close, false, ACTION_EXIT));
+		return out;
+	}
+
+	private void showViewOnlyLayersDialog() {
+		net.kdt.pojavlaunch.customcontrols.CustomControls controls = mControlLayout == null ? null : mControlLayout.getLayout();
+		if (controls == null || controls.mLayerDataList == null || controls.mLayerDataList.isEmpty()) {
+			android.widget.Toast.makeText(this, R.string.layout_market_preview_no_layers, android.widget.Toast.LENGTH_SHORT).show();
+			return;
+		}
+		int n = controls.mLayerDataList.size();
+		String[] names = new String[n];
+		String[] ids = new String[n];
+		boolean[] checked = new boolean[n];
+		for (int i = 0; i < n; i++) {
+			net.kdt.pojavlaunch.customcontrols.ControlLayerData layer = controls.mLayerDataList.get(i);
+			ids[i] = layer == null ? "" : (layer.id == null ? "" : layer.id);
+			String label = (layer == null || layer.name == null || layer.name.trim().isEmpty()) ? ids[i] : layer.name.trim();
+			names[i] = label;
+			checked[i] = mControlLayout.isGroupVisible(ids[i], layer == null || !layer.hide);
+		}
+		new androidx.appcompat.app.AlertDialog.Builder(this, R.style.QookixAlertDialog)
+				.setTitle(R.string.layout_market_preview_layers)
+				.setMultiChoiceItems(names, checked, (dialog, which, isChecked) -> {
+					if (!ids[which].isEmpty()) {
+						mControlLayout.setGroupVisible(ids[which], isChecked);
+					}
+				})
+				.setPositiveButton(R.string.qk_dialog_done, null)
+				.show();
+	}
 
 	private java.util.List<com.zhayi.qookix.control.MenuEntry> buildEditorMenu() {
 		java.util.List<com.zhayi.qookix.control.MenuEntry> items = new java.util.ArrayList<>();
@@ -127,8 +167,13 @@ public class CustomControlsActivity extends androidx.appcompat.app.AppCompatActi
 		getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
 			@Override
 			public void handleOnBackPressed() {
-				// 逐层退出：颜色选择器 → 属性面板 → 才问「要不要退出编辑器」
+				// 逐层退出：颜色选择器 → 属性面板 → 预览直接退出 / 编辑模式问是否保存
 				if (mControlLayout != null && mControlLayout.collapseEditLayers()) return;
+				if (mPreviewMode) {
+					discardTempLayout();
+					finish();
+					return;
+				}
 				mControlLayout.askToExit(CustomControlsActivity.this);
 			}
 		});
@@ -137,19 +182,27 @@ public class CustomControlsActivity extends androidx.appcompat.app.AppCompatActi
 				mDrawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
 
 				Intent extra = getIntent();
-				mPreviewMode = extra != null && extra.getBooleanExtra(EXTRA_PREVIEW, false);
+				mViewOnly = extra != null && extra.getBooleanExtra(EXTRA_VIEW_ONLY, false);
+				mPreviewMode = mViewOnly || (extra != null && extra.getBooleanExtra(EXTRA_PREVIEW, false));
 				mSaveAsName = extra == null ? null : extra.getStringExtra(EXTRA_SAVE_AS);
 
-				// 预览模式：只读 + 菜单换成「就用这个 / 取消」；否则是分组后的编辑器菜单。
+				if (mViewOnly && mappingHint != null) {
+					mappingHint.setVisibility(View.VISIBLE);
+					mappingHint.setText(R.string.layout_market_editor_preview_hint);
+				}
+
+				// 预览模式：只读；布局市场只读预览额外提供「切换层级 / 场景 / 退出预览」，普通导入预览为「就用这个 / 取消」。
 				mControlLayout.setModifiable(!mPreviewMode);
 				mControlLayout.setReadOnlyPreview(mPreviewMode);
-				final java.util.List<com.zhayi.qookix.control.MenuEntry> editorEntries = mPreviewMode ? null : buildEditorMenu();
+				final java.util.List<com.zhayi.qookix.control.MenuEntry> editorEntries = mViewOnly
+						? buildViewOnlyMenu()
+						: (mPreviewMode ? null : buildEditorMenu());
 				mDrawerNavigationView.setAdapter(new com.zhayi.qookix.control.QookixMenuAdapter(this,
-						mPreviewMode
+						(mPreviewMode && !mViewOnly)
 								? com.zhayi.qookix.control.QookixMenuAdapter.entriesOf(this, R.array.menu_customcontrol_preview, PREVIEW_MENU_ICONS)
 								: editorEntries));
 				mDrawerNavigationView.setOnItemClickListener((parent, view, position, id) -> {
-					if (mPreviewMode) {
+					if (mPreviewMode && !mViewOnly) {
 						// 0 = 就用这个（把临时文件另存为正式布局），1 = 取消
 						if (position == 0) confirmImportedLayout();
 						else { discardTempLayout(); finish(); }
@@ -157,6 +210,15 @@ public class CustomControlsActivity extends androidx.appcompat.app.AppCompatActi
 					}
 					com.zhayi.qookix.control.MenuEntry item = editorEntries.get(position);
 					if (item.isHeader()) return;
+					if (mViewOnly) {
+						switch (item.getId()) {
+							case ACTION_GROUPS: showViewOnlyLayersDialog(); break;
+							case ACTION_SCENE: ControlSceneDialog.show(mControlLayout); break;
+							case ACTION_EXIT: discardTempLayout(); finish(); break;
+						}
+						mDrawerLayout.closeDrawers();
+						return;
+					}
 					switch (item.getId()) {
 						case ACTION_ADD: showAddWidgetDialog(); break;
 						case ACTION_SCENE: ControlSceneDialog.show(mControlLayout); break;
@@ -240,8 +302,8 @@ public class CustomControlsActivity extends androidx.appcompat.app.AppCompatActi
 			File src = new File(Tools.CTRLMAP_PATH + "/" + mControlLayout.mLayoutFileName + ".json");
 			File dst = new File(Tools.CTRLMAP_PATH + "/" + mSaveAsName + ".json");
 			copyFile(src, dst);
-			// 源是临时文件（TMP_IMPORT 前缀），用完删掉，别留在目录里
-			if (src.getName().startsWith("TMP_IMPORT")) src.delete();
+			// 源是临时文件（TMP_IMPORT / TMP_PREVIEW 前缀），用完删掉，别留在目录里
+			if (src.getName().startsWith("TMP_IMPORT") || src.getName().startsWith("TMP_PREVIEW")) src.delete();
 			setResult(RESULT_OK);
 		} catch (IOException e) {
 			Tools.showError(this, e);
@@ -254,7 +316,7 @@ public class CustomControlsActivity extends androidx.appcompat.app.AppCompatActi
 	private void discardTempLayout() {
 		try {
 			File src = new File(Tools.CTRLMAP_PATH + "/" + mControlLayout.mLayoutFileName + ".json");
-			if (src.getName().startsWith("TMP_IMPORT")) src.delete();
+			if (src.getName().startsWith("TMP_IMPORT") || src.getName().startsWith("TMP_PREVIEW")) src.delete();
 		} catch (Throwable ignored) {
 		}
 	}

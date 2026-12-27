@@ -5,17 +5,23 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.zhayi.qookix.compose.motion.QkMotionPolicy
 import com.zhayi.qookix.compose.motion.QookiX
+import kotlinx.coroutines.delay
 
 /**
  * QookiX 设计 token（间距 / 圆角 / 动效）。
@@ -110,7 +116,30 @@ fun Modifier.qkPressable(
         return@composed this.clickable(enabled = enabled, onClick = onClick)
     }
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+    var pressed by remember { mutableStateOf(false) }
+    var pointerDown by remember { mutableStateOf(false) }
+    LaunchedEffect(interaction) {
+        try {
+            interaction.interactions.collect { ev ->
+                when (ev) {
+                    is PressInteraction.Press -> pressed = true
+                    is PressInteraction.Release, is PressInteraction.Cancel -> pressed = false
+                }
+            }
+        } finally {
+            pressed = false
+        }
+    }
+    // 防卡死兜底：LazyColumn 重排（animateItem）或 Pager 快速切换可能在 Press 后吞掉 Release/Cancel，
+    // 一旦屏幕上已无按压手指，短回弹后强制复位到 1.0，绝不永久停在 0.95 缩放。
+    LaunchedEffect(pressed, pointerDown, enabled) {
+        if (!enabled) {
+            pressed = false
+        } else if (pressed && !pointerDown) {
+            delay(140L)
+            if (!pointerDown) pressed = false
+        }
+    }
     val scale by animateFloatAsState(
         targetValue = if (pressed && enabled) QookiX.PRESS_SCALE else 1f,
         animationSpec = QookiX.pressSpec(),
@@ -121,10 +150,26 @@ fun Modifier.qkPressable(
             scaleX = scale
             scaleY = scale
         }
+        .pointerInput(Unit) {
+            try {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Final)
+                        pointerDown = event.changes.any { it.pressed }
+                    }
+                }
+            } finally {
+                pointerDown = false
+                pressed = false
+            }
+        }
         .clickable(
             interactionSource = interaction,
             indication = androidx.compose.foundation.LocalIndication.current,
             enabled = enabled,
-            onClick = onClick,
+            onClick = {
+                if (!pointerDown) pressed = false
+                onClick()
+            },
         )
 }

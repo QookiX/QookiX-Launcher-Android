@@ -1,6 +1,7 @@
 package com.zhayi.qookix.compose.pages
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,31 +12,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.res.stringResource
 import com.zhayi.qookix.R
 import com.zhayi.qookix.compose.theme.QkSpacing
 import com.zhayi.qookix.compose.ui.QkButton
@@ -43,21 +34,10 @@ import com.zhayi.qookix.compose.ui.QkButtonTone
 import com.zhayi.qookix.compose.ui.QkCard
 
 /**
- * 内容安装对话框（内容中心卡片上的「安装」）。
- *
- * ── 这是「装模组」的唯一路径 ──────────────────────────────────────────────
- * 之前完全没有它：内容中心的卡片只能「用浏览器打开项目页」，
- * 而 `install_content` 这条命令连 API 层都没有。
- * 用户从内容中心**装不了任何模组**。
- *
- * ── 与「下载游戏」的区别 ──────────────────────────────────────────────────
- * | | install_content（本对话框）| install_game |
- * |---|---|---|
- * | 作用 | 装模组/资源包/光影/整合包 | 下载游戏本体（jar + 库 + 素材）|
- * | 目标 | 实例（插件则是服务器）| 实例 |
- *
- * 主体区块（目标 / 筛选 / 版本 / 依赖）都在 `InstallPanel.kt` 里，
- * 详情页左栏的常驻面板用的是同一批 composable。
+ * 内容快速安装页（内容中心卡片直接点「安装」进入的纯安装子页）：
+ * - 复用启动器原生外壳（保留左侧导航栏、顶栏 `LauncherTopBar`、动态壁纸背景与 `QkFeedback` 提示条）；
+ * - 顶栏左箭头与系统返回统一收口回到内容列表，不遮挡侧边栏与顶栏；
+ * - 横屏双磨砂卡片左右分栏（左选目标/筛选/依赖，右选版本），竖屏单卡片可滚。
  */
 @Composable
 fun InstallDialog(
@@ -72,112 +52,64 @@ fun InstallDialog(
     onInstall: () -> Unit,
     /** 没有可用目标实例时，引导用户去新建一个（可选；null 表示宿主没提供，不显示按钮）。 */
     onCreateTargetInstance: (() -> Unit)? = null,
+    onRegisterToolbar: ((@Composable () -> Unit)?) -> Unit = {},
+    onBackHandlerChanged: ((() -> Boolean)?) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
-    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    val wide = configuration.screenWidthDp >= 600
-    Dialog(
-        // 安装中禁止返回/关闭，避免后台下载失去进度入口。
-        onDismissRequest = { if (!state.installing) onDismiss() },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            dismissOnBackPress = !state.installing,
-            dismissOnClickOutside = false,
-        ),
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.surface,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding(),
+    SideEffect {
+        onBackHandlerChanged {
+            if (!state.installing) onDismiss()
+            true
+        }
+        onRegisterToolbar {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs),
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = QkSpacing.sm, vertical = QkSpacing.xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs),
-                ) {
-                    IconButton(
-                        onClick = { if (!state.installing) onDismiss() },
-                        enabled = !state.installing,
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.install_cancel),
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = state.project.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (state.project.author.isNotBlank()) {
                         Text(
-                            text = state.project.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                            text = state.project.author,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (state.project.author.isNotBlank()) {
-                            Text(
-                                text = state.project.author,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
                     }
-                    InstallButton(state = state, onInstall = onInstall)
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                InstallButton(state = state, onInstall = onInstall)
+            }
+        }
+    }
 
-                if (wide) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .weight(0.42f)
-                                .fillMaxHeight()
-                                .verticalScroll(rememberScrollState())
-                                .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.md),
-                        ) {
-                            InstallTargets(
-                                state = state,
-                                onSelectInstance = onSelectInstance,
-                                onSelectServer = onSelectServer,
-                                onCreateTargetInstance = onCreateTargetInstance,
-                            )
-                            InstallFilters(
-                                state = state,
-                                onTypeFilterChange = onTypeFilterChange,
-                                onGameFilterChange = onGameFilterChange,
-                            )
-                            InstallExtras(state = state, onOpenDependency = onOpenDependency)
-                        }
-                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                        Column(
-                            modifier = Modifier
-                                .weight(0.58f)
-                                .fillMaxHeight()
-                                .verticalScroll(rememberScrollState())
-                                .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.md),
-                        ) {
-                            InstallVersionList(state = state, onSelectVersion = onSelectVersion)
-                        }
-                    }
-                } else {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.sm),
+    ) {
+        val wide = maxWidth >= 560.dp
+        if (wide) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(QkSpacing.md),
+            ) {
+                QkCard(
+                    modifier = Modifier.weight(0.42f).fillMaxHeight(),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
                     Column(
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = QkSpacing.lg, vertical = QkSpacing.md),
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
                     ) {
                         InstallTargets(
                             state = state,
@@ -190,16 +122,54 @@ fun InstallDialog(
                             onTypeFilterChange = onTypeFilterChange,
                             onGameFilterChange = onGameFilterChange,
                         )
-                        InstallVersionList(state = state, onSelectVersion = onSelectVersion)
                         InstallExtras(state = state, onOpenDependency = onOpenDependency)
                     }
+                }
+                QkCard(
+                    modifier = Modifier.weight(0.58f).fillMaxHeight(),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        InstallVersionList(state = state, onSelectVersion = onSelectVersion)
+                    }
+                }
+            }
+        } else {
+            QkCard(
+                modifier = Modifier.fillMaxSize(),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    InstallTargets(
+                        state = state,
+                        onSelectInstance = onSelectInstance,
+                        onSelectServer = onSelectServer,
+                        onCreateTargetInstance = onCreateTargetInstance,
+                    )
+                    InstallFilters(
+                        state = state,
+                        onTypeFilterChange = onTypeFilterChange,
+                        onGameFilterChange = onGameFilterChange,
+                    )
+                    InstallVersionList(state = state, onSelectVersion = onSelectVersion)
+                    InstallExtras(state = state, onOpenDependency = onOpenDependency)
                 }
             }
         }
     }
 }
 
-/** 安装按钮（对话框的 confirmButton；详情页顶栏用的是 [ContentInstallHandle]）。 */
+/** 安装按钮（快速安装页顶栏 / 详情页顶栏共用）。 */
 @Composable
 fun InstallButton(state: InstallUiState, onInstall: () -> Unit, modifier: Modifier = Modifier) {
     QkButton(

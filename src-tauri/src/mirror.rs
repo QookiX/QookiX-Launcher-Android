@@ -63,10 +63,9 @@ const MCIM_PREFIXES: [&str; 3] = [
 ///
 /// ⚠️ 这些都是**第三方社区服务**，可用性不受我们控制；Auto 模式下候选链最后一条
 /// 永远是官方，镜像全挂时最坏只多几次连接超时，下载仍会走官方完成。
-pub const GITHUB_MIRRORS: [&str; 3] = [
-    "https://ghfast.top/",
+pub const GITHUB_MIRRORS: [&str; 2] = [
     "https://gh-proxy.org/",
-    "https://cors.isteed.cc/",
+    "https://ghfast.top/",
 ];
 
 /// 自定义 GitHub 镜像数量上限，避免 settings.json 被塞进无限长候选链。

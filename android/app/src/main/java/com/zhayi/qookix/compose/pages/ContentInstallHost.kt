@@ -57,6 +57,7 @@ fun ContentInstallHost(
     inline: Boolean = false,
     /** 详情页顶栏的安装按钮用（内联模式下由宿主接管点击）。 */
     handle: ContentInstallHandle? = null,
+    onRegisterToolbar: ((@Composable () -> Unit)?) -> Unit = {}, onBackHandlerChanged: ((() -> Boolean)?) -> Unit = {},
     modifier: Modifier = Modifier,
     onDismiss: () -> Unit,
 ) {
@@ -479,6 +480,7 @@ fun ContentInstallHost(
             onTranslate = onTranslate,
             onInstall = { startInstall() },
             onCreateTargetInstance = onCreateTargetInstance,
+            onRegisterToolbar = onRegisterToolbar, onBackHandlerChanged = onBackHandlerChanged,
             onDismiss = onDismiss,
         )
     }

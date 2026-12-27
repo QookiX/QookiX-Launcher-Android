@@ -328,7 +328,12 @@ fun QkDialog(
     textContentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     properties: DialogProperties = DialogProperties(),
 ) {
-    val maxDialogHeight = (LocalConfiguration.current.screenHeightDp * 0.9f).dp
+    val cfg = LocalConfiguration.current
+    val compactHeight = cfg.screenHeightDp < 480
+    val maxDialogHeight = (cfg.screenHeightDp * 0.9f).dp
+    val outerPad = if (compactHeight) QkSpacing.md else QkSpacing.xl
+    val headGap = if (compactHeight) QkSpacing.sm else QkSpacing.md
+    val bodyGap = if (compactHeight) QkSpacing.md else QkSpacing.xl
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = properties,
@@ -345,7 +350,7 @@ fun QkDialog(
         ) {
             Column(
                 modifier = Modifier
-                    .padding(QkSpacing.xl)
+                    .padding(outerPad)
                     .animateContentSize(animationSpec = QookiX.layoutSpec()),
             ) {
                 if (icon != null) {
@@ -353,16 +358,16 @@ fun QkDialog(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = QkSpacing.md),
+                                .padding(bottom = headGap),
                             contentAlignment = Alignment.Center,
                         ) { icon() }
                     }
                 }
                 if (title != null) {
                     CompositionLocalProvider(LocalContentColor provides titleContentColor) {
-                        ProvideTextStyle(MaterialTheme.typography.headlineSmall) {
+                        ProvideTextStyle(if (compactHeight) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall) {
                             Box(
-                                modifier = Modifier.padding(bottom = QkSpacing.md),
+                                modifier = Modifier.padding(bottom = headGap),
                                 contentAlignment = if (icon != null) Alignment.Center else Alignment.CenterStart,
                             ) { title() }
                         }
@@ -374,7 +379,7 @@ fun QkDialog(
                             Box(
                                 modifier = Modifier
                                     .weight(weight = 1f, fill = false)
-                                    .padding(bottom = QkSpacing.xl),
+                                    .padding(bottom = bodyGap),
                             ) { text() }
                         }
                     }

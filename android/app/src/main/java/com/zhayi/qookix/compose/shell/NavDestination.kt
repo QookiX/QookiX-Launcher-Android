@@ -201,6 +201,13 @@ enum class NavDestination(
         selectedIcon = Icons.Filled.GridView,
         unselectedIcon = Icons.Outlined.GridView,
     ),
+    /** 社区按键布局市场与投稿页（从实例详情「按键」页进入）。 */
+    LayoutMarket(
+        route = "layout-market",
+        labelRes = R.string.layout_market_title,
+        selectedIcon = Icons.Filled.GridView,
+        unselectedIcon = Icons.Outlined.GridView,
+    ),
     ;
 
     companion object {
@@ -230,6 +237,7 @@ fun NavDestination.rootTab(): NavDestination = when (this) {
     NavDestination.CreateInstance,
     NavDestination.InstanceDetail,
     NavDestination.SchematicPreview,
+    NavDestination.LayoutMarket,
     -> NavDestination.Instances
 
     NavDestination.Browse,

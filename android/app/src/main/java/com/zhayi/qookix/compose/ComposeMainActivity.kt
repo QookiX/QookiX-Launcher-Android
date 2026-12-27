@@ -48,6 +48,7 @@ import com.zhayi.qookix.tauri.TauriBridge
 import android.content.Intent
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.kdt.pojavlaunch.CustomControlsActivity
+import net.kdt.pojavlaunch.Tools
 import net.kdt.pojavlaunch.customcontrols.LayoutConverter
 
 /**
@@ -281,6 +282,7 @@ class ComposeMainActivity : ComponentActivity() {
         LauncherPreferences.DEFAULT_PREF =
             getSharedPreferences("launcher_preferences", MODE_PRIVATE)
         LauncherPreferences.loadPreferences(this)
+        com.zhayi.qookix.ControlLayoutSeed.ensure(this)
         // ── 以下三项在 MainActivity 里就有，迁移时漏了（2026-10-17 系统核对补回）──
         //
         // 1) 通知权限：Android 13+ 不申请就没有通知栏权限 →
@@ -1295,6 +1297,7 @@ class ComposeMainActivity : ComponentActivity() {
     }
 
     private fun stageControlLayout(text: String, filename: String?): String {
+        if (Tools.currentDisplayMetrics == null) Tools.getDisplayMetrics(this)
         val source = JSONObject(text.trimStart('\uFEFF'))
         val converted = if (source.has("version") && source.optJSONArray("mControlDataList") != null) null
             else com.zhayi.qookix.control.ForeignControlLayout(resources.displayMetrics).convert(source)
@@ -1574,8 +1577,8 @@ private fun LauncherRoot(bridge: RustBridge, activity: ComposeMainActivity) {
 
             fun parentOf(dest: NavDestination): NavDestination? = when (dest) {
                 NavDestination.CreateInstance, NavDestination.InstanceDetail -> NavDestination.Instances
-                // 投影预览是从实例文件页点进来的，返回就回实例详情
-                NavDestination.SchematicPreview -> NavDestination.InstanceDetail
+                // 投影预览与按键布局市场都是从实例详情点进来的，返回就回实例详情
+                NavDestination.SchematicPreview, NavDestination.LayoutMarket -> NavDestination.InstanceDetail
                 NavDestination.ServerDetail, NavDestination.ServerCreate,
                 NavDestination.Frp, NavDestination.FrpRooms -> NavDestination.Multiplayer
                 NavDestination.Skins, NavDestination.News,
@@ -1663,8 +1666,8 @@ private fun LauncherRoot(bridge: RustBridge, activity: ComposeMainActivity) {
                     }
                     Unit
                 }).takeIf {
-                    current !in NavDestination.bottomBar &&
-                        (innerBack != null || backStack.isNotEmpty() || parentOf(current) != null)
+                    innerBack != null ||
+                        (current !in NavDestination.bottomBar && (backStack.isNotEmpty() || parentOf(current) != null))
                 },
             ) {
                 PageHost(

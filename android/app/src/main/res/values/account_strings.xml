@@ -191,6 +191,8 @@
     <string name="account_add_offline">添加离线账号</string>
     <string name="account_ms_login">添加 Microsoft 账户</string>
     <string name="account_add_skin_server">添加皮肤站账号</string>
+    <string name="account_add_choose_title">添加游戏账号</string>
+    <string name="account_add_choose_skin_sub">LittleSkin 或自定义皮肤站</string>
     <string name="account_skin_server_littleskin">LittleSkin</string>
     <string name="account_skin_server_custom">自定义皮肤站</string>
     <string name="account_skin_server_url">Yggdrasil API 地址（HTTPS）</string>

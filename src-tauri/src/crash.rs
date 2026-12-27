@@ -823,6 +823,7 @@ const KEYWORD_BLACKLIST: &[&str] = &[
     "fabric", "loader", "game", "knot", "launch", "mixin", "mixins", "spongepowered", "injection",
     "transformer", "transformers", "electronwill", "nightconfig", "mumfrey", "lwjgl", "glfw",
     "stb", "jemalloc", "natives", "library", "libraries", "bootstrap", "kotori", "modernui",
+    "blaze3d", "opengl", "vulkan", "graphics", "sdl", "sdl3", "openal", "glfw3",
     "core", "common", "config", "compat", "api", "impl", "lib", "main", "mod", "mods", "helper",
     "util", "utils", "base", "fake", "fakes", "init", "preinit", "preload", "setup", "script",
     "scripts", "handler", "handlers", "events", "listener", "listeners", "manager",
@@ -1019,14 +1020,9 @@ fn parse_mod_lines(text: &str) -> Vec<String> {
 fn keywords_from_stacktrace(frames: &[String]) -> Vec<String> {
     let mut words: Vec<String> = Vec::new();
     for frame in frames {
-        let method_part = frame
-            .trim_start()
-            .strip_prefix("at ")
-            .unwrap_or(frame)
-            .split('(')
-            .next()
-            .unwrap_or("");
-        let method_part = method_part.replace('$', ".");
+        let method_part = frame.trim_start().strip_prefix("at ").unwrap_or(frame).split('(').next().unwrap_or("");
+        // 剥掉 Java 9+ / Fabric knot// / ModLauncher 前缀，避免误判为模组关键词
+        let method_part = method_part.rsplit('/').next().unwrap_or(method_part).replace('$', ".");
         let segments: Vec<&str> = method_part.split('.').collect();
         let pkg = &segments[..segments.len().saturating_sub(1)];
         for seg in pkg.iter().take(4) {

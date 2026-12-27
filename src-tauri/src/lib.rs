@@ -32,6 +32,8 @@ mod download_publish;
 mod java;
 mod accounts;
 mod yggdrasil;
+mod offline_yggdrasil;
+mod mod_meta;
 mod offline_uuid;
 mod native_cleanup;
 mod modpack;
