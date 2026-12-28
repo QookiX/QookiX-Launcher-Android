@@ -59,7 +59,6 @@ mod server_players;
 mod server_backup;
 /// 服务端崩溃报告汇总（`crash-reports/` + `hs_err_pid*.log`）。
 mod server_crash;
-mod server_core_verify;
 mod instance_files;
 mod rcon;
 mod crash;
