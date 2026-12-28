@@ -1596,7 +1596,8 @@ private fun CrashTab(
                         ?.lineSequence()?.toList()?.takeLast(100)?.joinToString("\n")
                         .orEmpty()
                     val memMb = deviceMemoryMb(aiContext)
-                    val modCount = state.content.count { it.rel.startsWith("mods/") }
+                    val modCount = state.contentKinds.firstOrNull { it.id == "mod" }?.count?.takeIf { it > 0 }
+                        ?: if (state.contentKind == "mod") state.content.size else 0
                     aiScope.launch {
                         try {
                             val parts = state.subtitle.split(" · ")

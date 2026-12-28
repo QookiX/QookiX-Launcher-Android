@@ -6,9 +6,6 @@ body:
   - type: markdown
     attributes:
       value: |
-        先看一眼 [KNOWN_ISSUES.md](https://github.com/QookiX/QookiX-Launcher-Android/blob/master/KNOWN_ISSUES.md)，
-        有些问题（16 KB 页设备、CurseForge 需要自配 Key、陶瓦联机与系统 VPN 冲突）在那里已有说明。
-
         **没有日志的崩溃类问题基本无法定位** —— 下面是取日志的方法：
         `设置 → 关于 → 日志`，点「另存为」存成 txt；崩溃类问题再附上
         `实例 → 日志` 里的启动日志（同样支持另存为）。
@@ -84,7 +81,5 @@ body:
     attributes:
       label: 提交前确认
       options:
-        - label: 我看过 KNOWN_ISSUES.md，这个问题不在里面
-          required: true
         - label: 我已经升级到最新 Release 试过
           required: true

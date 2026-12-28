@@ -106,8 +106,8 @@
 | `libunpack200.so` | OpenJDK（JRE 内工具） | GPL-2.0 with Classpath Exception |
 
 > 注意：上表中的上游预编译库多数仍是 **4 KB 页对齐**（`PT_LOAD.p_align = 0x1000`），
-> Android 15+ 的 16 KB 页设备上可能无法 dlopen。**逐库的实测对齐情况**见
-> [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md) 的「16 KB 页设备」一节。
+> Android 16+ 上通过 `android:pageSizeCompat="enabled"` 走兼容模式运行；CI 构建时会输出warning列表。
+>
 >
 > 本项目自建的原生库都已按 16 KB 编译：`libqookix_lib.so`（Rust，
 > `-Wl,-z,max-page-size=16384`，CI 会校验 PT_LOAD 对齐）与
@@ -161,10 +161,10 @@ LGPL 义务的履行方式与其他 LGPL 组件一致：**以独立 `.so` 形式
   > 1. 您的程序通过打包的方式包含本作品未经修改的二进制形式，而没有静态或动态地链接到本作品；或
   > 2. 您的程序通过本作品提供的进程间通信接口（如 HTTP API）与未经修改的本作品应用程序进行交互，
   >    且在您的程序用户界面明显处标识了本作品的版权信息。
-- **集成方式（我们采用第 2 条）**：
+- **集成方式（独立进程 + HTTP IPC，第 2 条适用边界建议与上游再确认）**：
   - Android 版把上游发布的**未经修改**的 `terracotta-<版本>-android-arm64v8a.so`
     原样打包进 `jniLibs/arm64-v8a/libterracotta.so`；
-  - 该库**仅在独立的 `:tunnel` 进程中加载**（`TerracottaTunnelService.kt`），
+  - 该库**仅在独立的 `:tunnel` 进程中**通过 `System.loadLibrary("terracotta")` 与 JNI `TerracottaAndroidAPI.initialize` 加载（并非 `execve` 独立可执行文件，见 `TerracottaTunnelService.kt`）；
     启动器主进程**不加载、不链接**它，只通过 `127.0.0.1` 上的 HTTP 接口通信
     （见 `src-tauri/src/terracotta.rs`）；
   - 界面署名见「多人游戏 → 陶瓦联机」卡片底部，以及本页。
@@ -205,3 +205,16 @@ LGPL 义务的履行方式与其他 LGPL 组件一致：**以独立 `.so` 形式
   （1.9 MB，打包进 APK 随包分发，未做子集化）。
 - **与 GPL-3.0 的兼容性**：✔ OFL-1.1 属宽松许可，允许随 GPL 程序分发，
   只需保留版权与许可声明。
+
+## 参考项目、格式兼容与外部服务说明
+
+以下项目/服务在 `README.md` 致谢或功能说明中被提及，但**未复制其源码或随包分发其二进制/素材资源**：
+
+| 项目 / 服务 | 用途与集成方式 |
+|---|---|
+| [Fold Craft Launcher (FCL)](https://github.com/FCL-Team/FoldCraftLauncher) | 仅参考功能交互并实现其按键布局与游戏目录的格式兼容导入（自行编写解析代码），未复制源码或资源 |
+| [Zalith Launcher 2 (ZL2)](https://github.com/ZalithLauncher/ZalithLauncher2) | 仅参考功能设计并实现其按键布局与游戏目录的格式兼容导入（自行编写解析代码），未复制源码或资源 |
+| [Minexa](https://github.com/lovehutaocute/Minexa) | 手机开服体验参考，未复制源码或资源 |
+| 拾木空间 | 用户主动操作时通过网络接口对接其公开/授权服务 |
+| [mclo.gs](https://mclo.gs) | 日志一键脱敏上传时通过其公开 HTTP API 提交日志并返回分享链接 |
+| `QookiX-Launcher-Android-Layouts` | 本项目独立的开源社区按键布局仓库，按仓库内对应声明提供 |

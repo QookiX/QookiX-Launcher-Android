@@ -599,20 +599,20 @@ pub extern "C" fn Java_com_zhayi_qookix_services_ServerService_nativeStart(
         let _ = IPC_DEBUG.set(work.join("ipc-debug.log"));
         dbg_log(&format!("nativeStart: {} / {}", spec.id, spec.jar));
 
-        // 落盘诊断：`tracing::error!` 在本项目**没有接到日志文件/logcat**，
-        // 所以 rc=-3 这类失败在真机上完全无迹可寻。这里改用 log_line 落盘。
         let jar_path = Path::new(&spec.jar);
-        // 双通道：log_line 落文件 + println 进 logcat
-        //（`:server` 进程的 tracing 没接到 logcat，只能靠 println!）
         let diag = format!(
             "[server] nativeStart: id={} jar={} 存在={} 大小={}",
-            spec.id,
-            spec.jar,
-            jar_path.exists(),
+            spec.id, spec.jar, jar_path.exists(),
             std::fs::metadata(jar_path).map(|m| m.len()).unwrap_or(0)
         );
         crate::util::log_line(&diag);
         println!("{diag}");
+        if let Err(err) = crate::servers::verify_core_sha256(jar_path) {
+            let msg = format!("[server] 核心哈希校验失败，拒绝启动：{err}");
+            crate::util::log_line(&msg); println!("{msg}");
+            let _ = std::fs::write(work.join("launch-error.txt"), format!("{err}\n"));
+            return -5;
+        }
 
         let main_class = match read_main_class(jar_path) {
             Some(m) => m,

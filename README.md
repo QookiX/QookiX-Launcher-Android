@@ -12,11 +12,11 @@
 [![License](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Android%207.0%2B%20arm64%20%7C%20x86__64-3ddc84.svg)](#下载与安装)
 
-[Releases](https://github.com/QookiX/QookiX-Launcher-Android/releases) · [已知问题](KNOWN_ISSUES.md) · [桌面端](https://github.com/weimosheng/QookiX-Launcher) · [官网](https://www.qookix.cn/)
+[Releases](https://github.com/QookiX/QookiX-Launcher-Android/releases) · [桌面端](https://github.com/weimosheng/QookiX-Launcher) · [官网](https://www.qookix.cn/)
 
 </div>
 
-目前还是 **Beta** 阶段。建实例、装加载器、进游戏、联机和本地开服这些主流程在真机上已经跑通，但安卓机型和 ROM 差异比较大，装之前建议先看 [KNOWN_ISSUES.md](KNOWN_ISSUES.md)。遇到问题请在 [Issues](https://github.com/QookiX/QookiX-Launcher-Android/issues) 按[模板](.github/ISSUE_TEMPLATE/bug_report.yml)附上机型、系统版本、渲染器和日志。
+目前还是 **Beta** 阶段。建实例、装加载器、进游戏、联机和本地开服这些主流程在真机上已经跑通，遇到问题请在 [Issues](https://github.com/QookiX/QookiX-Launcher-Android/issues) 按[模板](.github/ISSUE_TEMPLATE/bug_report.yml)附上机型、系统版本、渲染器和日志。
 
 ## 下载与安装
 
@@ -69,4 +69,18 @@ cd android && ./gradlew :app:testArm64DebugUnitTest
 
 - **同类启动器**：[PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher)、[Zalith Launcher 2](https://github.com/ZalithLauncher/ZalithLauncher2)、[Fold Craft Launcher](https://github.com/FCL-Team/FoldCraftLauncher)、[PCL2](https://github.com/Hex-Dragon/PCL2)、[HMCL](https://github.com/HMCL-dev/HMCL)、[Axolotl Launcher](https://github.com/Mystic-Stars/Axolotl)、[Minexa](https://github.com/lovehutaocute/Minexa)
 - **许可与组件**：本项目主体以 **GPL-3.0** 发布（见 [`LICENSE`](LICENSE)）。来自 PojavLauncher 的部分与 `libpojavexec.so` 遵循 **LGPL-3.0**（见 [`LICENSE-LGPL-3.0.txt`](LICENSE-LGPL-3.0.txt)），以独立动态库形式分发，支持自行替换后重打包；MobileGlues 修改版遵循 **LGPL-2.1**；陶瓦联机（[Terracotta](https://github.com/burningtnt/Terracotta)）与 frpc 均作为独立程序调用。完整组件与逐文件来源见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
-- **合规说明**：本项目为独立第三方开源软件，与 Mojang、Microsoft、Modrinth、CurseForge 等无隶属关系。启动器不托管任何游戏文件，也不提供绕过正版验证的功能（离线与外置皮肤站登录仅适用于单机、局域网或允许非正版登录的服务器）；账号令牌仅保存在本机，无广告、无遥测，软件按「原样」提供。
+- **合规说明**：本项目为独立第三方开源软件，与 Mojang、Microsoft、Modrinth、CurseForge 等无隶属关系。启动器不托管任何游戏文件，也不提供绕过正版验证的功能（离线与外置皮肤站登录仅适用于单机、局域网或允许非正版登录的服务器）；微软与外置皮肤站账号令牌仅保存在本机，无广告、无行为埋点/遥测，软件按「原样」提供。
+
+## 联网行为与隐私说明
+
+除游戏下载、版本清单与 Modrinth / CurseForge 等常规只读请求外，仅在用户主动触发对应功能时向外部或 QookiX 服务发送数据：
+
+| 功能 | 上传内容 | 存储位置 | 如何删除 |
+|---|---|---|---|
+| QookiX 账号与云同步 | 账号信息、用户主动同步的设置/收藏/存档包 | `service.qookix.cn` | 在账号设置退出或联系站方注销/删除 |
+| 布局市场投稿与 AI 初审 | 布局 JSON、名称/描述/分类、可选机型与分辨率、绑定的 GitHub 账号 | 投稿记录与审核结果存 `service.qookix.cn`；审核通过并合并后公开于 GitHub 布局仓库 | 「我的投稿」可撤回/删除（服务端留存审核归档）；已合并的布局可在 GitHub 提 Issue/PR 请求移除 |
+| AI 崩溃诊断 | 脱敏后的崩溃报告（截断 12 KB）、日志尾部（截断 8 KB）、MC 版本/加载器/内存/模组数 | 发送至 `service.qookix.cn` 转发模型推理 | 仅按次请求使用 |
+| 日志一键上传（mclo.gs） | 脱敏后的启动/崩溃日志 | 第三方 `mclo.gs`（生成分享链接） | 按 `mclo.gs` 自身保留策略自动过期 |
+| 模组简介翻译 | 待翻译的项目简介文本 | `service.qookix.cn` 翻译缓存 | 仅含公开项目文本，无个人数据 |
+| CurseForge 服务 Key 下发 | 已登录的 QookiX 账号令牌（鉴权用） | 仅下发客户端运行时 Key，不落盘个人数据 | 退出 QookiX 账号即可停止 |
+| 拾木空间 | 按用户操作调用拾木空间公开/授权接口 | 拾木空间服务端 | 按拾木空间账号策略处理 |

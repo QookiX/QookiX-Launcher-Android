@@ -156,7 +156,7 @@ class RustBridge(@Suppress("UNUSED_PARAMETER") activity: Activity?) {
             timeoutTask = task
             main.postDelayed(task, timeoutMs)
         }
-        Thread {
+        invokePool.execute {
             val result = runCatching {
                 val raw = TauriBridge.nativeInvoke(cmd, payload)
                 val o = JSONObject(raw)
@@ -180,7 +180,7 @@ class RustBridge(@Suppress("UNUSED_PARAMETER") activity: Activity?) {
                 Log.i(TAG, "← $cmd 返回（${payload.length}B 请求）")
             }
             deliver(result)
-        }.start()
+        }
     }
 
     /** 一次事件订阅的句柄。见 [listen] / [unlisten]。 */
@@ -189,12 +189,15 @@ class RustBridge(@Suppress("UNUSED_PARAMETER") activity: Activity?) {
         internal val handler: (String) -> Unit,
     )
 
+    private val ownedSubscriptions =
+        java.util.Collections.synchronizedList(mutableListOf<Subscription>())
+
     /** 订阅 Rust 事件（走 JNI 静态表，见 companion 的 [deliverEvent]）。 */
     fun listen(event: String, onPayload: (String) -> Unit): Subscription {
         globalHandlers
             .getOrPut(event) { java.util.Collections.synchronizedList(mutableListOf()) }
             .add(onPayload)
-        return Subscription(event, onPayload)
+        return Subscription(event, onPayload).also { ownedSubscriptions.add(it) }
     }
 
     /**
@@ -205,6 +208,7 @@ class RustBridge(@Suppress("UNUSED_PARAMETER") activity: Activity?) {
      * （2026-10-25 审查发现）。现在只按句柄移除自己那一个。
      */
     fun unlisten(sub: Subscription) {
+        ownedSubscriptions.remove(sub)
         val list = globalHandlers[sub.event] ?: return
         list.removeAll { it === sub.handler }
         if (list.isEmpty()) globalHandlers.remove(sub.event)
@@ -218,11 +222,19 @@ class RustBridge(@Suppress("UNUSED_PARAMETER") activity: Activity?) {
     fun destroy() {
         cancelPoll()
         ready = false
-        globalHandlers.clear()
+        val snapshot = synchronized(ownedSubscriptions) {
+            ownedSubscriptions.toList().also { ownedSubscriptions.clear() }
+        }
+        snapshot.forEach { unlisten(it) }
     }
 
     companion object {
         private const val TAG = "RustBridge"
+        private val workerSeq = java.util.concurrent.atomic.AtomicInteger(1)
+        private val invokePool: java.util.concurrent.ExecutorService =
+            java.util.concurrent.Executors.newCachedThreadPool { r ->
+                Thread(r, "qk-rust-${workerSeq.getAndIncrement()}").apply { isDaemon = true }
+            }
 
         /**
          * 普通命令的超时上限。

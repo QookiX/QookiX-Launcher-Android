@@ -147,7 +147,13 @@ pub extern "C" fn Java_com_zhayi_qookix_tauri_TauriBridge_nativeInvoke(
             .or_else(|| e.downcast_ref::<String>().cloned())
             .unwrap_or_else(|| "unknown panic".to_string());
         tracing::error!("nativeInvoke panic: {msg}");
-        format!(r#"{{"ok":false,"error":"nativeInvoke panic: {}"}}"#, msg.replace('"', "'"))
+        serde_json::json!({
+            "ok": false,
+            "error": format!("nativeInvoke panic: {msg}"),
+            "code": "internal_panic",
+            "retryable": false,
+        })
+        .to_string()
     });
 
     env.new_string(result)

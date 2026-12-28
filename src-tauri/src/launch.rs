@@ -1495,16 +1495,10 @@ fn renderer_gl_lib(renderer: &str) -> &'static str {
     }
 }
 
-/// 渲染器库是否可得：随包目录（APK 解出的 natives）或渲染器插件目录任一存在即可。
+/// 渲染器库是否可得（存在性 + dlopen 实测，失败时写原因并回退 GL4ES）。
 #[cfg(target_os = "android")]
 fn renderer_available(data_dir: &str, bundled_dir: &str, renderer: &str) -> bool {
-    let gl_file = renderer_gl_lib(renderer);
-    if Path::new(bundled_dir).join(gl_file).exists() {
-        return true;
-    }
-    crate::plugin::renderer_libs_dir(data_dir, renderer_plugin_key(renderer))
-        .map(|d| d.join(gl_file).exists())
-        .unwrap_or(false)
+    crate::renderer_probe::check_renderer_available(data_dir, bundled_dir, renderer, renderer_plugin_key(renderer), renderer_gl_lib(renderer))
 }
 
 /// 给 MobileGlues 准备可写的配置目录，返回给 `MG_DIR_PATH` 用的路径。

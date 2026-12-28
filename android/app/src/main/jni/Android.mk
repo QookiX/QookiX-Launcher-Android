@@ -7,7 +7,7 @@ HERE_PATH := $(LOCAL_PATH)
 # NDK 默认按 4 KB 页对齐（PT_LOAD.p_align = 0x1000）。在 16 KB 页设备上
 # dlopen 这样的 .so 会直接失败（`has invalid ELF alignment`）。
 # 这个项目里**我们自己编译**的三个库都必须带下面这个链接参数；
-# 随包分发的上游预编译库（GL4ES / Mesa / LWJGL…）仍是 4 KB，见 KNOWN_ISSUES.md。
+# 随包分发的上游预编译库（GL4ES / Mesa / LWJGL…）仍有部分为 4 KB 对齐。
 # ============================================================================
 PAGE_ALIGN_LDFLAGS := -Wl,-z,max-page-size=16384
 

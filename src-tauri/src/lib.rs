@@ -59,6 +59,7 @@ mod server_players;
 mod server_backup;
 /// 服务端崩溃报告汇总（`crash-reports/` + `hs_err_pid*.log`）。
 mod server_crash;
+mod server_core_verify;
 mod instance_files;
 mod rcon;
 mod crash;
@@ -71,6 +72,7 @@ mod preview_sessions;
 mod schematic_resources;
 mod cloud_sync;
 mod renderer_health;
+mod renderer_probe;
 /// 按 MC 版本挑默认渲染器（1.21.x 的 GL4ES 崩溃判断）。
 mod renderer_pick;
 mod storage;

@@ -200,6 +200,13 @@ jobs:
               fail=1
             fi
           done
+          # 审计全部随包 prebuilt .so（已知上游 4KB 库先发 warning 追踪，自建库仍硬拦）
+          for f in $(find android/app/src/main/jniLibs -type f -name "*.so" | sort); do
+            bad=$($READELF -l "$f" | awk '$1=="LOAD" && $NF!="0x4000" {print}')
+            if [ -n "$bad" ]; then
+              echo "::warning file=$f::预编译 .so 存在非 16KB 对齐的 LOAD 段（待上游重建）：$bad"
+            fi
+          done
           exit $fail
 
       # ⚠️ 2026-11-08：wrapper 自己下载 gradle 发行包会超时（services.gradle.org 与

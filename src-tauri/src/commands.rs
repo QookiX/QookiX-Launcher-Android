@@ -189,14 +189,12 @@ pub fn native_invoke(cmd: &str, payload: &str) -> String {
     // ⚠️ 2026-10-25 诊断：导入卡死时用来判断命令到底有没有进 Rust。
     crate::util::log_line(&format!("[native] 进入 {cmd}（{}B）", payload.len()));
 
-    // 参数按需取：解析失败就当空对象（有些命令无参）
-    let p: serde_json::Value =
-        serde_json::from_str(payload).unwrap_or_else(|_| serde_json::json!({}));
-
-    // ⚠️ 用全局共享运行时（2026-10-26 审查 E-P1-1）：原来每条命令都 `Runtime::new()`
-    // 起一套线程池再销毁 —— 一次 UI 操作 = 建/销一整套线程，抖动全落在点击响应上。
-    // 自家 `jni_bridge.rs` 头部注释早就写过「不能再 Runtime::new」，命令主路径没跟上。
-    // 换 `util::block_on` 安全的前提：命令可达路径里没有嵌套 block_on（已 grep 核实）。
+    let p: serde_json::Value = if payload.trim().is_empty() {
+        serde_json::json!({})
+    } else {
+        match serde_json::from_str(payload) { Ok(v) => v, Err(e) => return crate::error_code::error_envelope(&format!("payload 不是合法 JSON：{e}")) }
+    };
+    // 用全局共享运行时（见 util::block_on），避免每条命令建/销线程池。
     crate::util::block_on(async move {
         // 按域分发：返回 None 表示「不是这个域的命令」，继续往下匹配。
         if let Some(r) = dispatch_instance::dispatch(cmd, &p).await {

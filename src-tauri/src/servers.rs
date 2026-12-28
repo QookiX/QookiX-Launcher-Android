@@ -1380,26 +1380,24 @@ fn core_problem(id: &str) -> Option<String> {
     }
 }
 
+/// 若同目录存在 `core.sha256`，复核服务端核心文件哈希（防 /sdcard 被篡改）。
+pub(crate) fn verify_core_sha256(path: &Path) -> Result<(), String> {
+    let want = match std::fs::read_to_string(path.with_file_name("core.sha256")) {
+        Ok(s) if !s.trim().is_empty() => s.trim().to_string(),
+        _ => return Ok(()),
+    };
+    match file_sha256(path) {
+        Ok(a) if a.eq_ignore_ascii_case(&want) => Ok(()),
+        Ok(_) => Err("服务端核心文件已被修改（哈希不匹配），需要重新安装".into()),
+        Err(e) => Err(format!("无法读取服务端核心进行校验：{e}")),
+    }
+}
+
 fn validate_core_jar(path: &Path) -> Option<String> {
-    let len = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
-    if len == 0 {
+    if std::fs::metadata(path).map(|m| m.len()).unwrap_or(0) == 0 {
         return Some("服务端核心是空文件，需要重新安装".into());
     }
-    // 启动前复核哈希：下载时校验过 sha256 并落盘到 core.sha256，
-    // 但 server.jar 在 /sdcard 上，别的应用可以改 —— 启动时只看 Main-Class
-    // 等于把这道校验绕过去。没记录哈希的旧实例跳过该检查（向后兼容）。
-    let hash_file = path.with_file_name("core.sha256");
-    if let Ok(want) = std::fs::read_to_string(&hash_file) {
-        let want = want.trim();
-        if !want.is_empty() {
-            match file_sha256(path) {
-                Ok(actual) if !actual.eq_ignore_ascii_case(want) => {
-                    return Some("服务端核心文件已被修改（哈希不匹配），需要重新安装".into());
-                }
-                _ => {}
-            }
-        }
-    }
+    if let Err(msg) = verify_core_sha256(path) { return Some(msg); }
     if crate::server_process::read_main_class(path).is_none() {
         return Some("服务端核心已损坏（读不到主类），需要重新安装".into());
     }
