@@ -18,9 +18,8 @@ android {
         applicationId = "com.zhayi.qookix"
         minSdk = 24
         targetSdk = 36
-        versionCode = project.findProperty("devVersionCode")?.toString()?.toIntOrNull() ?: 20432
-        versionName = project.findProperty("devVersionName")?.toString()?.takeIf { it.isNotBlank() } ?: "0.2.4-alpha32"
-
+        versionCode = project.findProperty("devVersionCode")?.toString()?.toIntOrNull() ?: 20499
+        versionName = project.findProperty("devVersionName")?.toString()?.takeIf { it.isNotBlank() } ?: "0.2.4"
         // ⚠️ 2026-10-25 真机验证时发现漏配：不写这一行，AGP 会用默认的
         // `android.test.InstrumentationTestRunner`，而我们写的 `LauncherSmokeTest`
         // 是 JUnit4 的 —— 真机上 `am instrument` 直接报

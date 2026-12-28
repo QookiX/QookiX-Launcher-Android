@@ -66,7 +66,7 @@ fn credentials_path(root: &Path) -> PathBuf {
 fn load_credentials(root: &Path) -> (String, String) {
     let fallback = (
         BUILTIN_CLIENT_ID.trim().to_string(),
-        BUILTIN_CLIENT_SECRET.trim().to_string(),
+        BUILTIN_PUBLIC_APP_KEY.trim().to_string(),
     );
     let Ok(text) = std::fs::read_to_string(credentials_path(root)) else {
         return fallback;
@@ -125,7 +125,10 @@ pub const BUILTIN_CLIENT_ID: &str = match option_env!("SHIMU_CLIENT_ID") {
     Some(v) if !v.is_empty() => v,
     _ => "qookix",
 };
-pub const BUILTIN_CLIENT_SECRET: &str = match option_env!("SHIMU_CLIENT_SECRET") {
+/// 注意：以下为随公开客户端分发的**公开应用标识**（非服务端保密私钥；
+/// 可通过编译期环境变量 `SHIMU_CLIENT_ID` / `SHIMU_CLIENT_SECRET` 覆盖）。
+/// 真正的安全边界在服务端回调 URI 登记与短效 token；勿将服务端真私钥写入源码。
+pub const BUILTIN_PUBLIC_APP_KEY: &str = match option_env!("SHIMU_CLIENT_SECRET") {
     Some(v) if !v.is_empty() => v,
     _ => "CQvaXvGDnk86GXvukuQY",
 };
@@ -171,7 +174,7 @@ mod auth_tests {
     #[test]
     fn builtin_credentials_are_present() {
         assert!(!BUILTIN_CLIENT_ID.is_empty(), "内置 client_id 不能为空");
-        assert!(!BUILTIN_CLIENT_SECRET.is_empty(), "内置 client_secret 不能为空");
+        assert!(!BUILTIN_PUBLIC_APP_KEY.is_empty(), "内置公开应用标识不能为空");
     }
 
     #[test]

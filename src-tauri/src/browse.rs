@@ -979,7 +979,7 @@ pub async fn install_game(instance_id: &str) -> Result<serde_json::Value> {
 
     let content = tokio::fs::read_to_string(&instance_json).await
         .context("Failed to read instance.json")?;
-    let mut instance: Value = serde_json::from_str(&content)
+    let instance: Value = serde_json::from_str(&content)
         .context("Failed to parse instance.json")?;
 
     let mc_version = instance["mc_version"]

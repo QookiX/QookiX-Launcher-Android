@@ -135,7 +135,10 @@ if (!existsSync(gradlePath)) {
   console.error("找不到 android/app/build.gradle.kts，无法校验 versionCode 单调性");
   process.exit(1);
 }
-const currentCode = Number(/^\s*versionCode\s*=\s*(\d+)\s*$/m.exec(readFileSync(gradlePath, "utf8"))?.[1] ?? 0);
+const gradleContent = readFileSync(gradlePath, "utf8");
+const currentCode = Number(
+  /^\s*versionCode\s*=\s*(?:.*?\?:\s*)?(\d+)\s*$/m.exec(gradleContent)?.[1] ?? 0,
+);
 if (!currentCode) {
   console.error("读不到当前 versionCode，拒绝继续（怕写出装不上的包）");
   process.exit(1);
@@ -214,16 +217,16 @@ patch(
   (c) => new RegExp(`\\nname = "qookix-launcher"\\r?\\nversion = "${newVersion}"`).test(c),
 );
 
-// 4. 安卓 versionName / versionCode（两者都在 defaultConfig 里，各出现一次）
+// 4. 安卓 versionName / versionCode（兼容 `findProperty(...) ?: 默认值` 与纯字面量两种写法）
 patch(
   "android/app/build.gradle.kts",
   (c) => {
-    const next = c.replace(/^(\s*versionCode\s*=\s*)\d+$/m, `$1${versionCode}`);
-    return next.replace(/^(\s*versionName\s*=\s*)".*"$/m, `$1"${newVersion}"`);
+    const next = c.replace(/^(\s*versionCode\s*=\s*(?:.*?\?:\s*)?)\d+\s*$/m, `$1${versionCode}`);
+    return next.replace(/^(\s*versionName\s*=\s*(?:.*?\?:\s*)?)"[^"]*"\s*$/m, `$1"${newVersion}"`);
   },
   (c) =>
-    c.includes(`versionName = "${newVersion}"`) &&
-    new RegExp(`versionCode\\s*=\\s*${versionCode}\\b`).test(c),
+    new RegExp(`versionName\\s*=\\s*(?:.*?\\?:\\s*)?"${newVersion}"`).test(c) &&
+    new RegExp(`versionCode\\s*=\\s*(?:.*?\\?:\\s*)?${versionCode}\\b`).test(c),
 );
 
 // 5. package-lock.json（审计 B43：锁文件里的 version 一直停在旧版，

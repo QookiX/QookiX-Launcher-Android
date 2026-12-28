@@ -3,9 +3,6 @@
 //! 从 `lan_sync.rs` 拆出来（2026-10-30，体量闸门：原文件已顶到预算）。
 //! 下载 / 连接相关仍在 `lan_sync.rs`，这里只放「打包本地实例并发给电脑」。
 
-use std::io::Write;
-use std::path::Path as StdPath;
-
 use crate::lan_sync::{client, endpoint, validate_host};
 
 const UPLOAD_SKIP_DIRS: &[&str] = &[
