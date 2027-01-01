@@ -467,6 +467,8 @@ data class SettingsUiState(
     val autoUpdate: Boolean = true,
     val updateSource: String = "auto",
     val githubMirrors: List<String> = emptyList(),
+    val nodestoneEnabled: Boolean = true,
+    val nodestoneAllowUpload: Boolean = false,
 
     // ── 游戏 ──────────────────────────────────────────────────────────────
     val memoryMode: String = "auto",
@@ -532,6 +534,8 @@ sealed class SettingsPatch {
     data class AutoUpdate(val value: Boolean) : SettingsPatch()
     data class UpdateSource(val value: String) : SettingsPatch()
     data class GithubMirrors(val value: List<String>) : SettingsPatch()
+    data class NodestoneEnabled(val value: Boolean) : SettingsPatch()
+    data class NodestoneAllowUpload(val value: Boolean) : SettingsPatch()
 
     // 游戏
     data class MemoryMode(val value: String) : SettingsPatch()
@@ -593,6 +597,8 @@ sealed class SettingsPatch {
         is AutoUpdate -> "autoUpdate" to value
         is UpdateSource -> "updateSource" to value
         is GithubMirrors -> "githubMirrors" to org.json.JSONArray(value)
+        is NodestoneEnabled -> "nodestoneEnabled" to value
+        is NodestoneAllowUpload -> "nodestoneAllowUpload" to value
 
         is MemoryMode -> "memoryMode" to value
         is MaxMemory -> "maxMemoryMb" to value

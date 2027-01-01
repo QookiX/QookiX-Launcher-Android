@@ -17,7 +17,6 @@ import com.zhayi.qookix.compose.motion.QookiX
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.ui.text.font.FontFamily
@@ -1295,6 +1294,39 @@ private fun InstanceDetailRoute(
     var exporting by remember(instanceId) { mutableStateOf(false) }
     var exportHint by remember(instanceId) { mutableStateOf<String?>(null) }
 
+    // 切到实例设置 tab 时自动拉取导出体检结果（此前只在点「导出」按钮时才调，
+    // 而按钮本身依赖 exportPlan != null 才可点击，导致导出按钮永远禁用）。
+    LaunchedEffect(bridgeReady, instanceId, state.tab) {
+        if (!bridgeReady || state.tab != InstanceTab.Settings || exportPlanLoading) return@LaunchedEffect
+        exportPlanLoading = true
+        api.planModpackExport(instanceId) { pr ->
+            exportPlanLoading = false
+            pr.onSuccess { o ->
+                val bundled = o.optJSONArray("bundled")
+                var count = 0
+                var bytes = 0L
+                if (bundled != null) {
+                    for (i in 0 until bundled.length()) {
+                        val b = bundled.optJSONObject(i) ?: continue
+                        count += b.optInt("count", 1)
+                        bytes += b.optLong("bytes", 0)
+                    }
+                }
+                exportPlan = ExportPlanUi(
+                    fileName = o.optString("file_name").ifBlank { o.optString("fileName") },
+                    mcVersion = o.optString("mc_version").ifBlank { o.optString("mcVersion") },
+                    loader = o.optString("loader"),
+                    linked = o.optInt("linked", 0),
+                    bundledCount = count,
+                    bundledBytes = if (bytes > 0) bytes else o.optLong("bundledBytes", o.optLong("bundled_bytes", 0)),
+                    hasSaves = o.optBoolean("hasSaves", o.optBoolean("has_saves", false)),
+                    hasScreenshots = o.optBoolean("hasScreenshots", o.optBoolean("has_screenshots", false)),
+                    hasConfig = o.optBoolean("hasConfig", o.optBoolean("has_config", false)),
+                )
+            }
+        }
+    }
+
     // ── 共享游戏文件占用（「文件」tab 顶部的卡片）────────────────────────
     //
     // ⚠️ 2026-10-17 补接线：`InstanceDetailPage` 早就声明了
@@ -1626,9 +1658,8 @@ private fun InstanceDetailRoute(
             text = {
                 androidx.compose.foundation.layout.Column {
                     if (gameIconsLoading) {
-                        androidx.compose.material3.CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp,
+                        com.zhayi.qookix.compose.ui.QkShapeLoadingIndicator(
+                            size = 20.dp,
                         )
                     } else if (gameIcons.isEmpty()) {
                         androidx.compose.material3.Text(

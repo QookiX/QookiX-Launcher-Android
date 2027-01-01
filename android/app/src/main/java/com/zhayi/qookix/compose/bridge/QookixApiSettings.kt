@@ -149,6 +149,14 @@ fun QookixApi.setPluginEnabled(id: String, enabled: Boolean, onResult: (Result<J
 fun QookixApi.setPluginManifestUrl(url: String, onResult: (Result<String>) -> Unit = {}) =
     call("set_plugin_manifest_url", JSONObject().put("url", url), onResult)
 
+/** 探测可选 NodeStone 多源下载引擎插件（真实 dlopen + ABI 校验）。 */
+fun QookixApi.probeNodeStonePlugin(onResult: (Result<JSONObject>) -> Unit) =
+    callObj("probe_nodestone_plugin", null, onResult)
+
+/** 真实下载吞吐测速（官方直连 HTTP / BMCLAPI 镜像 / NodeStone 多源）。 */
+fun QookixApi.benchmarkDownloadSpeed(onResult: (Result<JSONObject>) -> Unit) =
+    callObj("benchmark_download_speed", null, onResult)
+
 /** 读 Pojav 启动偏好（渲染器、分辨率比例等都在这里）。 */
 fun QookixApi.getPojavPrefs(onResult: (Result<JSONObject>) -> Unit) =
     callObj("get_pojav_prefs", null, onResult)

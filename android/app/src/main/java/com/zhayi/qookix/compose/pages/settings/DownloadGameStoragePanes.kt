@@ -11,8 +11,11 @@ import com.zhayi.qookix.compose.bridge.*
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.horizontalScroll
@@ -78,6 +81,7 @@ fun DownloadPane(
     onProxyAddressChange: ((String) -> Unit)? = null,
     onProxyDetect: (() -> Unit)? = null,
     onProxyTest: (() -> Unit)? = null,
+    api: QookixApi? = null,
 ) {
     // 默认值依赖字符串资源，不能写成 `= stringResource(...)` 的参数默认值
     //（默认参数里的 composable 调用有编译器限制），所以用 null/空串 + 兜底。
@@ -206,7 +210,7 @@ fun DownloadPane(
                 title = stringResource(R.string.settings_download_mirror_test),
                 subtitle = mirrorHint
                     ?: stringResource(R.string.settings_download_mirror_hint),
-                showDivider = false,
+                showDivider = api != null,
             ) {
                 QkButton(
                     text = if (mirrorTesting) {
@@ -220,6 +224,13 @@ fun DownloadPane(
                     compact = true,
                 )
             }
+            if (api != null) {
+                DownloadSpeedBenchmarkRow(api = api)
+            }
+        }
+
+        if (api != null) {
+            NodeStoneDownloadSection(api = api, state = state, onChange = onChange)
         }
     }
 
@@ -239,6 +250,176 @@ enum class UpdateSource(val id: String, @StringRes val labelRes: Int) {
     Auto("auto", R.string.settings_download_source_auto),
     Github("github", R.string.settings_download_source_github),
     Mirror("mirror", R.string.settings_download_source_mirror),
+}
+
+@Composable
+private fun DownloadSpeedBenchmarkRow(api: QookixApi) {
+    var running by remember { mutableStateOf(false) }
+    var summary by remember { mutableStateOf<List<String>>(emptyList()) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+
+    SettingsRow(
+        title = "下载速度测试",
+        subtitle = "实测官方直连、BMCLAPI 与 NodeStone 的真实吞吐（MB/s）",
+        showDivider = false,
+    ) {
+        QkButton(
+            text = if (running) "测速中…" else "开始测速",
+            onClick = {
+                if (running) return@QkButton
+                running = true
+                errorText = null
+                summary = emptyList()
+                api.benchmarkDownloadSpeed { res ->
+                    running = false
+                    res.fold(
+                        onSuccess = { obj ->
+                            val arr = obj.optJSONArray("results")
+                            val lines = mutableListOf<String>()
+                            if (arr != null) {
+                                for (i in 0 until arr.length()) {
+                                    val it = arr.optJSONObject(i) ?: continue
+                                    val label = it.optString("label")
+                                    val ok = it.optBoolean("ok", false)
+                                    val skipped = it.optBoolean("skipped", false)
+                                    if (ok) {
+                                        val speed = it.optDouble("mb_per_sec", 0.0)
+                                        val sec = it.optLong("ms", 0L) / 1000.0
+                                        val mb = it.optLong("bytes", 0L) / (1024.0 * 1024.0)
+                                        lines.add(String.format("%s：%.2f MB/s（%.1f MB / %.1fs）", label, speed, mb, sec))
+                                    } else if (skipped) {
+                                        lines.add("$label：未安装")
+                                    } else {
+                                        val err = it.optString("error").ifBlank { "失败" }
+                                        lines.add("$label：$err")
+                                    }
+                                }
+                            }
+                            summary = lines
+                        },
+                        onFailure = { e ->
+                            errorText = "测速失败：${e.message}"
+                        },
+                    )
+                }
+            },
+            tone = QkButtonTone.Text,
+            enabled = !running,
+            compact = true,
+        )
+    }
+    if (errorText != null || summary.isNotEmpty()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = QkSpacing.md, end = QkSpacing.md, bottom = QkSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            errorText?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            summary.forEach { line ->
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontFamily = FontFamily.Monospace,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NodeStoneDownloadSection(
+    api: QookixApi,
+    state: SettingsUiState,
+    onChange: (SettingsPatch) -> Unit,
+) {
+    var installed by remember { mutableStateOf(false) }
+    var loaded by remember { mutableStateOf(false) }
+    var statusSubtitle by remember { mutableStateOf("正在检测插件状态…") }
+    var confirmUpload by remember { mutableStateOf(false) }
+
+    LaunchedEffect(api) {
+        api.probeNodeStonePlugin { res ->
+            res.fold(
+                onSuccess = { obj ->
+                    installed = obj.optBoolean("installed", false)
+                    loaded = obj.optBoolean("loaded", false)
+                    val ver = obj.optString("sdk_version").takeIf { it.isNotBlank() && it != "null" }
+                    val err = obj.optString("error").takeIf { it.isNotBlank() && it != "null" }
+                    statusSubtitle = when {
+                        !installed -> "未安装可选插件，请在「插件」页安装后启用"
+                        loaded -> "已就绪${ver?.let { " · $it" } ?: ""} · 失败自动回退 HTTP"
+                        else -> "加载失败：${err ?: "未知错误"}"
+                    }
+                },
+                onFailure = { e ->
+                    installed = false
+                    loaded = false
+                    statusSubtitle = "检测失败：${e.message}"
+                },
+            )
+        }
+    }
+
+    SettingsGroup("NodeStone 多源下载引擎") {
+        SettingsRow(
+            title = "优先使用多源下载",
+            subtitle = statusSubtitle,
+            showDivider = installed && state.nodestoneEnabled,
+        ) {
+            Switch(
+                checked = installed && loaded && state.nodestoneEnabled,
+                enabled = installed && loaded,
+                onCheckedChange = { onChange(SettingsPatch.NodestoneEnabled(it)) },
+            )
+        }
+        if (installed && state.nodestoneEnabled) {
+            SettingsRow(
+                title = "下载时允许上传 / 做种",
+                subtitle = "默认关闭。家宽开启持续上传可能被误判为 PCDN，存在限速、限流或封禁风险",
+                showDivider = false,
+            ) {
+                Switch(
+                    checked = state.nodestoneAllowUpload,
+                    onCheckedChange = { enable ->
+                        if (enable) {
+                            confirmUpload = true
+                        } else {
+                            onChange(SettingsPatch.NodestoneAllowUpload(false))
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    if (confirmUpload) {
+        ConfirmDialog(
+            title = "确认开启上传 / 做种？",
+            message = "开启后下载期间会向外分享数据。家庭宽带（家宽）持续上传可能被运营商误判为 PCDN，导致限速、限流或封禁宽带。",
+            confirmText = "我了解风险，开启",
+            danger = true,
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.Warning,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                )
+            },
+            onDismiss = { confirmUpload = false },
+            onConfirm = {
+                confirmUpload = false
+                onChange(SettingsPatch.NodestoneAllowUpload(true))
+            },
+        )
+    }
 }
 
 /**

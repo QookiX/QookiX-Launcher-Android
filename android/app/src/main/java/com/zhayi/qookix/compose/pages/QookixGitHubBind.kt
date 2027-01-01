@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.material3.LinearProgressIndicator
+import com.zhayi.qookix.compose.ui.QkProgressBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -337,7 +337,7 @@ internal fun QookixGitHubBindDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (busy || deviceCode != null) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    QkProgressBar(progress = null)
                 }
                 error?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

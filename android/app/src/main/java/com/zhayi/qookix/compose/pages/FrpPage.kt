@@ -26,7 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import com.zhayi.qookix.compose.ui.QkShapeLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -563,9 +563,8 @@ fun FrpTunnelLogDialog(
         text = {
             if (loading) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
+                    QkShapeLoadingIndicator(
+                        size = 16.dp,
                     )
                     Spacer(Modifier.width(QkSpacing.xs))
                     Text(

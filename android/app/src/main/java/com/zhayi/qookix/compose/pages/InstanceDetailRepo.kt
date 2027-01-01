@@ -169,7 +169,7 @@ class InstanceDetailRepo(private val api: QookixApi, private val context: androi
                         val filename = rec.optString("filename")
                         if (filename.isBlank()) return@mapNotNull null
                         val exists = wrapper.optBoolean("exists", true)
-                        val disabled = filename.endsWith(".disabled")
+                        val disabled = !rec.optBoolean("enabled", true) || filename.endsWith(".disabled")
                         // ⚠️ 2026-10-28（竖屏审计）：`optString` 遇到 JSON null 会返回
                         // 字面量 "null"，模组卡副标题就显示成 "null"（真机截图）。
                         // 元数据缺失的模组（手动丢进 mods/ 的 jar）全都中招。

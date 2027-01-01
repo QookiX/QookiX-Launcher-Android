@@ -253,6 +253,38 @@ pub async fn download_file_with_cancel(
             .with_context(|| format!("Failed to create directory: {}", parent.display()))?;
     }
 
+    // 若已安装并启用可选 NodeStone 多源下载引擎插件，优先尝试；失败自动回退 HTTP。
+    if settings.nodestone_enabled && url.starts_with("http") {
+        let dest_path = Path::new(dest);
+        match crate::nodestone_bridge::try_download_file(
+            &settings.data_dir,
+            url,
+            dest_path,
+            expected_sha1.as_deref(),
+            settings.nodestone_allow_upload,
+        )
+        .await
+        {
+            Ok(Some(bytes)) => {
+                let task = DownloadProgress {
+                    task_id: task_id.clone(),
+                    progress: 100.0,
+                    message: "Downloaded (nodestone)".to_string(),
+                    total_bytes: bytes as i64,
+                    downloaded_bytes: bytes as i64,
+                };
+                DOWNLOAD_TASKS.lock().await.insert(task_id.clone(), task.clone());
+                return Ok(task);
+            }
+            Ok(None) => {}
+            Err(e) => {
+                crate::util::log_line(&format!(
+                    "[nodestone] 下载失败，回退内置 HTTP：{url} ({e})"
+                ));
+            }
+        }
+    }
+
     // 注册本次下载的取消标志
     let cancel = {
         let mut flags = CANCEL_FLAGS.lock().await;

@@ -53,9 +53,12 @@ import net.kdt.pojavlaunch.customcontrols.ControlButtonMenuListener
 import net.kdt.pojavlaunch.customcontrols.ControlData
 import net.kdt.pojavlaunch.customcontrols.ControlDrawerData
 import net.kdt.pojavlaunch.customcontrols.ControlJoystickData
+import net.kdt.pojavlaunch.customcontrols.ControlEditorActions
+import net.kdt.pojavlaunch.customcontrols.ControlGroupDialog
 import net.kdt.pojavlaunch.customcontrols.ControlInputSource
 import net.kdt.pojavlaunch.customcontrols.ControlLayout
 import net.kdt.pojavlaunch.customcontrols.ControlSceneDialog
+import net.kdt.pojavlaunch.customcontrols.ControlStyleDialog
 import net.kdt.pojavlaunch.customcontrols.CustomControls
 import net.kdt.pojavlaunch.customcontrols.EditorExitable
 import net.kdt.pojavlaunch.customcontrols.MouseWheelControls
@@ -395,7 +398,7 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
 
         // 性能与控制编辑器菜单项（交由 Compose MD3 InGameOverlayHost 渲染）
         perfMenuItems.value = perfMenuEntries()
-        editorMenuItems = entriesOf(R.array.menu_customcontrol, EDITOR_MENU_ICONS)
+        editorMenuItems = buildSyncedEditorMenu()
 
         // 快捷栏缩放跟随游戏内 GUI Scale 选项
         MCOptionUtils.addMCOptionListener { MCOptionUtils.getMcScale() }
@@ -716,19 +719,33 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
         }
     }
 
+    private fun buildSyncedEditorMenu(): List<MenuEntry> = listOf(
+        MenuEntry(getString(R.string.qk_menu_section_edit), 0, true, -1),
+        MenuEntry(getString(R.string.qk_control_add_widget), R.drawable.ic_qk_plus, false, 1),
+        MenuEntry(getString(R.string.qk_control_scene), R.drawable.ic_qk_sliders, false, 2),
+        MenuEntry(getString(R.string.qk_control_groups), R.drawable.ic_qk_gamepad, false, 3),
+        MenuEntry(getString(R.string.qk_control_styles), R.drawable.ic_qk_star, false, 4),
+        MenuEntry(getString(R.string.qk_menu_section_layout), 0, true, -1),
+        MenuEntry(getString(R.string.qk_control_save), R.drawable.ic_qk_save, false, 5),
+        MenuEntry(getString(R.string.qk_control_load), R.drawable.ic_qk_folder, false, 6),
+        MenuEntry(getString(R.string.qk_control_select_default), R.drawable.ic_qk_star, false, 7),
+        MenuEntry(getString(R.string.qk_control_export), R.drawable.ic_qk_share, false, 8),
+        MenuEntry(getString(R.string.qk_control_exit_editor), R.drawable.ic_qk_close, false, 9),
+    )
+
     private fun handleEditorMenuClick(position: Int) {
-        when (position) {
-            0 -> mControlLayout.addControlButton(ControlData("New"))
-            1 -> mControlLayout.addDrawer(ControlDrawerData())
-            2 -> mControlLayout.addJoystickButton(ControlJoystickData())
-            3 -> { activeOverlayPanel.value = InGamePanel.None; MouseWheelControls.showAddDialog(mControlLayout) }
-            4 -> mControlLayout.openLoadDialog()
+        val entry = editorMenuItems.getOrNull(position) ?: return
+        if (entry.isHeader) return
+        when (entry.id) {
+            1 -> { activeOverlayPanel.value = InGamePanel.None; ControlEditorActions.showAddWidgetDialog(mControlLayout) }
+            2 -> { activeOverlayPanel.value = InGamePanel.None; ControlSceneDialog.show(mControlLayout) }
+            3 -> { activeOverlayPanel.value = InGamePanel.None; ControlGroupDialog.show(mControlLayout) }
+            4 -> { activeOverlayPanel.value = InGamePanel.None; ControlStyleDialog.show(mControlLayout) }
             5 -> mControlLayout.openSaveDialog()
-            6 -> mControlLayout.openSetDefaultDialog()
-            7 -> mControlLayout.askToExit(this)
-            8 -> { activeOverlayPanel.value = InGamePanel.None; ControlSceneDialog.show(mControlLayout) }
-            9 -> mControlLayout.addDirectionPad()
-            10 -> mControlLayout.addTextLabel()
+            6 -> mControlLayout.openLoadDialog()
+            7 -> mControlLayout.openSetDefaultDialog()
+            8 -> ControlEditorActions.exportLayout(this, mControlLayout)
+            9 -> mControlLayout.askToExit(this)
         }
     }
 
@@ -1001,6 +1018,7 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
         // 长按手势发出一个永不释放的左键（无人操作却一直挖方块）。
         // 窗口拿到焦点时统一清一次，见 MinecraftGLSurface.releaseAllInput()。
         if (this::minecraftGLView.isInitialized) minecraftGLView.releaseAllInput()
+        if (this::mHotbarView.isInitialized) mHotbarView.onResolutionChanged()
     }
 
     // ── 游戏放大镜 ──────────────────────────────────────────────────
@@ -1025,8 +1043,8 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
     private fun showMagnifier(root: FrameLayout, imeBottomPx: Int) {
         if (!this::minecraftGLView.isInitialized) return
         val dm = resources.displayMetrics
-        val w = (dm.widthPixels * 0.62f).toInt()
-        val h = (dm.heightPixels * 0.20f).toInt()
+        val w = (dm.widthPixels - dp(16)).coerceAtLeast(dp(120))
+        val h = (dm.heightPixels * 0.24f).toInt()
         val view = magnifier ?: GameMagnifierView(this).also {
             it.visibility = View.GONE
             // 用户在 ⋮ 菜单里关掉「输入时自动显示」→ 立刻收起，别等到下次弹键盘
@@ -1123,6 +1141,7 @@ class GameActivity : AppCompatActivity(), ControlButtonMenuListener, EditorExita
         // 焦点变化（含 Activity 刚创建拿到焦点）同样清一次残留输入：
         // 对话框、分屏、通知栏下拉都可能让 ACTION_UP 送不到游戏窗口。
         if (this::minecraftGLView.isInitialized) minecraftGLView.releaseAllInput()
+        if (hasFocus && this::mHotbarView.isInitialized) mHotbarView.onResolutionChanged()
     }
 
     override fun onPostResume() {

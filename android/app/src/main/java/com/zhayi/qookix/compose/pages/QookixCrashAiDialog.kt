@@ -15,7 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.LinearProgressIndicator
+import com.zhayi.qookix.compose.ui.QkProgressBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -156,7 +156,7 @@ internal fun QookixCrashAiDialog(
                 verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
             ) {
                 if (loading) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    QkProgressBar(progress = null)
                     Text(stringResource(R.string.qookix_crash_ai_loading), style = MaterialTheme.typography.bodyMedium)
                 }
                 error?.let {

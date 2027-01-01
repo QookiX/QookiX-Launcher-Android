@@ -39,7 +39,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import com.zhayi.qookix.compose.ui.QkShapeLoadingIndicator
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -715,9 +715,8 @@ fun BrowseToolbar(
             ) { loading ->
                 if (loading) {
                     Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
+                        QkShapeLoadingIndicator(
+                            size = 16.dp,
                         )
                     }
                 } else {

@@ -23,6 +23,7 @@ pub(crate) const HANDLED: &[&str] = &[
     "detect_system_proxy",
     "test_proxy",
     "test_mirror",
+    "benchmark_download_speed",
     "list_mirrors",
     "list_github_mirrors",
     "auto_detect_memory",
@@ -141,6 +142,10 @@ async fn run(cmd: &str, p: &Value) -> String {
                 Err(e) => err(e),
             }
         }
+        "benchmark_download_speed" => match benchmark_download_speed().await {
+            Ok(v) => ok(v),
+            Err(e) => err(e),
+        },
         "test_proxy" => {
             let mode = sarg(p, &["proxyMode", "proxy_mode"]).unwrap_or_default();
             match test_proxy(mode, sarg(p, &["proxy"])).await {

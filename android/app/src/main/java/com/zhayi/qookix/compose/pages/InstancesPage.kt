@@ -600,17 +600,16 @@ private fun InstanceCard(
             if (activeTask != null) {
                 // 下载中收起启动按钮：点了也只会重复触发补全，还容易让用户以为能玩
                 val loaderProgress = loaderDependencyProgress(activeTask.stage, activeTask.stepDone, activeTask.stepTotal)
-                if (loaderProgress == null) androidx.compose.material3.CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp), strokeWidth = 2.dp,
-                ) else androidx.compose.material3.CircularProgressIndicator(
-                    progress = { loaderProgress.fraction }, modifier = Modifier.size(20.dp), strokeWidth = 2.dp,
+                if (loaderProgress == null) com.zhayi.qookix.compose.ui.QkShapeLoadingIndicator(
+                    size = 20.dp,
+                ) else com.zhayi.qookix.compose.ui.QkWavyProgressIndicator(
+                    progress = loaderProgress.fraction, modifier = Modifier.width(52.dp),
                 )
                 Spacer(Modifier.width(QkSpacing.md))
             } else if (busy) {
-                // 写操作在飞（删除中）：转圈替代启动按钮，顺便告诉用户「在处理」
-                androidx.compose.material3.CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp,
+                // 写操作在飞（删除中）：形状变形加载器替代启动按钮
+                com.zhayi.qookix.compose.ui.QkShapeLoadingIndicator(
+                    size = 20.dp,
                 )
                 Spacer(Modifier.width(QkSpacing.md))
             } else {

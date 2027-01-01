@@ -24,11 +24,16 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.zhayi.qookix.R
 import com.zhayi.qookix.compose.theme.QkRadius
@@ -304,31 +309,79 @@ internal fun LayoutMarketFilterSheet(
     }
 }
 
-/** 重复导入提示弹窗：让用户明确选择「覆盖原布局」或「另存副本」。 */
+/** 升级或重复导入提示弹窗：新版本显示「是否升级」，同/旧版本显示「已导入过该布局」，并支持选择 A/B/C 适配模式。 */
 @Composable
 internal fun LayoutReimportDialog(
     item: SharedControlLayout,
     existing: ImportedLayoutRecord,
-    onOverwrite: () -> Unit,
-    onSaveCopy: () -> Unit,
+    onOverwrite: (LayoutAdaptMode) -> Unit,
+    onSaveCopy: (LayoutAdaptMode) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val isUpgrade = item.revision > existing.revision
+    var adaptMode by remember { mutableStateOf(LayoutAdaptMode.CLASSIC_DP) }
+
     QkDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.padding(horizontal = QkSpacing.lg),
         properties = DialogProperties(usePlatformDefaultWidth = false),
-        title = { Text(stringResource(R.string.layout_market_reimport_title)) },
-        text = {
+        title = {
             Text(
-                text = stringResource(
-                    R.string.layout_market_reimport_msg,
-                    item.name,
-                    existing.revision,
-                    existing.localName,
+                text = if (isUpgrade) {
+                    stringResource(R.string.layout_market_upgrade_title, item.revision)
+                } else {
+                    stringResource(R.string.layout_market_reimport_title)
+                },
+                // 使用启动器自定义得意黑斜体展示标题（headlineSmall 为 DisplayFamily）
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontSize = 22.sp,
+                    lineHeight = 28.sp,
                 ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(QkSpacing.sm)) {
+                Text(
+                    text = if (isUpgrade) {
+                        stringResource(
+                            R.string.layout_market_upgrade_msg,
+                            item.name,
+                            existing.revision,
+                            item.revision,
+                            existing.localName,
+                        )
+                    } else {
+                        stringResource(
+                            R.string.layout_market_reimport_msg,
+                            item.name,
+                            existing.revision,
+                            existing.localName,
+                        )
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = stringResource(R.string.layout_market_adapt_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(QkSpacing.xs),
+                    ) {
+                        LayoutAdaptMode.entries.forEach { mode ->
+                            QkButton(
+                                text = mode.label,
+                                onClick = { adaptMode = mode },
+                                tone = if (adaptMode == mode) QkButtonTone.Tonal else QkButtonTone.Outlined,
+                                compact = true,
+                            )
+                        }
+                    }
+                }
+            }
         },
         dismissButton = {
             QkButton(
@@ -342,13 +395,17 @@ internal fun LayoutReimportDialog(
             Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.xs)) {
                 QkButton(
                     text = stringResource(R.string.layout_market_reimport_copy),
-                    onClick = onSaveCopy,
+                    onClick = { onSaveCopy(adaptMode) },
                     tone = QkButtonTone.Outlined,
                     compact = true,
                 )
                 QkButton(
-                    text = stringResource(R.string.layout_market_reimport_overwrite),
-                    onClick = onOverwrite,
+                    text = if (isUpgrade) {
+                        stringResource(R.string.layout_market_upgrade_confirm)
+                    } else {
+                        stringResource(R.string.layout_market_reimport_overwrite)
+                    },
+                    onClick = { onOverwrite(adaptMode) },
                     tone = QkButtonTone.Filled,
                     compact = true,
                 )

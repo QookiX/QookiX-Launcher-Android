@@ -37,6 +37,7 @@ public class HotbarView extends View implements MCOptionUtils.MCOptionListener, 
 
     private int mWidth;
     private int mLastIndex = -1;
+    private int mLastDownIndex = -1;
     private int mGuiScale;
 
     public HotbarView(Context context) {
@@ -86,6 +87,9 @@ public class HotbarView extends View implements MCOptionUtils.MCOptionListener, 
         // 布局监听也还挂在父容器上 —— 两者都持有这个 View（及其 Context），
         // 不取消就会在面板已经消失后继续执行逻辑。
         mDropGesture.cancel();
+        if (mParentView != null) {
+            mParentView.removeOnLayoutChangeListener(this);
+        }
         removeOnLayoutChangeListener(this);
     }
 
@@ -94,11 +98,23 @@ public class HotbarView extends View implements MCOptionUtils.MCOptionListener, 
         if(!(layoutParams instanceof ViewGroup.MarginLayoutParams))
             throw new RuntimeException("Incorrect LayoutParams type, expected ViewGroup.MarginLayoutParams");
         ViewGroup.MarginLayoutParams marginLayoutParams = (ViewGroup.MarginLayoutParams) layoutParams;
+        int screenW = CallbackBridge.physicalWidth;
+        int screenH = CallbackBridge.physicalHeight;
+        if (screenW <= 0 || screenH <= 0) {
+            if (mParentView != null) {
+                screenW = mParentView.getWidth();
+                screenH = mParentView.getHeight();
+            }
+        }
+        if (screenW <= 0 || screenH <= 0) return;
+        if (mGuiScale <= 0) {
+            mGuiScale = MCOptionUtils.getMcScale();
+        }
         int height;
-        marginLayoutParams.width = mWidth = mcScale(180);
-        marginLayoutParams.height = height = mcScale(20);
-        marginLayoutParams.leftMargin = (CallbackBridge.physicalWidth / 2) - (mWidth / 2);
-        marginLayoutParams.topMargin = CallbackBridge.physicalHeight - height;
+        marginLayoutParams.width = mWidth = Math.max(1, mcScale(180));
+        marginLayoutParams.height = height = Math.max(1, mcScale(20));
+        marginLayoutParams.leftMargin = (screenW / 2) - (mWidth / 2);
+        marginLayoutParams.topMargin = screenH - height;
         setLayoutParams(marginLayoutParams);
     }
 
@@ -118,13 +134,32 @@ public class HotbarView extends View implements MCOptionUtils.MCOptionListener, 
         if(x < 0 || x >= mWidth) {
             // If out of bounds, cancel the hotbar gesture to avoid dropping items on last hotbar slots
             mDropGesture.cancel();
+            if (isLastEventInGesture(actionMasked)) mLastIndex = -1;
             return true;
         }
         int hotbarIndex = (int)MathUtils.map(x, 0, mWidth, 0, HOTBAR_KEYS.length);
-        // Check if the slot changed and we need to make a key press
+        if (hotbarIndex < 0) hotbarIndex = 0;
+        if (hotbarIndex >= HOTBAR_KEYS.length) hotbarIndex = HOTBAR_KEYS.length - 1;
+        // On ACTION_DOWN always send the slot key (in case the player switched slots via wheel/hotkey/pickup),
+        // while keeping double-tap swap-hand working when tapping the same slot twice.
+        if (actionMasked == MotionEvent.ACTION_DOWN) {
+            if (hasDoubleTapped && hotbarIndex == mLastDownIndex && !LauncherPreferences.PREF_DISABLE_SWAP_HAND) {
+                CallbackBridge.sendKeyPress(LwjglGlfwKeycode.GLFW_KEY_F);
+            } else {
+                CallbackBridge.sendKeyPress(HOTBAR_KEYS[hotbarIndex]);
+            }
+            mLastDownIndex = hotbarIndex;
+            mLastIndex = hotbarIndex;
+            mDropGesture.cancel();
+            mDropGesture.submit();
+            return true;
+        }
+        if (isLastEventInGesture(actionMasked)) {
+            mLastIndex = -1;
+            return true;
+        }
+        // Check if the slot changed during drag and we need to make a key press
         if(hotbarIndex == mLastIndex) {
-            // Only check for doubletapping if the slot has not changed
-            if(hasDoubleTapped && !LauncherPreferences.PREF_DISABLE_SWAP_HAND) CallbackBridge.sendKeyPress(LwjglGlfwKeycode.GLFW_KEY_F);
             return true;
         }
         mLastIndex = hotbarIndex;
@@ -161,7 +196,6 @@ public class HotbarView extends View implements MCOptionUtils.MCOptionListener, 
     public void run() {
         if(getParent() == null) return;
         int scale = MCOptionUtils.getMcScale();
-        if(scale == mGuiScale) return;
         mGuiScale = scale;
         repositionView();
     }

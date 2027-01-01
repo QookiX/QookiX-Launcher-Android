@@ -913,6 +913,37 @@ fn collect_enabled(
     });
 }
 
+#[derive(Debug, Deserialize, Default)]
+struct LocalPluginMeta {
+    #[serde(default)]
+    kind: Option<String>,
+    #[serde(default)]
+    renderers: Option<Vec<String>>,
+    #[serde(default)]
+    layout: Option<Layout>,
+}
+
+/// 读取本地安装（未出现在远程清单中）插件的 `plugin.json`，避免把
+/// `kind: "downloader"` 等非组件插件误判成 `"components"`。
+fn read_local_plugin_meta(data_dir: &str, id: &str, plugin_dir: &Path) -> (String, Vec<String>, Layout) {
+    let default = ("components".to_string(), Vec::new(), Layout::default());
+    let Some(state) = installed_state(data_dir, id) else {
+        return default;
+    };
+    let meta_path = plugin_dir.join(&state.version).join("plugin.json");
+    let Ok(text) = std::fs::read_to_string(&meta_path) else {
+        return default;
+    };
+    let Ok(meta) = serde_json::from_str::<LocalPluginMeta>(&text) else {
+        return default;
+    };
+    (
+        meta.kind.filter(|k| !k.is_empty()).unwrap_or(default.0),
+        meta.renderers.unwrap_or_default(),
+        meta.layout.unwrap_or_default(),
+    )
+}
+
 /// 列出所有「已启用 + 已安装」的插件（清单里的 + 本地装的）。
 fn enabled_plugins(data_dir: &str) -> Vec<EnabledPlugin> {
     let manifest = cached_manifest(data_dir);
@@ -950,12 +981,13 @@ fn enabled_plugins(data_dir: &str) -> Vec<EnabledPlugin> {
             {
                 continue;
             }
+            let (kind, renderers, layout) = read_local_plugin_meta(data_dir, &id, &entry.path());
             collect_enabled(
                 data_dir,
                 &id,
-                "components",
-                &[],
-                &Layout::default(),
+                &kind,
+                &renderers,
+                &layout,
                 entry.path(),
                 &mut out,
             );
@@ -1015,6 +1047,9 @@ pub fn resolved_component_paths(data_dir: &str) -> ResolvedPluginPaths {
                     out.renderer_libs.push((key.clone(), libs.clone()));
                 }
                 renderer_dirs.push(libs);
+            } else if p.kind == "downloader" {
+                // 下载器插件（如 NodeStone）通过 `downloader_libs_dir` 按需 dlopen，
+                // 不加入游戏进程的 `java.library.path`，避免污染游戏运行时依赖。
             } else {
                 other_dirs.push(libs);
             }
@@ -1040,6 +1075,21 @@ pub fn renderer_libs_dir(data_dir: &str, key: &str) -> Option<PathBuf> {
         .into_iter()
         .find(|(k, _)| k == key)
         .map(|(_, dir)| dir)
+}
+
+/// 定位已安装且已启用的下载器插件（`kind == "downloader"`）的 `libs` 目录。
+pub fn downloader_libs_dir(data_dir: &str, plugin_id: &str) -> Option<PathBuf> {
+    if plugin_id.is_empty() {
+        return None;
+    }
+    for p in enabled_plugins(data_dir) {
+        if p.id == plugin_id && p.kind == "downloader" {
+            if let Some(libs) = subdir(&p.dir, &p.layout.librarypath, "libs") {
+                return Some(libs);
+            }
+        }
+    }
+    None
 }
 
 #[cfg(test)]

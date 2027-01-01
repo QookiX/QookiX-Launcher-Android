@@ -29,7 +29,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -134,7 +133,7 @@ fun <T> QkStateCrossfade(
     }
 }
 
-/** 平滑进度条：确定进度走 [QookiX.progressSpec]，不确定进度展示统一指示器。 */
+/** 平滑进度条：统一走 Material 3 Expressive [QkWavyProgressIndicator]。 */
 @Composable
 fun QkProgressBar(
     progress: Float?,
@@ -143,12 +142,11 @@ fun QkProgressBar(
     trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
     if (progress == null) {
-        LinearProgressIndicator(
+        QkWavyProgressIndicator(
+            progress = -1f,
             modifier = modifier.fillMaxWidth(),
             color = color,
             trackColor = trackColor,
-            strokeCap = StrokeCap.Round,
-            gapSize = 0.dp,
         )
     } else {
         val target = progress.coerceIn(0f, 1f)
@@ -157,14 +155,11 @@ fun QkProgressBar(
             animationSpec = QookiX.progressSpec(),
             label = "qkProgress",
         )
-        LinearProgressIndicator(
-            progress = { if (QkMotionPolicy.animationsEnabled) animated else target },
+        QkWavyProgressIndicator(
+            progress = if (QkMotionPolicy.animationsEnabled) animated else target,
             modifier = modifier.fillMaxWidth(),
             color = color,
             trackColor = trackColor,
-            strokeCap = StrokeCap.Round,
-            gapSize = 0.dp,
-            drawStopIndicator = {},
         )
     }
 }

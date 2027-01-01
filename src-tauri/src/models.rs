@@ -329,6 +329,16 @@ pub struct Settings {
     ///（Rust 其实仍按 beta 过滤，只是界面读不到）。
     #[serde(default = "default_update_channel", alias = "updateChannel")]
     pub update_channel: String,
+    /// 若已安装 NodeStone 多源下载引擎插件，是否优先使用它下载文件（失败自动回退 HTTP）。
+    #[serde(default = "default_true", alias = "nodestoneEnabled")]
+    pub nodestone_enabled: bool,
+    /// NodeStone 下载期间是否允许上传/计费网络做种（移动端默认关闭）。
+    #[serde(default, alias = "nodestoneAllowUpload")]
+    pub nodestone_allow_upload: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 fn default_update_channel() -> String {

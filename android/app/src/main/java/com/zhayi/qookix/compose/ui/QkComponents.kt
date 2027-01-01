@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -235,7 +234,7 @@ fun QkBusy(
             .padding(QkSpacing.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        CircularProgressIndicator(strokeWidth = 2.dp)
+        QkShapeLoadingIndicator(size = 40.dp)
         Spacer(Modifier.height(QkSpacing.sm))
         Text(
             text = label,

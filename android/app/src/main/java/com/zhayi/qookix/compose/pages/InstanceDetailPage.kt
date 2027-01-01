@@ -7,7 +7,7 @@ import com.zhayi.qookix.compose.bridge.*
 
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material3.CircularProgressIndicator
+import com.zhayi.qookix.compose.ui.QkShapeLoadingIndicator
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.runtime.collectAsState
@@ -1016,7 +1016,7 @@ private fun ContentTab(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(QkSpacing.sm),
                 ) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    QkShapeLoadingIndicator(size = 16.dp)
                     Text(
                         text = stringResource(R.string.instance_detail_content_loading),
                         style = MaterialTheme.typography.bodyMedium,
@@ -2162,9 +2162,8 @@ fun InstanceDetailToolbar(
         if (onRepair != null) {
             if (repairing) {
                 Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
+                    QkShapeLoadingIndicator(
+                        size = 18.dp,
                     )
                 }
             } else {

@@ -17,7 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import com.zhayi.qookix.compose.ui.QkDialog
-import androidx.compose.material3.CircularProgressIndicator
+import com.zhayi.qookix.compose.ui.QkShapeLoadingIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -344,7 +344,7 @@ private fun BackupsSection(admin: ServerAdminController) {
             )
             Spacer(Modifier.weight(1f))
             if (admin.backupsBusy) {
-                CircularProgressIndicator(modifier = Modifier.width(18.dp).height(18.dp))
+                QkShapeLoadingIndicator(size = 18.dp)
                 Spacer(Modifier.width(QkSpacing.xs))
                 Text(stringResource(R.string.server_admin_busy), style = MaterialTheme.typography.bodySmall)
             }

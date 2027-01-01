@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import com.zhayi.qookix.compose.ui.QkShapeLoadingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -153,7 +153,7 @@ internal fun LanSyncUploadSection(
 
         when {
             loading -> Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                QkShapeLoadingIndicator(size = 16.dp)
                 Spacer(Modifier.width(QkSpacing.xs))
                 Text(
                     stringResource(R.string.lan_sync_upload_loading),

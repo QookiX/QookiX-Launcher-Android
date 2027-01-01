@@ -18,7 +18,7 @@ import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.LinearProgressIndicator
+import com.zhayi.qookix.compose.ui.QkProgressBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -218,7 +218,7 @@ internal fun TerracottaRoomPage(
         LaunchedEffect(message) {
             if (!message.isNullOrBlank()) QkFeedback.showError(message)
         }
-        if (controls.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (controls.busy) QkProgressBar(progress = null)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (maxWidth >= 560.dp) {
                 Row(horizontalArrangement = Arrangement.spacedBy(QkSpacing.md)) {

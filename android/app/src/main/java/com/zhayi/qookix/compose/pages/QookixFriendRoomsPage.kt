@@ -30,7 +30,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import com.zhayi.qookix.compose.ui.QkProgressBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -201,7 +201,7 @@ internal fun QookixFriendRoomsPage(account: QookixAccount, canJoin: Boolean, onJ
             }
         }
 
-        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (loading) QkProgressBar(progress = null)
 
         val isEmpty = !loading && error == null && rooms.isEmpty() && (isPublic || invites.isEmpty())
         if (isEmpty || (error != null && rooms.isEmpty())) {

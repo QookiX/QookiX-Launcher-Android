@@ -376,13 +376,13 @@ fun CreateInstancePage(
                                 onAction = onRetryVersions,
                             )
                         }
-                        // 版本清单加载中 → Android 风格波浪 + 说明文字（2026-10-17）
+                        // 版本清单加载中 → Material 3 Expressive 形状变形加载器
                         state.loadingVersions -> Box(
                             modifier = Modifier.weight(1f).fillMaxWidth(),
                             contentAlignment = Alignment.Center,
                         ) {
-                            com.zhayi.qookix.compose.ui.QkWavyLoading(
-                                text = stringResource(R.string.create_instance_loading_versions),
+                            com.zhayi.qookix.compose.ui.QkBusy(
+                                label = stringResource(R.string.create_instance_loading_versions),
                                 modifier = Modifier.padding(horizontal = QkSpacing.xl),
                             )
                         }

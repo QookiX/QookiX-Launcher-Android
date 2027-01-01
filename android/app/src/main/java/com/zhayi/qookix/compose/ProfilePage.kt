@@ -20,7 +20,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Timeline
-import androidx.compose.material3.CircularProgressIndicator
+import com.zhayi.qookix.compose.ui.QkShapeLoadingIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
@@ -93,7 +93,7 @@ internal fun ProfileIdentityCard(
                 // 保持身份卡的高度；只有成功读取空列表后才显示「还没有账号」。
                 Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
                     if (loading) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                        QkShapeLoadingIndicator(size = 24.dp)
                     }
                 }
                 if (loadFailure != null) {

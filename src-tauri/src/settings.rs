@@ -433,6 +433,8 @@ pub async fn get_settings() -> Result<Settings> {
             // 2026-11-04（审计 C-03）：把写入过的更新通道读回来，否则前端 chip 永远回落 stable
             update_channel: raw_str(&settings, &["update_channel", "updateChannel"])
                 .unwrap_or_else(|| "stable".into()),
+            nodestone_enabled: raw_bool(&settings, &["nodestone_enabled", "nodestoneEnabled"], true),
+            nodestone_allow_upload: raw_bool(&settings, &["nodestone_allow_upload", "nodestoneAllowUpload"], false),
         })
     } else {
         // Default settings
@@ -480,6 +482,8 @@ pub async fn get_settings() -> Result<Settings> {
             sidebar_width: 168,
             orientation: "landscape".to_string(),
             update_channel: "stable".to_string(),
+            nodestone_enabled: true,
+            nodestone_allow_upload: false,
         })
     }
 }

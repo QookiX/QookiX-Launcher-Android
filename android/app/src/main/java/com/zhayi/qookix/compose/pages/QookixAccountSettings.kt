@@ -21,7 +21,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -133,7 +132,14 @@ internal fun QookixAccountSettings(
                         minTabWidth = 64,
                         pagerState = pager,
                     )
-                    if (actions.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (actions.busy) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = QkSpacing.xs),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            com.zhayi.qookix.compose.ui.QkShapeLoadingIndicator(size = 24.dp)
+                        }
+                    }
                     QkTabContent(labels.indices.toList(), selectedTab, selectTab, Modifier.weight(1f), pagerState = pager) { page ->
                         Column(
                             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(QkSpacing.md),

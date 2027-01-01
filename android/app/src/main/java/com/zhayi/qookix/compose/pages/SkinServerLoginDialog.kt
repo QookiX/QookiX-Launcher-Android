@@ -10,7 +10,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import com.zhayi.qookix.compose.ui.QkDialog
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.LinearProgressIndicator
+import com.zhayi.qookix.compose.ui.QkProgressBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -162,7 +162,7 @@ internal fun SkinServerLoginDialog(
                         )
                     }
                 }
-                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (loading) QkProgressBar(progress = null)
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },

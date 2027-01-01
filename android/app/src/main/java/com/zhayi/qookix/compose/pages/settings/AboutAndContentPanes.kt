@@ -25,7 +25,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.CircularProgressIndicator
+import com.zhayi.qookix.compose.ui.QkShapeLoadingIndicator
+import com.zhayi.qookix.compose.ui.QkWavyProgressIndicator
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -741,6 +742,12 @@ val ABOUT_DEPS: List<AboutDep> = listOf(
     AboutDep("MobileGlues (Render Backend)", "", "LGPL-2.1",
         "https://gitlab.freedesktop.org/mesa/mesa",
         "https://gitlab.freedesktop.org/mesa/mesa/-/blob/main/docs/license.rst", DepGroup.Bundled),
+    AboutDep("NodeStoneSDK", "0.6.0-pre.1", "Apache-2.0",
+        "https://github.com/NodeStoneDev/NodeStoneSDK",
+        "https://github.com/NodeStoneDev/NodeStoneSDK/blob/main/LICENSE", DepGroup.Bundled),
+    AboutDep("libtorrent-rasterbar", "", "BSD-3-Clause",
+        "https://github.com/arvidn/libtorrent",
+        "https://github.com/arvidn/libtorrent/blob/RC_2_0/COPYING", DepGroup.Bundled),
 )
 
 
@@ -841,18 +848,16 @@ private fun UpdateSection(
             },
             trailing = {
             when {
-                // 有确定进度 → 画确定环，一眼看出还剩多少
+                // 有确定进度 → 画 MD3 Expressive 波浪进度条
                 state.downloading && state.progress >= 0f -> {
-                    CircularProgressIndicator(
-                        progress = { state.progress },
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
+                    QkWavyProgressIndicator(
+                        progress = state.progress,
+                        modifier = Modifier.width(64.dp),
                     )
                 }
                 state.checking || state.downloading -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
+                    QkShapeLoadingIndicator(
+                        size = 18.dp,
                     )
                 }
                 state.available && state.downloadedPath != null -> {

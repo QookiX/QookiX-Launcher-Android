@@ -26,7 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Sort
-import androidx.compose.material3.CircularProgressIndicator
+import com.zhayi.qookix.compose.ui.QkShapeLoadingIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -786,7 +786,7 @@ private fun ShimuDetailPane(
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
 
         when {
-            loading -> CircularProgressIndicator(Modifier.size(24.dp))
+            loading -> QkShapeLoadingIndicator(size = 24.dp)
             error != null -> Text(error, color = MaterialTheme.colorScheme.error)
             detail.locked -> Text(stringResource(R.string.shimu_locked_pay), color = MaterialTheme.colorScheme.onSurfaceVariant)
             detail.needComment && detail.attachments.isEmpty() -> Text(stringResource(R.string.shimu_locked_reply), color = MaterialTheme.colorScheme.onSurfaceVariant)

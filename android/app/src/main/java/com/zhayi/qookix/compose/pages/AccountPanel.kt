@@ -27,7 +27,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PersonAdd
 import com.zhayi.qookix.compose.ui.QkDialog
-import androidx.compose.material3.CircularProgressIndicator
+import com.zhayi.qookix.compose.ui.QkShapeLoadingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -166,9 +166,8 @@ fun AccountPanel(
                 color = MaterialTheme.colorScheme.primaryContainer,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
+                    QkShapeLoadingIndicator(
+                        size = 20.dp,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                     Spacer(Modifier.width(QkSpacing.sm))
@@ -511,7 +510,7 @@ private fun MsHintDialog(
             Column {
                 if (flow == null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        QkShapeLoadingIndicator(size = 18.dp)
                         Spacer(Modifier.width(12.dp))
                         Text(
                             stringResource(R.string.account_fetching_code),

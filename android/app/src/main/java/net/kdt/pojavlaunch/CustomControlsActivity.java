@@ -12,15 +12,12 @@ import android.widget.ListView;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.activity.OnBackPressedCallback;
 
-import net.kdt.pojavlaunch.customcontrols.ControlData;
+import net.kdt.pojavlaunch.customcontrols.ControlEditorActions;
 import net.kdt.pojavlaunch.customcontrols.ControlGroupDialog;
-import net.kdt.pojavlaunch.customcontrols.ControlDrawerData;
-import net.kdt.pojavlaunch.customcontrols.ControlJoystickData;
 import net.kdt.pojavlaunch.customcontrols.ControlLayout;
 import net.kdt.pojavlaunch.customcontrols.ControlSceneDialog;
 import net.kdt.pojavlaunch.customcontrols.ControlStyleDialog;
 import net.kdt.pojavlaunch.customcontrols.EditorExitable;
-import net.kdt.pojavlaunch.customcontrols.MouseWheelControls;
 import net.kdt.pojavlaunch.prefs.LauncherPreferences;
 
 import java.io.IOException;
@@ -57,6 +54,7 @@ public class CustomControlsActivity extends androidx.appcompat.app.AppCompatActi
 	private static final int ACTION_DEFAULT = 7;
 	private static final int ACTION_EXPORT = 8;
 	private static final int ACTION_EXIT = 9;
+	private static final int ACTION_SNAP = 10;
 
 	private java.util.List<com.zhayi.qookix.control.MenuEntry> buildViewOnlyMenu() {
 		java.util.List<com.zhayi.qookix.control.MenuEntry> out = new java.util.ArrayList<>();
@@ -93,6 +91,34 @@ public class CustomControlsActivity extends androidx.appcompat.app.AppCompatActi
 				})
 				.setPositiveButton(R.string.qk_dialog_done, null)
 				.show();
+	}
+
+	private View buildSnapHeader() {
+		float d = getResources().getDisplayMetrics().density;
+		android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+		row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+		row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+		row.setPadding(Math.round(d * 14), Math.round(d * 8), Math.round(d * 14), Math.round(d * 8));
+
+		android.widget.TextView label = new android.widget.TextView(this);
+		label.setText(R.string.ingame_editor_snap);
+		label.setTextSize(14f);
+		label.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.qk_text_1));
+		label.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
+				0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+		androidx.appcompat.widget.SwitchCompat toggle = new androidx.appcompat.widget.SwitchCompat(this);
+		toggle.setChecked(LauncherPreferences.PREF_CONTROL_SNAP);
+		toggle.setOnCheckedChangeListener((btn, checked) -> {
+			LauncherPreferences.PREF_CONTROL_SNAP = checked;
+			if (LauncherPreferences.DEFAULT_PREF != null) {
+				LauncherPreferences.DEFAULT_PREF.edit().putBoolean("controlSnap", checked).apply();
+			}
+		});
+		row.setOnClickListener(v -> toggle.setChecked(!toggle.isChecked()));
+		row.addView(label);
+		row.addView(toggle);
+		return row;
 	}
 
 	private java.util.List<com.zhayi.qookix.control.MenuEntry> buildEditorMenu() {
@@ -197,6 +223,9 @@ public class CustomControlsActivity extends androidx.appcompat.app.AppCompatActi
 				final java.util.List<com.zhayi.qookix.control.MenuEntry> editorEntries = mViewOnly
 						? buildViewOnlyMenu()
 						: (mPreviewMode ? null : buildEditorMenu());
+				if (!mPreviewMode && !mViewOnly) {
+					mDrawerNavigationView.addHeaderView(buildSnapHeader(), null, false);
+				}
 				mDrawerNavigationView.setAdapter(new com.zhayi.qookix.control.QookixMenuAdapter(this,
 						(mPreviewMode && !mViewOnly)
 								? com.zhayi.qookix.control.QookixMenuAdapter.entriesOf(this, R.array.menu_customcontrol_preview, PREVIEW_MENU_ICONS)
@@ -208,7 +237,9 @@ public class CustomControlsActivity extends androidx.appcompat.app.AppCompatActi
 						else { discardTempLayout(); finish(); }
 						return;
 					}
-					com.zhayi.qookix.control.MenuEntry item = editorEntries.get(position);
+					int idx = position - mDrawerNavigationView.getHeaderViewsCount();
+					if (idx < 0 || idx >= editorEntries.size()) return;
+					com.zhayi.qookix.control.MenuEntry item = editorEntries.get(idx);
 					if (item.isHeader()) return;
 					if (mViewOnly) {
 						switch (item.getId()) {
@@ -220,7 +251,7 @@ public class CustomControlsActivity extends androidx.appcompat.app.AppCompatActi
 						return;
 					}
 					switch (item.getId()) {
-						case ACTION_ADD: showAddWidgetDialog(); break;
+						case ACTION_ADD: ControlEditorActions.showAddWidgetDialog(mControlLayout); break;
 						case ACTION_SCENE: ControlSceneDialog.show(mControlLayout); break;
 						case ACTION_GROUPS: ControlGroupDialog.show(mControlLayout); break;
 						case ACTION_STYLES: ControlStyleDialog.show(mControlLayout); break;
@@ -228,31 +259,10 @@ public class CustomControlsActivity extends androidx.appcompat.app.AppCompatActi
 						case ACTION_LOAD: mControlLayout.openLoadDialog(); break;
 						case ACTION_DEFAULT: mControlLayout.openSetDefaultDialog(); break;
 						case ACTION_EXIT: mControlLayout.askToExit(CustomControlsActivity.this); break;
-						case ACTION_EXPORT:
-					try {
-						// QookiX 没有 Pojav 的 scoped.FolderProvider，改用本项目已有的 FileProvider
-			//  （authorities = <applicationId>.fileprovider，路径见 res/xml/file_paths.xml）。
-					// Share a snapshot of the draft, without saving over the source or marking it clean.
-					File snapshot = File.createTempFile("control-layout-", ".json", getCacheDir());
-					mControlLayout.getLayout().save(snapshot.getAbsolutePath());
-					Uri contentUri = androidx.core.content.FileProvider.getUriForFile(
-							this, getPackageName() + ".fileprovider", snapshot);
-
-						Intent shareIntent = new Intent();
-						shareIntent.setAction(Intent.ACTION_SEND);
-						shareIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
-						shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-						shareIntent.setType("application/json");
-
-						Intent sendIntent = Intent.createChooser(shareIntent, mControlLayout.mLayoutFileName);
-						startActivity(sendIntent);
-					}catch (Exception e) {
-						Tools.showError(this, e);
+						case ACTION_EXPORT: ControlEditorActions.exportLayout(this, mControlLayout); break;
 					}
-					break;
-			}
-			mDrawerLayout.closeDrawers();
-		});
+					mDrawerLayout.closeDrawers();
+				});
 		try {
 			// 必须先 ensure：Tools.CTRLMAP_PATH / CTRLDEF_FILE 在首次冷启动时为 null，
 			// 放在后面拼接会导致导入预览时拿到 "null/TMP_IMPORT_FILE.json"。
@@ -342,70 +352,6 @@ public class CustomControlsActivity extends androidx.appcompat.app.AppCompatActi
 		// **不能** `super.onBackPressed()`：会绕回 dispatcher 回调再走一次 `askToExit()`（重复弹框/死循环）。
 		// 这里就是「保存 / 退出」确认之后要真正离开编辑器。
 		finish();
-	}
-
-	private void showAddWidgetDialog() {
-		float d = getResources().getDisplayMetrics().density;
-		int pad = Math.round(d * 14);
-		android.widget.LinearLayout root = new android.widget.LinearLayout(this);
-		root.setOrientation(android.widget.LinearLayout.VERTICAL);
-		root.setPadding(pad, Math.round(d * 8), pad, Math.round(d * 10));
-
-		final androidx.appcompat.app.AlertDialog dialog = new androidx.appcompat.app.AlertDialog.Builder(this, R.style.QookixAlertDialog)
-				.setTitle(R.string.qk_control_add_widget)
-				.setView(root)
-				.setNegativeButton(R.string.dialog_cancel, null)
-				.create();
-
-		int[] labels = {
-				R.string.qk_control_add_button,
-				R.string.qk_control_add_drawer,
-				R.string.qk_control_add_joystick,
-				R.string.qk_control_add_direction_pad,
-				R.string.customctrl_add_wheel,
-				R.string.qk_control_add_text_label,
-		};
-		Runnable[] actions = {
-				() -> mControlLayout.addControlButton(new ControlData("New")),
-				() -> mControlLayout.addDrawer(new ControlDrawerData()),
-				() -> mControlLayout.addJoystickButton(new ControlJoystickData()),
-				() -> mControlLayout.addDirectionPad(),
-				() -> MouseWheelControls.showAddDialog(mControlLayout),
-				() -> mControlLayout.addTextLabel(),
-		};
-
-		for (int i = 0; i < labels.length; i += 2) {
-			android.widget.LinearLayout row = new android.widget.LinearLayout(this);
-			row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-			android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(
-					android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
-			rlp.bottomMargin = Math.round(d * 8);
-			row.setLayoutParams(rlp);
-			for (int j = 0; j < 2 && i + j < labels.length; j++) {
-				final Runnable act = actions[i + j];
-				android.widget.TextView card = new android.widget.TextView(this);
-				card.setText(labels[i + j]);
-				card.setTextSize(13f);
-				card.setGravity(android.view.Gravity.CENTER);
-				card.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.qk_text_1));
-				card.setPadding(Math.round(d * 10), Math.round(d * 14), Math.round(d * 10), Math.round(d * 14));
-				android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-				bg.setColor(0xFF1E2331);
-				bg.setCornerRadius(Math.round(d * 12));
-				bg.setStroke(Math.round(d * 1), androidx.core.content.ContextCompat.getColor(this, R.color.qk_border));
-				card.setBackground(bg);
-				card.setOnClickListener(v -> {
-					dialog.dismiss();
-					act.run();
-				});
-				android.widget.LinearLayout.LayoutParams clp = new android.widget.LinearLayout.LayoutParams(
-						0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-				if (j == 0) clp.rightMargin = Math.round(d * 8);
-				row.addView(card, clp);
-			}
-			root.addView(row);
-		}
-		dialog.show();
 	}
 
 	@Override

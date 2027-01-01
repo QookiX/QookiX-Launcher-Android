@@ -189,6 +189,8 @@ class SettingsRepo(private val api: QookixApi) {
             // 默认 auto：镜像 → 官方，镜像挂了自动回落官方（见 Rust mirror::GithubSource）
             updateSource = str(json, "updateSource", "update_source", "auto"),
             githubMirrors = strList(json, "githubMirrors", "github_mirrors"),
+            nodestoneEnabled = bool(json, "nodestoneEnabled", "nodestone_enabled", true),
+            nodestoneAllowUpload = bool(json, "nodestoneAllowUpload", "nodestone_allow_upload", false),
 
             // 游戏
             memoryMode = str(json, "memoryMode", "memory_mode", "auto"),

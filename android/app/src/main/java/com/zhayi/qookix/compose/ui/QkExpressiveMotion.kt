@@ -423,20 +423,26 @@ fun QkShapeLoadingIndicator(
             Triple(0, 0.00f, 1.0f),  // 圆形
         )
     }
+    val animEnabled = com.zhayi.qookix.compose.motion.QkMotionPolicy.animationsEnabled
     var stage by remember { mutableIntStateOf(0) }
     val morph = remember { Animatable(0f) }
-    val infinite = rememberInfiniteTransition(label = "qk_shape_rot")
-    val angle by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4_200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "qk_shape_angle",
-    )
+    val angle = if (animEnabled) {
+        val infinite = rememberInfiniteTransition(label = "qk_shape_rot")
+        infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 4_200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "qk_shape_angle",
+        ).value
+    } else {
+        0f
+    }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(animEnabled) {
+        if (!animEnabled) return@LaunchedEffect
         while (true) {
             delay(520L)
             morph.snapTo(0f)
@@ -491,8 +497,8 @@ fun QkShapeLoadingIndicator(
 
 /**
  * 3) Material 3 Expressive 波浪进度条（WavyProgressIndicator）。
- * - `progress` in `0f..1f`：已完成段呈滚动正弦波，未完成段呈浅色直线。
- * - `progress < 0f`：不确定态，整条波浪连续滚动。
+ * - `progress` in `0f..1f`：已完成段呈平滑匀速正弦波，留出 MD3E 间隔后未完成段呈浅色直线。
+ * - `progress < 0f`：不确定态，浅色轨道上有一段波浪平滑从左向右滑过。
  */
 @Composable
 fun QkWavyProgressIndicator(
@@ -501,18 +507,37 @@ fun QkWavyProgressIndicator(
     color: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
     strokeWidth: Dp = 3.dp,
-    amplitude: Dp = 2.dp,
+    amplitude: Dp = 1.8.dp,
 ) {
-    val infinite = rememberInfiniteTransition(label = "qk_wavy")
-    val phase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1_100, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "qk_wavy_phase",
-    )
+    val animEnabled = com.zhayi.qookix.compose.motion.QkMotionPolicy.animationsEnabled
+    val phase = if (animEnabled) {
+        val infinite = rememberInfiniteTransition(label = "qk_wavy")
+        infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1_000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "qk_wavy_phase",
+        ).value
+    } else {
+        0f
+    }
+    val slide = if (animEnabled && progress < 0f) {
+        val infinite = rememberInfiniteTransition(label = "qk_wavy_indet")
+        infinite.animateFloat(
+            initialValue = -0.35f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1_400, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "qk_wavy_slide",
+        ).value
+    } else {
+        0f
+    }
 
     Canvas(
         modifier = modifier
@@ -523,28 +548,44 @@ fun QkWavyProgressIndicator(
         val cy = size.height / 2f
         val strokePx = strokeWidth.toPx()
         val ampPx = amplitude.toPx()
-        val wavelength = 28.dp.toPx()
-        val clamped = if (progress < 0f) 1f else progress.coerceIn(0f, 1f)
-        val activeEnd = w * clamped
+        val wavelength = 32.dp.toPx()
+        val gapPx = 4.dp.toPx()
+        val step = 1.5.dp.toPx()
 
-        // 未完成轨道
-        if (progress >= 0f && activeEnd < w) {
+        val segStart: Float
+        val segEnd: Float
+        if (progress < 0f) {
+            // 不确定态：完整轨道 + 滑过的波浪段
             drawLine(
                 color = trackColor,
-                start = Offset(activeEnd, cy),
+                start = Offset(0f, cy),
                 end = Offset(w, cy),
                 strokeWidth = strokePx,
                 cap = StrokeCap.Round,
             )
+            segStart = (w * slide).coerceIn(0f, w)
+            segEnd = (w * (slide + 0.35f)).coerceIn(0f, w)
+        } else {
+            val clamped = progress.coerceIn(0f, 1f)
+            segStart = 0f
+            segEnd = w * clamped
+            val trackStart = (segEnd + if (segEnd > 0.5f) gapPx else 0f).coerceAtMost(w)
+            if (trackStart < w) {
+                drawLine(
+                    color = trackColor,
+                    start = Offset(trackStart, cy),
+                    end = Offset(w, cy),
+                    strokeWidth = strokePx,
+                    cap = StrokeCap.Round,
+                )
+            }
         }
 
-        // 已完成波浪段（或不确定态全长波浪）
-        if (activeEnd > 0.5f) {
+        if (segEnd - segStart > 0.5f) {
             val path = Path()
-            val step = 3.dp.toPx()
-            var x = 0f
+            var x = segStart
             var first = true
-            while (x <= activeEnd) {
+            while (x <= segEnd) {
                 val y = cy + ampPx * sin((x / wavelength) * (2f * PI.toFloat()) - phase)
                 if (first) {
                     path.moveTo(x, y)
@@ -554,8 +595,8 @@ fun QkWavyProgressIndicator(
                 }
                 x += step
             }
-            val endY = cy + ampPx * sin((activeEnd / wavelength) * (2f * PI.toFloat()) - phase)
-            path.lineTo(activeEnd, endY)
+            val endY = cy + ampPx * sin((segEnd / wavelength) * (2f * PI.toFloat()) - phase)
+            path.lineTo(segEnd, endY)
             drawPath(
                 path = path,
                 color = color,

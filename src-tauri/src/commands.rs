@@ -246,6 +246,10 @@ pub fn native_invoke(cmd: &str, payload: &str) -> String {
             return r;
         }
         match cmd {
+            "probe_nodestone_plugin" => match plugin_data_dir().await {
+                Ok(dir) => ok(crate::nodestone_bridge::probe(&dir)),
+                Err(e) => err(e),
+            },
             "list_servers" => {
                 let Some(id) = sarg(&p, &["instanceId", "instance_id", "id"]) else {
                     return err("缺少 instanceId");
@@ -831,6 +835,132 @@ pub async fn test_proxy(proxy_mode: String, proxy: Option<String>) -> Result<Val
         return Err(format!("HTTP {status}"));
     }
     Ok(json!({ "ok": true, "ms": ms, "url": url }))
+}
+
+/// 真实下载吞吐测速（依次测试官方直连 HTTP、BMCLAPI 镜像，以及已安装的 NodeStone 多源插件）。
+///
+/// 顺序执行避免互相抢带宽；HTTP 流式丢弃不落盘（最多 12 MB 或 8 秒），
+/// NodeStone 下载到临时文件测完立即清理。
+pub async fn benchmark_download_speed() -> Result<Value, String> {
+    use futures::StreamExt;
+
+    const BENCH_URL: &str =
+        "https://piston-data.mojang.com/v1/objects/a7e5a6024bfd3cd614625aa05629adf760020304/client.jar";
+    const MAX_BYTES: u64 = 12 * 1024 * 1024;
+    const MAX_SECS: u64 = 8;
+
+    async fn bench_http(id: &str, label: &str, url: String) -> Value {
+        let client = crate::util::http_client().await;
+        let start = std::time::Instant::now();
+        let resp = match client
+            .get(&url)
+            .timeout(std::time::Duration::from_secs(MAX_SECS + 4))
+            .send()
+            .await
+        {
+            Ok(r) => r,
+            Err(e) => {
+                return json!({ "id": id, "label": label, "ok": false, "error": format!("连接失败: {e}") });
+            }
+        };
+        if !resp.status().is_success() {
+            return json!({ "id": id, "label": label, "ok": false, "error": format!("HTTP {}", resp.status()) });
+        }
+        let mut stream = resp.bytes_stream();
+        let mut bytes: u64 = 0;
+        let deadline = start + std::time::Duration::from_secs(MAX_SECS);
+        while let Some(chunk) = stream.next().await {
+            match chunk {
+                Ok(b) => {
+                    bytes += b.len() as u64;
+                    if bytes >= MAX_BYTES || std::time::Instant::now() >= deadline {
+                        break;
+                    }
+                }
+                Err(e) => {
+                    if bytes == 0 {
+                        return json!({ "id": id, "label": label, "ok": false, "error": format!("读取失败: {e}") });
+                    }
+                    break;
+                }
+            }
+        }
+        let secs = start.elapsed().as_secs_f64().max(0.001);
+        let mbps = (bytes as f64 / (1024.0 * 1024.0)) / secs;
+        json!({
+            "id": id,
+            "label": label,
+            "ok": true,
+            "bytes": bytes,
+            "ms": (secs * 1000.0) as u64,
+            "mb_per_sec": (mbps * 100.0).round() / 100.0,
+        })
+    }
+
+    let mut results = Vec::new();
+    results.push(bench_http("official", "官方直连 HTTP", BENCH_URL.to_string()).await);
+    let bmcl_url = mirror::map(mirror::BMCLAPI_BASE, BENCH_URL);
+    results.push(bench_http("bmclapi", "BMCLAPI 镜像", bmcl_url).await);
+
+    let ns_result = match plugin_data_dir().await {
+        Ok(data_dir) if crate::nodestone_bridge::is_installed(&data_dir) => {
+            let allow_upload = settings::get_settings()
+                .await
+                .map(|s| s.nodestone_allow_upload)
+                .unwrap_or(false);
+            let tmp = std::path::PathBuf::from(&data_dir)
+                .join("nodestone")
+                .join("bench")
+                .join("bench_client.jar");
+            let start = std::time::Instant::now();
+            let res = crate::nodestone_bridge::try_download_file(
+                &data_dir,
+                BENCH_URL,
+                &tmp,
+                None,
+                allow_upload,
+            )
+            .await;
+            let _ = tokio::fs::remove_file(&tmp).await;
+            match res {
+                Ok(Some(bytes)) => {
+                    let secs = start.elapsed().as_secs_f64().max(0.001);
+                    let mbps = (bytes as f64 / (1024.0 * 1024.0)) / secs;
+                    json!({
+                        "id": "nodestone",
+                        "label": "NodeStone 多源",
+                        "ok": true,
+                        "bytes": bytes,
+                        "ms": (secs * 1000.0) as u64,
+                        "mb_per_sec": (mbps * 100.0).round() / 100.0,
+                    })
+                }
+                Ok(None) => json!({
+                    "id": "nodestone",
+                    "label": "NodeStone 多源",
+                    "ok": false,
+                    "skipped": true,
+                    "error": "未安装可选插件",
+                }),
+                Err(e) => json!({
+                    "id": "nodestone",
+                    "label": "NodeStone 多源",
+                    "ok": false,
+                    "error": e,
+                }),
+            }
+        }
+        _ => json!({
+            "id": "nodestone",
+            "label": "NodeStone 多源",
+            "ok": false,
+            "skipped": true,
+            "error": "未安装可选插件",
+        }),
+    };
+    results.push(ns_result);
+
+    Ok(json!({ "results": results }))
 }
 
 // ==================== Memory & Log (内存检测 / 诊断日志) ====================

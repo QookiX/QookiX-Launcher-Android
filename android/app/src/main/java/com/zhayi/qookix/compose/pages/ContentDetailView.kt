@@ -20,7 +20,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import com.zhayi.qookix.compose.ui.QkShapeLoadingIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -461,7 +461,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.taskItems(
 @Composable
 private fun LoadingRow(text: String, modifier: Modifier = Modifier) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+        QkShapeLoadingIndicator(size = 14.dp)
         Spacer(Modifier.width(QkSpacing.xs))
         Text(text, style = MaterialTheme.typography.bodySmall)
     }

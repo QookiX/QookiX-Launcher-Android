@@ -396,6 +396,8 @@ internal fun SettingsRoute(
             is SettingsPatch.AutoUpdate -> state.copy(autoUpdate = patch.value)
             is SettingsPatch.UpdateSource -> state.copy(updateSource = patch.value)
             is SettingsPatch.GithubMirrors -> state.copy(githubMirrors = patch.value)
+            is SettingsPatch.NodestoneEnabled -> state.copy(nodestoneEnabled = patch.value)
+            is SettingsPatch.NodestoneAllowUpload -> state.copy(nodestoneAllowUpload = patch.value)
 
             // 游戏
             is SettingsPatch.MemoryMode -> state.copy(memoryMode = patch.value)
@@ -514,6 +516,7 @@ internal fun SettingsRoute(
                 SettingsTab.Download -> DownloadPane(
                     state = state,
                     onChange = { apply(it) },
+                    api = api,
                     onCheckUpdate = {
                         checkingUpdate = true
                         resultIsMirror = false

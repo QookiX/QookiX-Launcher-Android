@@ -49,7 +49,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -58,8 +57,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
+import com.zhayi.qookix.compose.ui.QkProgressBar
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -240,6 +239,7 @@ internal fun ControlLayoutMarketPage(
         fromMySubmission: Boolean,
         revision: Int? = null,
         overwriteName: String? = null,
+        adaptMode: LayoutAdaptMode = LayoutAdaptMode.CLASSIC_DP,
     ) {
         val targetRev = revision ?: item.revision
         scope.launch {
@@ -250,7 +250,11 @@ internal fun ControlLayoutMarketPage(
                 } else {
                     downloadStaticCommunityLayout(item, revision)
                 }
-                withContext(Dispatchers.IO) { saveDownloadedControlLayout(context, name, rawJson, overwriteName) }
+                val dm = context.resources.displayMetrics
+                val refW = maxOf(dm.widthPixels, dm.heightPixels) / dm.density
+                val refH = minOf(dm.widthPixels, dm.heightPixels) / dm.density
+                val adapted = adaptLayoutJson(rawJson, adaptMode, refW, refH)
+                withContext(Dispatchers.IO) { saveDownloadedControlLayout(context, name, adapted, overwriteName) }
             }.onSuccess { savedName ->
                 saveImportedLayoutRecord(context, item.id, savedName, targetRev)
                 importedMap = readImportedLayoutsMap(context)
@@ -562,13 +566,13 @@ internal fun ControlLayoutMarketPage(
         LayoutReimportDialog(
             item = target,
             existing = existing,
-            onOverwrite = {
+            onOverwrite = { mode ->
                 reimportTarget = null
-                downloadAndSave(target, fromMySubmission = isMine, overwriteName = existing.localName)
+                downloadAndSave(target, fromMySubmission = isMine, overwriteName = existing.localName, adaptMode = mode)
             },
-            onSaveCopy = {
+            onSaveCopy = { mode ->
                 reimportTarget = null
-                downloadAndSave(target, fromMySubmission = isMine)
+                downloadAndSave(target, fromMySubmission = isMine, adaptMode = mode)
             },
             onDismiss = { reimportTarget = null },
         )
@@ -632,7 +636,14 @@ internal fun ControlLayoutMarketPage(
             minTabWidth = 76,
             pagerState = pager,
         )
-        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (loading) {
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(vertical = QkSpacing.sm),
+                contentAlignment = Alignment.Center,
+            ) {
+                com.zhayi.qookix.compose.ui.QkShapeLoadingIndicator(size = 28.dp)
+            }
+        }
         if (selectedTab == 0 && authorFilter.isNotBlank()) {
             val authorLabel = availableAuthors.firstOrNull { it.first.equals(authorFilter, ignoreCase = true) }?.second ?: authorFilter
             Row(
@@ -1288,10 +1299,9 @@ private fun SubmitLayoutInShell(
     onSourceUrlChange: (String) -> Unit,
     uploading: Boolean,
 ) {
-    var focusedField by remember { mutableStateOf("") }
     val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     Column(modifier = Modifier.fillMaxSize()) {
-        if (uploading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (uploading) QkProgressBar(progress = null)
         BoxWithConstraints(
             modifier = Modifier.weight(1f).fillMaxWidth().padding(
                 horizontal = QkSpacing.md,
@@ -1299,7 +1309,8 @@ private fun SubmitLayoutInShell(
             ),
         ) {
             val compactIme = imeOpen && maxHeight < 180.dp
-            val wide = maxWidth >= 560.dp && !compactIme
+            // 保持 wide 只依赖宽度，避免键盘弹出时把 formCard 从 Row 切到 else 导致重建、输入框失焦收起输入法。
+            val wide = maxWidth >= 560.dp
             val formCard: @Composable (Modifier) -> Unit = { mod ->
                 QkCard(
                     modifier = mod,
@@ -1333,33 +1344,28 @@ private fun SubmitLayoutInShell(
                                 }
                             }
                         }
-                        if (!compactIme || focusedField == "title" || focusedField.isEmpty()) {
-                            OutlinedTextField(
-                                value = title,
-                                onValueChange = onTitleChange,
-                                label = { Text(stringResource(R.string.layout_market_name_label)) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) focusedField = "title" },
-                            )
-                        }
-                        if (!compactIme || focusedField == "desc") {
-                            OutlinedTextField(
-                                value = desc,
-                                onValueChange = onDescChange,
-                                label = { Text(stringResource(R.string.layout_market_desc_label)) },
-                                singleLine = compactIme,
-                                maxLines = if (compactIme) 1 else 3,
-                                modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) focusedField = "desc" },
-                            )
-                        }
-                        if (isUpdate && (!compactIme || focusedField == "changelog")) {
+                        // 所有输入框在键盘弹出时保持挂载且 singleLine 不动态切换，防止 InputConnection 被销毁导致键盘瞬缩。
+                        OutlinedTextField(
+                            value = title,
+                            onValueChange = onTitleChange,
+                            label = { Text(stringResource(R.string.layout_market_name_label)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = desc,
+                            onValueChange = onDescChange,
+                            label = { Text(stringResource(R.string.layout_market_desc_label)) },
+                            maxLines = 3,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        if (isUpdate) {
                             OutlinedTextField(
                                 value = changelog,
                                 onValueChange = onChangelogChange,
                                 label = { Text(stringResource(R.string.layout_market_changelog_label)) },
-                                singleLine = compactIme,
-                                maxLines = if (compactIme) 1 else 2,
-                                modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) focusedField = "changelog" },
+                                maxLines = 2,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                         if (!compactIme) {
@@ -1416,14 +1422,14 @@ private fun SubmitLayoutInShell(
                                 )
                             }
                         }
-                        if (sourceType == "repost" && (!compactIme || focusedField == "url")) {
+                        if (sourceType == "repost") {
                             OutlinedTextField(
                                 value = sourceUrl,
                                 onValueChange = onSourceUrlChange,
                                 label = { Text(stringResource(R.string.layout_market_source_url_label)) },
                                 singleLine = true,
                                 isError = sourceUrl.isNotBlank() && !validHttpUrl(sourceUrl),
-                                modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) focusedField = "url" },
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                     }
@@ -1435,37 +1441,39 @@ private fun SubmitLayoutInShell(
                     modifier = Modifier.fillMaxSize(),
                     horizontalArrangement = Arrangement.spacedBy(QkSpacing.md),
                 ) {
-                    QkCard(
-                        modifier = Modifier.weight(0.35f).fillMaxHeight(),
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.spacedBy(QkSpacing.xs),
+                    if (!compactIme) {
+                        QkCard(
+                            modifier = Modifier.weight(0.35f).fillMaxHeight(),
+                            shape = MaterialTheme.shapes.large,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
                         ) {
-                            Text(
-                                text = stringResource(R.string.layout_market_pick_local),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            LazyColumn(
-                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
                                 verticalArrangement = Arrangement.spacedBy(QkSpacing.xs),
                             ) {
-                                items(localLayoutNames, key = { it }) { name ->
-                                    QkButton(
-                                        text = name,
-                                        onClick = { onSelect(name) },
-                                        tone = if (selected == name) QkButtonTone.Tonal else QkButtonTone.Outlined,
-                                        modifier = Modifier.fillMaxWidth(),
-                                        compact = true,
-                                    )
+                                Text(
+                                    text = stringResource(R.string.layout_market_pick_local),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                LazyColumn(
+                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(QkSpacing.xs),
+                                ) {
+                                    items(localLayoutNames, key = { it }) { name ->
+                                        QkButton(
+                                            text = name,
+                                            onClick = { onSelect(name) },
+                                            tone = if (selected == name) QkButtonTone.Tonal else QkButtonTone.Outlined,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            compact = true,
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                    formCard(Modifier.weight(0.65f).fillMaxHeight())
+                    formCard(Modifier.weight(if (compactIme) 1f else 0.65f).fillMaxHeight())
                 }
             } else {
                 formCard(Modifier.fillMaxSize())

@@ -105,9 +105,10 @@ mod progress;
 mod app_state;
 /// 错误的稳定分类与失败信封（A2 错误契约）。`code` 的定义只在这里。
 mod error_code;
-/// 插件系统（v1 组件插件；渲染器/驱动沿用同一套机制）。
+/// 插件系统（v1 组件插件；渲染器/驱动/下载器沿用同一套机制）。
 mod plugin;
 mod plugin_guard;
+mod nodestone_bridge;
 mod mg_config;
 mod version_modify;
 mod external_renderer;

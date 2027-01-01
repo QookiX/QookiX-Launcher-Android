@@ -74,6 +74,7 @@ class GameMagnifierView(context: Context) : FrameLayout(context) {
         const val KEY_CY = "center_y"
 
         private const val CAPTURE_INTERVAL_MS = 110L
+        private const val DRAG_CAPTURE_INTERVAL_MS = 16L
         private val ZOOMS = floatArrayOf(2f, 3f, 4f)
 
         private const val CORNER_DP = 14f
@@ -113,6 +114,12 @@ class GameMagnifierView(context: Context) : FrameLayout(context) {
     private var centerY = 0f
     private var centered = false
 
+    /** 当前 frame 位图实际抓取时的中心和倍率，用于在拖动等待新帧期间做实时平移补偿。 */
+    private var frameCenterX = 0f
+    private var frameCenterY = 0f
+    private var frameZoom = 0f
+    private val drawDstRect = RectF()
+
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val clipPath = Path()
     private val clipRect = RectF()
@@ -135,7 +142,8 @@ class GameMagnifierView(context: Context) : FrameLayout(context) {
         override fun run() {
             if (!running) return
             captureOnce()
-            handler.postDelayed(this, CAPTURE_INTERVAL_MS)
+            val interval = if (dragging) DRAG_CAPTURE_INTERVAL_MS else CAPTURE_INTERVAL_MS
+            handler.postDelayed(this, interval)
         }
     }
 
@@ -319,6 +327,9 @@ class GameMagnifierView(context: Context) : FrameLayout(context) {
         cy = cy.coerceIn(roiH / 2, max(roiH / 2, v.height - roiH / 2))
 
         val bmp = ensureFrame(roiW, roiH) ?: return
+        val captureCx = cx.toFloat()
+        val captureCy = cy.toFloat()
+        val captureZoom = zoom
         val src = Rect(cx - roiW / 2, cy - roiH / 2, cx + roiW / 2, cy + roiH / 2)
 
         when (v) {
@@ -330,7 +341,16 @@ class GameMagnifierView(context: Context) : FrameLayout(context) {
                     @Suppress("DEPRECATION")
                     PixelCopy.request(surface, src, bmp, { result ->
                         capturing = false
-                        if (result == PixelCopy.SUCCESS && running) invalidate()
+                        if (result == PixelCopy.SUCCESS && running) {
+                            frameCenterX = captureCx
+                            frameCenterY = captureCy
+                            frameZoom = captureZoom
+                            invalidate()
+                            if (dragging) {
+                                handler.removeCallbacks(tick)
+                                handler.post(tick)
+                            }
+                        }
                     }, handler)
                 } catch (t: Throwable) {
                     capturing = false
@@ -351,6 +371,9 @@ class GameMagnifierView(context: Context) : FrameLayout(context) {
                         val cropped = Bitmap.createBitmap(full, safe.left, safe.top, safe.width(), safe.height())
                         Canvas(bmp).drawBitmap(cropped, null, Rect(0, 0, bmp.width, bmp.height), paint)
                         cropped.recycle()
+                        frameCenterX = captureCx
+                        frameCenterY = captureCy
+                        frameZoom = captureZoom
                         invalidate()
                     }
                 } finally {
@@ -395,7 +418,14 @@ class GameMagnifierView(context: Context) : FrameLayout(context) {
         clipPath.addRoundRect(clipRect, radius, radius, Path.Direction.CW)
         val save = canvas.save()
         canvas.clipPath(clipPath)
-        canvas.drawBitmap(bmp, null, clipRect, paint)
+        if (frameZoom == zoom && frameZoom > 0f) {
+            val offsetX = (frameCenterX - centerX) * zoom
+            val offsetY = (frameCenterY - centerY) * zoom
+            drawDstRect.set(offsetX, offsetY, width + offsetX, height + offsetY)
+            canvas.drawBitmap(bmp, null, drawDstRect, paint)
+        } else {
+            canvas.drawBitmap(bmp, null, clipRect, paint)
+        }
         canvas.restoreToCount(save)
     }
 
@@ -417,10 +447,18 @@ class GameMagnifierView(context: Context) : FrameLayout(context) {
                 val dy = event.y - lastY
                 if (abs(event.x - downX) > dp(4f) || abs(event.y - downY) > dp(4f)) dragging = true
                 if (dragging) {
-                    centerX = (centerX - dx / zoom).coerceIn(0f, v.width.toFloat())
-                    centerY = (centerY - dy / zoom).coerceIn(0f, v.height.toFloat())
+                    val roiW = max(16, (width / zoom).toInt())
+                    val roiH = max(16, (height / zoom).toInt())
+                    val halfW = roiW / 2f
+                    val halfH = roiH / 2f
+                    centerX = (centerX - dx / zoom).coerceIn(halfW, max(halfW, v.width - halfW))
+                    centerY = (centerY - dy / zoom).coerceIn(halfH, max(halfH, v.height - halfH))
                     centered = true
                     invalidate()
+                    if (!capturing) {
+                        handler.removeCallbacks(tick)
+                        handler.post(tick)
+                    }
                 }
                 lastX = event.x
                 lastY = event.y
@@ -428,7 +466,13 @@ class GameMagnifierView(context: Context) : FrameLayout(context) {
             }
             MotionEvent.ACTION_UP -> {
                 // 松手就把取景位置存下来：下次弹键盘还停在这儿
-                if (dragging) saveCenter()
+                if (dragging) {
+                    dragging = false
+                    saveCenter()
+                    handler.removeCallbacks(tick)
+                    handler.post(tick)
+                    return true
+                }
                 if (!dragging) {
                     val now = System.currentTimeMillis()
                     if (now - lastTapAt < 300L) {

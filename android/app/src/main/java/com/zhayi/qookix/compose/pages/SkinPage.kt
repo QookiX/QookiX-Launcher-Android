@@ -38,7 +38,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.CircularProgressIndicator
+import com.zhayi.qookix.compose.ui.QkShapeLoadingIndicator
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -319,7 +319,7 @@ fun SkinPage(
                     modifier = Modifier.weight(1f),
                 )
                 if (capesLoading) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp))
+                    QkShapeLoadingIndicator(size = 16.dp)
                 }
             }
             Spacer(Modifier.height(QkSpacing.xs))
@@ -712,7 +712,7 @@ private fun SkinPreview3d(
                     rendering -> Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        QkShapeLoadingIndicator(size = 24.dp)
                         Spacer(Modifier.height(QkSpacing.xs))
                         Text(
                             text = stringResource(R.string.skin_rendering),

@@ -13,7 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
+import com.zhayi.qookix.compose.ui.QkShapeLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -170,7 +170,7 @@ internal fun InstanceModifyVersionTab(
         verticalArrangement = Arrangement.spacedBy(QkSpacing.sm),
     ) {
         if (loading) {
-            CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+            QkShapeLoadingIndicator(modifier = Modifier.align(Alignment.CenterHorizontally), size = 36.dp)
             return@Column
         }
         if (applying) {
@@ -300,7 +300,7 @@ internal fun InstanceModifyVersionTab(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (mcLoading) {
-                        CircularProgressIndicator()
+                        QkShapeLoadingIndicator(size = 36.dp)
                     } else {
                         LazyColumn(modifier = Modifier.height(220.dp)) {
                             items(filtered) { ver ->
@@ -337,7 +337,7 @@ internal fun InstanceModifyVersionTab(
             title = { Text("选择 ${lp.label} 版本（$mcVersion）") },
             text = {
                 if (loaderLoading) {
-                    CircularProgressIndicator()
+                    QkShapeLoadingIndicator(size = 36.dp)
                 } else if (loaderCandidates.isEmpty()) {
                     Text("没有找到适配 $mcVersion 的 ${lp.label} 版本")
                 } else {

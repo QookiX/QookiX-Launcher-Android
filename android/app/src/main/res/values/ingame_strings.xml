@@ -80,6 +80,10 @@
     <string name="layout_market_reimport_msg">你已将「%1$s」（v%2$d）导入为本地布局「%3$s」。确定要再导入一份吗？</string>
     <string name="layout_market_reimport_overwrite">覆盖原布局</string>
     <string name="layout_market_reimport_copy">另存副本</string>
+    <string name="layout_market_upgrade_title">是否升级到 v%1$d？</string>
+    <string name="layout_market_upgrade_msg">「%1$s」有新版本（v%2$d → v%3$d），是否升级本地布局「%4$s」？</string>
+    <string name="layout_market_upgrade_confirm">立即升级</string>
+    <string name="layout_market_adapt_label">跨比例适配方式</string>
     <string name="layout_market_preview_title">%1$s · 布局预览</string>
     <string name="layout_market_preview_loading">正在加载预览…</string>
     <string name="layout_market_preview_hint">点击卡片即可预览布局 · %1$d 键 / %2$d 摇杆 / %3$d 抽屉</string>

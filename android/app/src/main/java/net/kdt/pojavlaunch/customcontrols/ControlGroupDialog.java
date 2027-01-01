@@ -43,6 +43,7 @@ public final class ControlGroupDialog {
         Context context = layout.getContext();
 
         Map<String, Integer> counts = new LinkedHashMap<>();
+        controls.ensureLayers();
         if (controls.mLayerDataList != null) {
             for (ControlLayerData layer : controls.mLayerDataList) {
                 if (layer != null && layer.id != null && !layer.id.isEmpty()) {
@@ -206,18 +207,28 @@ public final class ControlGroupDialog {
                 .show();
     }
 
-    /** 组详情：组内按钮可移出、上下调序；还能把别的按钮并进来。 */
+    /** 组详情：组内按钮按图层顺序（顶层在前）列出，可移出、上下调序；还能把别的按钮并进来。 */
     private static void showGroupDetail(ControlLayout layout, String groupId) {
         CustomControls controls = layout.getLayout();
         if (controls == null) return;
         Context context = layout.getContext();
 
         LinearLayout column = ControlEditorUi.dialogRoot(context);
+        LinearLayout membersContainer = new LinearLayout(context);
+        membersContainer.setOrientation(LinearLayout.VERTICAL);
 
-        for (ControlData data : new ArrayList<>(controls.mControlDataList)) {
-            if (!groupId.equals(data.groupId)) continue;
-            column.addView(memberRow(layout, controls, data, groupId, column));
+        List<ControlData> members = new ArrayList<>();
+        if (controls.mControlDataList != null) {
+            for (ControlData data : controls.mControlDataList) {
+                if (groupId.equals(data.groupId)) members.add(data);
+            }
         }
+        // 图层顺序：zOrder 越大越靠上（最顶层排在列表最上面）
+        members.sort((a, b) -> Integer.compare(b.zOrder, a.zOrder));
+        for (ControlData data : members) {
+            membersContainer.addView(memberRow(layout, members, data, membersContainer));
+        }
+        column.addView(membersContainer);
         addLayerSettings(layout, column, groupId);
 
         TextView add = ControlEditorUi.pillButton(
@@ -297,9 +308,9 @@ public final class ControlGroupDialog {
         return layer;
     }
 
-    /** 一行：按钮名 + 移出 + 上移 + 下移。 */
-    private static View memberRow(ControlLayout layout, CustomControls controls, ControlData data,
-                                  String groupId, LinearLayout column) {
+    /** 一行：按钮名 + 上移一层 + 下移一层 + 移出。 */
+    private static View memberRow(ControlLayout layout, List<ControlData> members, ControlData data,
+                                  LinearLayout membersContainer) {
         Context context = layout.getContext();
         LinearLayout row = ControlEditorUi.card(context);
         row.setTag(data);
@@ -312,12 +323,14 @@ public final class ControlGroupDialog {
         row.addView(name);
 
         int gap = ControlEditorUi.dp(context, 6);
-        TextView up = ControlEditorUi.pillButton(context, "↑", false, v -> move(layout, controls, data, -1, column));
-        TextView down = ControlEditorUi.pillButton(context, "↓", false, v -> move(layout, controls, data, 1, column));
+        TextView up = ControlEditorUi.pillButton(context, "↑", false, v -> move(layout, members, data, -1, membersContainer));
+        TextView down = ControlEditorUi.pillButton(context, "↓", false, v -> move(layout, members, data, 1, membersContainer));
         TextView remove = ControlEditorUi.pillButton(context, context.getString(R.string.qk_control_groups_remove), false, v -> {
             data.groupId = null;
+            members.remove(data);
+            membersContainer.removeView(row);
+            layout.applyLayerZOrder();
             commit(layout);
-            column.removeView(row);
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.leftMargin = gap;
@@ -358,24 +371,30 @@ public final class ControlGroupDialog {
                 .show();
     }
 
-    /** 上下移动按钮：列表顺序即层级顺序（后加入的盖在上面）。 */
-    private static void move(ControlLayout layout, CustomControls controls, ControlData data,
-                             int delta, LinearLayout column) {
-        int index = controls.mControlDataList.indexOf(data);
+    /** 上下移动按钮：列表从上到下即图层从顶层到底层（zOrder 从大到小）。 */
+    private static void move(ControlLayout layout, List<ControlData> members, ControlData data,
+                             int delta, LinearLayout membersContainer) {
+        int index = members.indexOf(data);
         int target = index + delta;
-        if (index < 0 || target < 0 || target >= controls.mControlDataList.size()) return;
-        controls.mControlDataList.remove(index);
-        controls.mControlDataList.add(target, data);
+        if (index < 0 || target < 0 || target >= members.size()) return;
+        members.remove(index);
+        members.add(target, data);
+        // 越靠前（index 越小）层级越高（zOrder 越大）
+        int total = members.size();
+        for (int i = 0; i < total; i++) {
+            members.get(i).zOrder = total - 1 - i;
+        }
+        View row = rowOf(membersContainer, data);
+        if (row != null) {
+            int uiIndex = membersContainer.indexOfChild(row);
+            int uiTarget = uiIndex + delta;
+            if (uiIndex >= 0 && uiTarget >= 0 && uiTarget < membersContainer.getChildCount()) {
+                membersContainer.removeView(row);
+                membersContainer.addView(row, uiTarget);
+            }
+        }
+        layout.applyLayerZOrder();
         commit(layout);
-
-        View row = rowOf(column, data);
-        if (row == null) return;
-        int uiIndex = column.indexOfChild(row);
-        int uiTarget = uiIndex + delta;
-        // 最后一个子 View 是「添加按钮」，别越过它
-        if (uiTarget < 0 || uiTarget >= column.getChildCount() - 1) return;
-        column.removeView(row);
-        column.addView(row, uiTarget);
     }
 
     private static View rowOf(LinearLayout column, ControlData data) {

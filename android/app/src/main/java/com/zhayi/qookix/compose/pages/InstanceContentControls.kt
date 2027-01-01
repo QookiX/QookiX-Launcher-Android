@@ -18,7 +18,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Upload
-import androidx.compose.material3.CircularProgressIndicator
+import com.zhayi.qookix.compose.ui.QkShapeLoadingIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -94,7 +94,7 @@ internal fun InstanceContentToolbar(
                         selected = selected,
                         onClick = { onKindChange(kind.id) },
                         leadingIcon = if (chipLoading) {
-                            { CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp) }
+                            { QkShapeLoadingIndicator(size = 14.dp) }
                         } else null,
                         label = {
                             Text(
@@ -180,7 +180,7 @@ private fun ContentActionIcon(icon: ImageVector, busy: Boolean, label: String? =
             },
             contentAlignment = Alignment.Center,
         ) {
-            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+            QkShapeLoadingIndicator(size = 16.dp)
         }
     } else {
         Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp))

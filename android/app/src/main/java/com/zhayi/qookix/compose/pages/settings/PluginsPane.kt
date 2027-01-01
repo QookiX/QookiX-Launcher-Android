@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zhayi.qookix.R
 import com.zhayi.qookix.compose.bridge.QookixApi
+import com.zhayi.qookix.compose.bridge.probeNodeStonePlugin
 import com.zhayi.qookix.compose.ui.QkBannerVisibility
 import com.zhayi.qookix.compose.ui.QkProgressBar
 import com.zhayi.qookix.compose.ui.SkeletonList
@@ -248,6 +249,8 @@ fun PluginsPane(
             )
             Spacer(Modifier.height(QkSpacing.sm))
             ExternalExtraPluginsCard(api = api)
+            Spacer(Modifier.height(QkSpacing.sm))
+            NodeStoneProbeCard(api = api)
         }
 
         // ── 插件清单源（2026-10-21 补：后端 get/set_plugin_manifest_url 一直没 UI）───
@@ -378,5 +381,69 @@ data class PluginsUiState(
     val installMessage: String = "",
     val installProgress: Float = 0f,
 )
+
+@Composable
+private fun NodeStoneProbeCard(api: QookixApi) {
+    var checking by remember { mutableStateOf(false) }
+    var statusText by remember { mutableStateOf("点击检测插件加载状态（dlopen + ABI 0）") }
+    var isOk by remember { mutableStateOf<Boolean?>(null) }
+
+    SettingsGroup("NodeStone 多源下载引擎（可选）") {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = QkSpacing.md, vertical = QkSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(QkSpacing.xs),
+        ) {
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.bodySmall,
+                color = when (isOk) {
+                    true -> MaterialTheme.colorScheme.primary
+                    false -> MaterialTheme.colorScheme.error
+                    null -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+            QkButton(
+                text = if (checking) "检测中…" else "检测加载",
+                loading = checking,
+                enabled = !checking,
+                tone = QkButtonTone.Tonal,
+                compact = true,
+                onClick = {
+                    checking = true
+                    api.probeNodeStonePlugin { res ->
+                        checking = false
+                        res.onSuccess { obj ->
+                            val installed = obj.optBoolean("installed", false)
+                            val loaded = obj.optBoolean("loaded", false)
+                            val sdk = obj.optString("sdk_version").ifBlank { "?" }
+                            val lt = obj.optString("libtorrent_version").ifBlank { "?" }
+                            val abi = if (obj.isNull("abi_version")) "?" else obj.optInt("abi_version").toString()
+                            val err = obj.optString("error")
+                            when {
+                                !installed -> {
+                                    isOk = false
+                                    statusText = "未安装 qookix-downloader-nodestone 插件"
+                                }
+                                loaded -> {
+                                    isOk = true
+                                    statusText = "已加载 · SDK $sdk · libtorrent $lt · ABI $abi"
+                                }
+                                else -> {
+                                    isOk = false
+                                    statusText = "加载失败：$err"
+                                }
+                            }
+                        }.onFailure { e ->
+                            isOk = false
+                            statusText = "检测失败：${e.message ?: "未知错误"}"
+                        }
+                    }
+                },
+            )
+        }
+    }
+}
 
 
